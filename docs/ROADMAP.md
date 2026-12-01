@@ -1,19 +1,19 @@
 # ZYNE Development Roadmap
 
-**Last reconciled:** 2026-11-24  
+**Last reconciled:** 2026-12-01  
 **Repository:** `vivobook244/zyne-engine`  
 **Active branch:** `main`  
-**Last verified HEAD before this documentation update:** `0b784cb6335728e82f8138048ea9e01bfa3a0f7e`
+**Documentation update:** Phase 5.5.4 physical-GPU sign-off recorded on 2026-12-01.
 
 This is the master roadmap and status index for Phases 0–11. Whenever a phase or subphase is passed, record the transition in its tracker or the latest active-work Markdown file, including date, commit, validation evidence, and remaining limitations.
 
 ## Current work
 
-**Active milestone: Phase 5.5.4 — Material Texture Integration.**
+**Phase 5.5.4 — Material Texture Integration: COMPLETED (2026-12-01).**
 
-Implemented: CPU RGBA8 texture data and validation, 8-bit glTF image normalization, runtime diffuse texture resolution, GPU texture upload/cache/draw binding, showcase integration, and runtime cache lifecycle reconciliation.
+Implemented: CPU RGBA8 texture data and validation, 8-bit glTF image normalization, runtime diffuse texture resolution, GPU texture upload/cache/draw binding, showcase integration, runtime cache lifecycle reconciliation, and headless production scene-pass pixel readback. CI #719 passed on Ubuntu and Windows. Physical-GPU showcase screenshot on Intel UHD Graphics 770 (Vulkan / Intel Mesa) visibly confirms blue ceramic and amber diffuse textures, checker fallback, and rendered scene geometry. See [Phase 5.5.4 tracker](development/PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md).
 
-Physical GPU showcase validation was performed on 2026-11-24 using Intel UHD Graphics 610 (Vulkan). Blue ceramic and amber diffuse textures were visible, the checker fallback remained visible, and viewport resizing followed the window without breaking the textures. Focused automated coverage that instantiates actual GPU allocations and exercises cache reuse, fallback selection, and per-draw binding remains open. See [Phase 5.5.4 tracker](development/PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md).
+Deferred follow-up: deliberate physical-GPU review of HDR/ACES highlights, lighting balance, directional shadows, and resize stability on the current UHD 770 setup. This is tracked separately from the completed material/texture integration acceptance.
 
 ## Phase status index
 
@@ -24,7 +24,7 @@ Physical GPU showcase validation was performed on 2026-11-24 using Intel UHD Gra
 | 2 | Rendering Foundation | FOUNDATION COMPLETE; audit record required | Phase 2.6 texture/camera tracker and local GPU validation |
 | 3 | World, ECS & Scene | COMPLETED | [Phase 3 tracker](development/PHASE-3-WORLD-ECS-SCENE.md) |
 | 4 | Asset & Resource Pipeline | IMPLEMENTATION ADVANCED; formal closure audit required | [Phase 4 tracker](development/PHASE-4-ASSETS-RESOURCES.md) has stale open items |
-| 5 | Materials, Lighting & Environment | IN PROGRESS | [Phase 5.5.4 tracker](development/PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md) |
+| 5 | Materials, Lighting & Environment | IN PROGRESS — material texture integration complete; visual lighting/shadow review remains | [Phase 5.5.4 tracker](development/PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md) |
 | 6 | Physics & Collision | PLANNED | Not started |
 | 7 | Character & Animation | PLANNED | Not started |
 | 8 | Camera & Gameplay Framework | PLANNED | Not started |
