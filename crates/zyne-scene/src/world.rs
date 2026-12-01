@@ -7,8 +7,8 @@ use zyne_core::ResourceId;
 use zyne_math::Transform3d;
 
 use crate::{
-    Collider3d, DirectionalLight, PointLight, SceneDocument, SceneEntityDocument,
-    SceneEntityId, SceneError, SceneId, SpotLight,
+    Collider3d, DirectionalLight, PointLight, SceneDocument, SceneEntityDocument, SceneEntityId,
+    SceneError, SceneId, SpotLight,
 };
 
 #[derive(Component, Debug, Clone, Copy)]
@@ -116,7 +116,11 @@ impl Scene {
                 }
                 let transform = self.world.get::<LocalTransform>(handle)?.0;
                 let collider = self.world.get::<EntityCollider>(handle)?.0;
-                Some(SceneColliderSnapshot { entity_id, transform, collider })
+                Some(SceneColliderSnapshot {
+                    entity_id,
+                    transform,
+                    collider,
+                })
             })
             .collect()
     }
@@ -307,8 +311,14 @@ impl Scene {
     ///
     /// Returns false when the entity does not exist.
     pub fn set_entity_collider(&mut self, id: SceneEntityId, collider: Option<Collider3d>) -> bool {
-        let Some(&handle) = self.entities.get(&id) else { return false; };
-        if self.world.get::<PersistentEntityId>(handle).is_none_or(|value| value.0 != id) {
+        let Some(&handle) = self.entities.get(&id) else {
+            return false;
+        };
+        if self
+            .world
+            .get::<PersistentEntityId>(handle)
+            .is_none_or(|value| value.0 != id)
+        {
             return false;
         }
         let mut entity = self.world.entity_mut(handle);
@@ -324,10 +334,16 @@ impl Scene {
     #[must_use]
     pub fn entity_collider(&self, id: SceneEntityId) -> Option<Collider3d> {
         let handle = *self.entities.get(&id)?;
-        if self.world.get::<PersistentEntityId>(handle).is_none_or(|value| value.0 != id) {
+        if self
+            .world
+            .get::<PersistentEntityId>(handle)
+            .is_none_or(|value| value.0 != id)
+        {
             return None;
         }
-        self.world.get::<EntityCollider>(handle).map(|value| value.0)
+        self.world
+            .get::<EntityCollider>(handle)
+            .map(|value| value.0)
     }
 
     /// Adds, replaces, or removes a directional light on an entity.
@@ -853,7 +869,9 @@ mod tests {
     #[test]
     fn collider_can_be_added_replaced_removed_and_snapshotted_in_creation_order() {
         let mut scene = Scene::new("Collider Scene").unwrap();
-        let first = scene.spawn_entity("First", Transform3d::identity()).unwrap();
+        let first = scene
+            .spawn_entity("First", Transform3d::identity())
+            .unwrap();
         let second_transform =
             Transform3d::new([3.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [2.0; 3]).unwrap();
         let second = scene.spawn_entity("Second", second_transform).unwrap();
@@ -881,7 +899,9 @@ mod tests {
     #[test]
     fn collider_persists_through_scene_ron_round_trip() {
         let mut scene = Scene::new("Collider Persistence").unwrap();
-        let entity = scene.spawn_entity("Trigger", Transform3d::identity()).unwrap();
+        let entity = scene
+            .spawn_entity("Trigger", Transform3d::identity())
+            .unwrap();
         let collider = Collider3d::new(
             Aabb3::new([-0.5, -1.0, -0.5], [0.5, 1.0, 0.5]).unwrap(),
             ColliderKind::Trigger,
@@ -893,5 +913,4 @@ mod tests {
         assert_eq!(decoded.entity_collider(entity), Some(collider));
         assert_eq!(decoded.collider_snapshots().len(), 1);
     }
-
 }

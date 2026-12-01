@@ -69,7 +69,6 @@ impl Default for SceneEntityId {
     }
 }
 
-
 /// Defines whether a collider participates in solid contact or trigger overlap.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ColliderKind {
@@ -428,8 +427,8 @@ impl std::error::Error for SceneError {}
 #[cfg(test)]
 mod tests {
     use super::{
-        Collider3d, ColliderKind, DirectionalLight, PointLight, SceneDocument,
-        SceneEntityDocument, SceneEntityId, SceneError, SceneId, SpotLight,
+        Collider3d, ColliderKind, DirectionalLight, PointLight, SceneDocument, SceneEntityDocument,
+        SceneEntityId, SceneError, SceneId, SpotLight,
     };
     use serde::Serialize;
     use uuid::Uuid;
