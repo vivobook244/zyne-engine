@@ -842,7 +842,7 @@ mod tests {
     #[test]
     #[ignore = "requires a headless GPU adapter; run explicitly on a GPU host"]
     #[allow(clippy::too_many_lines)]
-    fn headless_scene_pass_renders_the_selected_material_texture() {
+    fn headless_scene_pass_applies_directional_lighting_to_pixel_output() {
         use std::sync::mpsc;
         use wgpu::util::DeviceExt;
         use wgpu::{DeviceDescriptor, Instance, MapMode, PollType, RequestAdapterOptions};
@@ -962,7 +962,22 @@ mod tests {
                 100.0,
             )
             .expect("headless test camera should be valid");
-            let lighting = crate::LightingData::with_ambient([1.0; 3]);
+            let mut lighting = crate::LightingData::with_ambient([0.05; 3]);
+            // The first directional light owns the shadow map. Keep its diffuse
+            // contribution at zero so this regression isolates the unshadowed
+            // direct-light path of the second directional light.
+            lighting.directional_lights = vec![
+                crate::lighting::DirectionalLightData {
+                    direction: [0.0, -1.0, 0.0],
+                    color: [1.0; 3],
+                    intensity: 1.0,
+                },
+                crate::lighting::DirectionalLightData {
+                    direction: [0.0, 0.0, -1.0],
+                    color: [1.0; 3],
+                    intensity: 1.0,
+                },
+            ];
             let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("ZYNE Headless Scene Render Encoder"),
             });
@@ -1039,8 +1054,8 @@ mod tests {
             readback.unmap();
 
             assert!(
-                center_pixel[0] > 160 && center_pixel[1] < 32 && center_pixel[2] < 32,
-                "center pixel should contain the selected red diffuse texture, got {center_pixel:?}"
+                center_pixel[0] > 80 && center_pixel[1] < 32 && center_pixel[2] < 32,
+                "directional lighting should illuminate the selected red diffuse texture, got {center_pixel:?}"
             );
         });
     }
