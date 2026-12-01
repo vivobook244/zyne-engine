@@ -3,21 +3,27 @@
 **Last reconciled:** 2026-12-01  
 **Repository:** `vivobook244/zyne-engine`  
 **Active branch:** `main`  
-**Documentation update:** Phase 5.5.4 sign-off and subsequent Phase 5 lighting/shadow regression work reconciled on 2026-12-01.
+**Documentation update:** Phase 5 closed after user-confirmed physical-GPU visual acceptance; Phase 6 Physics & Collision opened with an architecture/capability audit.
 
 This is the master roadmap and status index for Phases 0–11. Whenever a phase or subphase is passed, record the transition in its tracker or the latest active-work Markdown file, including date, commit, validation evidence, and remaining limitations. The consolidated historical index is [docs/development/PHASE-CHECKPOINTS.md](development/PHASE-CHECKPOINTS.md); update it alongside the detailed tracker so phase history can be traced from one place.
 
 ## Current work
 
-**Phase 5.5.4 — Material Texture Integration: COMPLETED (2026-12-01).**
+**Phase 5 — Materials, Lighting & Environment: COMPLETED (2026-12-01).**
 
-Implemented: CPU RGBA8 texture data and validation, 8-bit glTF image normalization, runtime diffuse texture resolution, GPU texture upload/cache/draw binding, showcase integration, runtime cache lifecycle reconciliation, and headless production scene-pass pixel readback. Physical-GPU showcase on Intel UHD Graphics 770 (Vulkan / Intel Mesa) confirms blue ceramic and amber diffuse textures, checker fallback, and rendered scene geometry. See [Phase 5.5.4 tracker](development/PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md).
+Phase 5.5.4 material texture integration was completed, including CPU RGBA8 texture data and validation, 8-bit glTF image normalization, runtime diffuse texture resolution, GPU texture upload/cache/draw binding, showcase integration, runtime cache lifecycle reconciliation, and headless production scene-pass pixel readback.
 
-**Active Phase 5 follow-ups (not assigned 5.5.5 / 5.5.6 numbering):**
-- Directional lighting pixel regression: completed and validated at commit `66f91a4`; CI #726 passed on Ubuntu and Windows; user confirmed the explicit headless GPU test passed on Kali.
-- Directional shadow pixel regression: completed and validated. Implementation commit `7642063`; formatting-only correction `7dc8436`; CI #732 passed on Ubuntu and Windows; user confirmed the explicit headless GPU test passed on Kali (1 passed, 0 failed).
+The subsequent directional lighting and directional shadow pixel regressions passed. The user then confirmed the physical-GPU `material_showcase` visual review passed for:
+- Ambient/direct lighting balance.
+- Directional shadow placement and quality.
+- HDR/ACES highlight behavior.
+- Resize stability.
 
-The two pixel regressions are validated. Remaining Phase 5 physical-GPU visual review covers lighting balance, directional shadow placement/quality, HDR/ACES highlights, and resize stability. Follow-up progress is tracked in [Phase 5 Lighting & Shadow Regression](development/PHASE-5-LIGHTING-SHADOW-REGRESSION.md), separately from the completed 5.5.4 acceptance.
+Runtime checks also passed for mouse orbit/zoom, lighting on the three showcase objects, ground shadows, exposure increase/decrease, exposure reset to 0 EV, and window resizing. The user-reported visual acceptance is documented in [Phase 5 Lighting & Shadow Regression](development/PHASE-5-LIGHTING-SHADOW-REGRESSION.md). No screenshot artifact is claimed as archived.
+
+**Active phase: Phase 6 — Physics & Collision.**
+
+The first task is a repository architecture/capability audit: math primitives and coordinate conventions; entity transforms and scene ownership; runtime update/tick order; existing bounds/collider/overlap/ray/event abstractions; and deterministic test locations. Use the audit to propose a minimal collision-and-trigger vertical slice before selecting APIs or implementing solver behavior. Do not invent Phase 6 subphase numbers.
 
 ## Phase status index
 
@@ -28,15 +34,13 @@ The two pixel regressions are validated. Remaining Phase 5 physical-GPU visual r
 | 2 | Rendering Foundation | FOUNDATION COMPLETE; audit record required | Phase 2.6 texture/camera tracker and local GPU validation |
 | 3 | World, ECS & Scene | COMPLETED | [Phase 3 tracker](development/PHASE-3-WORLD-ECS-SCENE.md) |
 | 4 | Asset & Resource Pipeline | IMPLEMENTATION ADVANCED; formal closure audit required | [Phase 4 tracker](development/PHASE-4-ASSETS-RESOURCES.md) has stale open items |
-| 5 | Materials, Lighting & Environment | IN PROGRESS — 5.5.4 complete; directional lighting and shadow pixel regressions validated | [Phase 5.5.4 tracker](development/PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md); [Phase 5 lighting/shadow follow-up](development/PHASE-5-LIGHTING-SHADOW-REGRESSION.md) |
-| 6 | Physics & Collision | PLANNED | Not started |
+| 5 | Materials, Lighting & Environment | **COMPLETED — 2026-12-01** | [Phase 5.5.4 tracker](development/PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md); [Phase 5 lighting/shadow closure](development/PHASE-5-LIGHTING-SHADOW-REGRESSION.md) |
+| 6 | Physics & Collision | **IN PROGRESS — architecture/capability audit** | Initial audit task recorded in [phase checkpoints](development/PHASE-CHECKPOINTS.md); acceptance target: collision and trigger detection work |
 | 7 | Character & Animation | PLANNED | Not started |
 | 8 | Camera & Gameplay Framework | PLANNED | Not started |
 | 9 | Audio & Visual Effects | PLANNED | Not started |
 | 10 | ZYNE Studio | PLANNED | Not started |
 | 11 | Build, Optimization & Release | PLANNED | Not started |
-
-Phases 1, 2, and 4 are not marked fully closed until their older trackers and current source/tests have been reconciled. Status labels distinguish implementation from verified completion.
 
 ## Phase sequence and acceptance
 
@@ -63,7 +67,8 @@ Estimates are planning ranges, not guarantees. A tightly scoped first release is
 - **Phase 2:** 2.1 GPU Initialization; 2.2 Surface Resize/Suspension; 2.3 Frame Acquisition/Presentation; 2.4 Shader Pipeline; 2.5 Depth-tested 3D Foundation; 2.6 Textures & Controllable Camera. See [Phase 2.6](development/PHASE-2-6-TEXTURES-CAMERA-CONTROL.md).
 - **Phase 3:** See [Phase 3 — World, ECS & Scene](development/PHASE-3-WORLD-ECS-SCENE.md).
 - **Phase 4:** See [Phase 4 — Assets & Resources](development/PHASE-4-ASSETS-RESOURCES.md).
-- **Phase 5:** Material and lighting foundation; 5.5.1 HDR; 5.5.2 Tone Mapping; 5.5.3 Exposure Control; 5.5.4 Material Texture Integration. Additional lighting/shadow pixel regressions remain unnumbered Phase 5 follow-ups until the roadmap formally assigns subphase numbers.
+- **Phase 5:** Material and lighting foundation; 5.5.1 HDR; 5.5.2 Tone Mapping; 5.5.3 Exposure Control; 5.5.4 Material Texture Integration; directional lighting/shadow GPU pixel regressions and physical-GPU visual acceptance. Phase 5 closed 2026-12-01.
+- **Phase 6:** Physics and collision. Start with architecture/capability audit; then define a minimal deterministic collision-and-trigger vertical slice based on existing repository abstractions. Subphase numbering is intentionally deferred until the audit and scope are accepted.
 
 ## Milestones
 
