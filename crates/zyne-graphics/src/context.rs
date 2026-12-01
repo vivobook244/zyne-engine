@@ -1201,12 +1201,11 @@ mod tests {
             .expect("solid red shadow test texture should upload");
 
             let receiver_transforms = [Transform3d::identity()];
-            let caster_transforms = [Transform3d::new(
-                [0.0, 0.0, 1.0],
-                [0.0, 0.0, 0.0, 1.0],
-                [1.0; 3],
-            )
-            .expect("shadow caster transform should be valid")];
+            let caster_transforms =
+                [
+                    Transform3d::new([0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3])
+                        .expect("shadow caster transform should be valid"),
+                ];
             let receiver_batch = MeshRenderBatch::with_material_and_texture(
                 &receiver_mesh,
                 &receiver_transforms,
