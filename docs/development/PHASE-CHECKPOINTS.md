@@ -3,8 +3,8 @@
 **Checkpoint date:** 2026-12-01  
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
-**Checkpoint baseline:** `fe54e78` — roadmap reconciliation after Phase 5.5.4 sign-off  
-**Baseline CI:** GitHub Actions #722 — success ([run](https://github.com/vivobook244/zyne-engine/actions/runs/46564654369))
+**Checkpoint baseline:** `7642063` — directional shadow pixel regression added; CI #727 failed at formatting  
+**Latest code-validation CI:** GitHub Actions #727 — failure at `cargo fmt --check` on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/46591737982)). The documentation-only reconciliation commits are tracked separately; do not treat them as code-validation evidence.
 
 This file is the compact historical index for tracing project progress across every roadmap phase. It does not replace detailed phase trackers. Statuses below distinguish completed acceptance from implemented-but-unverified work and planned work. Update this file whenever a phase checkpoint changes; include the exact commit, CI run, validation evidence, unresolved items, and next step.
 
@@ -24,7 +24,7 @@ This file is the compact historical index for tracing project progress across ev
 | 2 | Rendering Foundation | **COMPLETED at roadmap acceptance level** | [Phase 2.6 tracker](PHASE-2-6-TEXTURES-CAMERA-CONTROL.md); textured 3D model, public camera controls, resize/focus behavior and local GPU validation recorded | Preserve Phase 2 acceptance while later renderer changes evolve. |
 | 3 | World, ECS & Scene | **COMPLETED** | [Phase 3 tracker](PHASE-3-WORLD-ECS-SCENE.md); final implementation commit `c92b2cc`; CI #276 and local GPU validation recorded | Parent/child hierarchy, prefabs, hot reload and editor workflows remain intentionally deferred. |
 | 4 | Asset & Resource Pipeline | **PARTIAL — 4.1–4.3 complete; 4.4 validation and 4.5 open** | [Phase 4 tracker](PHASE-4-ASSETS-RESOURCES.md) | Tracker marks 4.4 implementation complete but its validation checklist is still unchecked; 4.5 scene resource references are not implemented. Run/record locked checks, strict Clippy and CI for the current state; then implement 4.5. |
-| 5 | Materials, Lighting & Environment | **IN PROGRESS — 5.5.1–5.5.4 implementation delivered; visual lighting/shadow follow-up remains** | [5.5.1 HDR](PHASE-5-5-1-HDR-FOUNDATION.md), [5.5.2 tone mapping](PHASE-5-5-2-TONE-MAPPING.md), [5.5.3 exposure](PHASE-5-5-3-EXPOSURE-CONTROL.md), [5.5.4 material textures](PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md) | 5.5.3 and 5.5.4 have explicit completion evidence. 5.5.1/5.5.2 tracker checklists contain stale visual/CI items that should be reconciled against later integrated validation. Remaining engineering focus: production GPU pixel regression for lighting contributions, then physical-GPU review of lighting balance and directional shadows. Do not reopen 5.5.4 texture acceptance. |
+| 5 | Materials, Lighting & Environment | **IN PROGRESS — 5.5.1–5.5.4 delivered; lighting regression validated; shadow regression blocked at formatting gate** | [5.5.1 HDR](PHASE-5-5-1-HDR-FOUNDATION.md), [5.5.2 tone mapping](PHASE-5-5-2-TONE-MAPPING.md), [5.5.3 exposure](PHASE-5-5-3-EXPOSURE-CONTROL.md), [5.5.4 material textures](PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md), [Phase 5 lighting/shadow follow-up](PHASE-5-LIGHTING-SHADOW-REGRESSION.md) | Directional-light pixel regression: commit `66f91a4`, CI #726 success, user-confirmed Kali GPU test pass. Directional-shadow pixel regression: commit `7642063`, CI #727 fails at `cargo fmt --check` on Ubuntu and Windows; later checks were skipped. Fix formatting, rerun full gates, then run the explicit GPU test. Afterward complete physical-GPU lighting/shadow visual review. Do not reopen 5.5.4 texture acceptance. |
 | 6 | Physics & Collision | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 7 | Character & Animation | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 8 | Camera & Gameplay Framework | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
@@ -41,11 +41,12 @@ This file is the compact historical index for tracing project progress across ev
 | 5.5.2 | Tone mapping | Implemented; integrated validation evidence exists, tracker reconciliation needed | Fitted ACES presentation curve; later presentation GPU readback validates SDR output. |
 | 5.5.3 | Exposure control | **COMPLETED** | Commit `57062b12`; showcase commit `fde31713`; CI #577/#578; user confirmed physical-GPU exposure controls and resize persistence. |
 | 5.5.4 | Material texture integration | **COMPLETED — 2026-12-01** | Completion commit `fe54e78`; CI #719/#720/#721/#722; Intel UHD 770 showcase visually confirmed blue ceramic, amber diffuse texture, checker fallback and scene rendering. See dedicated tracker. |
-| Follow-up | Lighting pixel regression and directional shadows | **NEXT ACTIVE TASK** | Add a headless production-pipeline GPU readback comparing ambient-only and directional-lit output. Then use physical GPU evidence for visual balance/shadow review. No lighting equation changes without a reproduced defect. |
+| Follow-up A | Directional lighting pixel regression | **COMPLETED / VALIDATED** | Commit `66f91a4ecee55ee076c412d7bdcd3012d2e8eec6`; CI #726 success ([run](https://github.com/vivobook244/zyne-engine/actions/runs/46586557299)); user-confirmed Kali headless GPU test passed (1 passed, 0 failed). |
+| Follow-up B | Directional shadow pixel regression | **IMPLEMENTED; BLOCKED BY FORMATTING GATE** | Commit `7642063de254d7e5b484e5b4018682280797627a`; CI #727 failed at `cargo fmt --check` on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/46591737982)). Clippy/tests/check were skipped. Next: run `cargo fmt`, inspect diff, execute standard gates, push correction, wait for green CI, then run explicit GPU test. Detailed tracker: [Lighting & Shadow Regression](PHASE-5-LIGHTING-SHADOW-REGRESSION.md). |
 
 ## Validation baseline and CI policy
 
-At checkpoint creation, the latest observed `main` workflow is **#722: success**, commit `fe54e78`. Runs #721, #720 and #719 also succeeded. Older failed runs #716–#714 were followed by corrective work and later successful runs; they are retained in GitHub Actions history and are not the current branch status.
+Latest relevant code-validation result: **#727 failed** on both Ubuntu and Windows at `cargo fmt --check`; Clippy, tests, workspace check, and lifecycle smoke steps did not run. The preceding directional-lighting regression CI **#726 succeeded** on both platforms. Documentation reconciliation commits do not establish code-validation success. Always inspect the newest workflow run before proceeding.
 
 Required collaboration gate:
 1. Check the latest `main` workflow before starting a new implementation slice.
