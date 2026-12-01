@@ -1061,6 +1061,274 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires a headless GPU adapter; run explicitly on a GPU host"]
+    #[allow(clippy::too_many_lines)]
+    fn headless_scene_pass_casts_directional_shadow_into_pixel_output() {
+        use std::sync::mpsc;
+        use wgpu::util::DeviceExt;
+        use wgpu::{DeviceDescriptor, Instance, MapMode, PollType, RequestAdapterOptions};
+        use zyne_math::{Camera3d, Transform3d};
+
+        use crate::mesh::{GpuMesh, MeshBounds, MeshRenderBatch, MeshVertex};
+        use crate::pipeline::CubePipeline;
+        use crate::texture::{TextureColorSpace, create_gpu_texture};
+
+        const WIDTH: u32 = 64;
+        const HEIGHT: u32 = 64;
+
+        pollster::block_on(async {
+            let instance = Instance::default();
+            let adapter = match instance
+                .request_adapter(&RequestAdapterOptions {
+                    power_preference: wgpu::PowerPreference::LowPower,
+                    compatible_surface: None,
+                    force_fallback_adapter: false,
+                })
+                .await
+            {
+                Ok(adapter) => adapter,
+                Err(error) => panic!(
+                    "GPU shadow regression requires a headless adapter; test was explicitly enabled but no adapter is available: {error}"
+                ),
+            };
+            let (device, queue) = adapter
+                .request_device(&DeviceDescriptor {
+                    label: Some("ZYNE Headless Shadow Test Device"),
+                    required_features: wgpu::Features::empty(),
+                    required_limits: wgpu::Limits::downlevel_defaults(),
+                    ..Default::default()
+                })
+                .await
+                .expect("headless shadow test device should initialize");
+
+            let target_format = wgpu::TextureFormat::Rgba8Unorm;
+            let target = device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("ZYNE Headless Shadow Color Target"),
+                size: wgpu::Extent3d {
+                    width: WIDTH,
+                    height: HEIGHT,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: target_format,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+                view_formats: &[],
+            });
+            let target_view = target.create_view(&wgpu::TextureViewDescriptor::default());
+            let depth = device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("ZYNE Headless Shadow Depth Target"),
+                size: wgpu::Extent3d {
+                    width: WIDTH,
+                    height: HEIGHT,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Depth32Float,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+                view_formats: &[],
+            });
+            let depth_view = depth.create_view(&wgpu::TextureViewDescriptor::default());
+
+            let mut pipeline = CubePipeline::new(&device, &queue, target_format);
+            let create_mesh = |label: &str,
+                               vertices: &[MeshVertex],
+                               indices: &[u32],
+                               bounds: MeshBounds| {
+                let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some(label),
+                    contents: bytemuck::cast_slice(vertices),
+                    usage: wgpu::BufferUsages::VERTEX,
+                });
+                let index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some(label),
+                    contents: bytemuck::cast_slice(indices),
+                    usage: wgpu::BufferUsages::INDEX,
+                });
+                GpuMesh::new(
+                    vertex_buffer,
+                    index_buffer,
+                    u32::try_from(indices.len()).expect("test mesh index count should fit u32"),
+                    bounds,
+                )
+            };
+
+            // The receiver is a broad +Z-facing plane. A top-down camera sees
+            // both the caster and the offset shadow region without overlap.
+            let receiver_vertices = [
+                MeshVertex::new([-1.5, -1.5, 0.0], [1.0; 3], [0.0, 1.0], [0.0, 0.0, 1.0]),
+                MeshVertex::new([1.5, -1.5, 0.0], [1.0; 3], [1.0, 1.0], [0.0, 0.0, 1.0]),
+                MeshVertex::new([1.5, 1.5, 0.0], [1.0; 3], [1.0, 0.0], [0.0, 0.0, 1.0]),
+                MeshVertex::new([-1.5, 1.5, 0.0], [1.0; 3], [0.0, 0.0], [0.0, 0.0, 1.0]),
+            ];
+            let receiver_mesh = create_mesh(
+                "ZYNE Shadow Receiver Plane",
+                &receiver_vertices,
+                &[0, 1, 2, 0, 2, 3],
+                MeshBounds::new([-1.5, -1.5, 0.0], [1.5, 1.5, 0.0]),
+            );
+
+            // The small triangle sits one unit above the receiver. The light
+            // rays travel diagonally (+X, -Z), shifting its shadow to +X.
+            let caster_vertices = [
+                MeshVertex::new([-0.25, -0.25, 0.0], [1.0; 3], [0.0, 1.0], [0.0, 0.0, 1.0]),
+                MeshVertex::new([0.25, -0.25, 0.0], [1.0; 3], [1.0, 1.0], [0.0, 0.0, 1.0]),
+                MeshVertex::new([0.0, 0.25, 0.0], [1.0; 3], [0.5, 0.0], [0.0, 0.0, 1.0]),
+            ];
+            let caster_mesh = create_mesh(
+                "ZYNE Directional Shadow Caster",
+                &caster_vertices,
+                &[0, 1, 2],
+                MeshBounds::new([-0.25, -0.25, 0.0], [0.25, 0.25, 0.0]),
+            );
+
+            let material_data = crate::MaterialData::new([1.0; 3], [1.0; 3], [0.0; 3], 16.0);
+            let (material_buffer, material_bind_group) =
+                pipeline.create_material_bind_group(&device, &material_data);
+            let material = crate::GpuMaterial::new(material_buffer, material_bind_group);
+            let texture = create_gpu_texture(
+                &device,
+                &queue,
+                pipeline.texture_layout(),
+                1,
+                1,
+                TextureColorSpace::Linear,
+                &[255, 0, 0, 255],
+            )
+            .expect("solid red shadow test texture should upload");
+
+            let receiver_transforms = [Transform3d::identity()];
+            let caster_transforms = [Transform3d::new(
+                [0.0, 0.0, 1.0],
+                [0.0, 0.0, 0.0, 1.0],
+                [1.0; 3],
+            )
+            .expect("shadow caster transform should be valid")];
+            let receiver_batch = MeshRenderBatch::with_material_and_texture(
+                &receiver_mesh,
+                &receiver_transforms,
+                &material,
+                &texture,
+            );
+            let caster_batch = MeshRenderBatch::with_material_and_texture(
+                &caster_mesh,
+                &caster_transforms,
+                &material,
+                &texture,
+            );
+
+            let camera = Camera3d::new(
+                [0.0, 0.0, 4.0],
+                [0.0, 0.0, 0.0],
+                [0.0, 1.0, 0.0],
+                45.0_f32.to_radians(),
+                1.0,
+                0.1,
+                100.0,
+            )
+            .expect("headless shadow test camera should be valid");
+            let mut lighting = crate::LightingData::with_ambient([0.05; 3]);
+            lighting.directional_lights = vec![crate::lighting::DirectionalLightData {
+                direction: [0.5, 0.0, -1.0],
+                color: [1.0; 3],
+                intensity: 1.0,
+            }];
+
+            let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("ZYNE Headless Shadow Render Encoder"),
+            });
+            super::encode_scene_passes(
+                &device,
+                &queue,
+                &mut pipeline,
+                &mut encoder,
+                &target_view,
+                &depth_view,
+                WIDTH,
+                HEIGHT,
+                Some(&camera),
+                None,
+                None,
+                Some(&[receiver_batch, caster_batch]),
+                Some(&lighting),
+            )
+            .expect("production shadow and scene passes should encode");
+
+            let bytes_per_row = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+            let readback = device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("ZYNE Headless Shadow Pixel Readback"),
+                size: u64::from(bytes_per_row) * u64::from(HEIGHT),
+                usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+                mapped_at_creation: false,
+            });
+            encoder.copy_texture_to_buffer(
+                wgpu::TexelCopyTextureInfo {
+                    texture: &target,
+                    mip_level: 0,
+                    origin: wgpu::Origin3d::ZERO,
+                    aspect: wgpu::TextureAspect::All,
+                },
+                wgpu::TexelCopyBufferInfo {
+                    buffer: &readback,
+                    layout: wgpu::TexelCopyBufferLayout {
+                        offset: 0,
+                        bytes_per_row: Some(bytes_per_row),
+                        rows_per_image: Some(HEIGHT),
+                    },
+                },
+                wgpu::Extent3d {
+                    width: WIDTH,
+                    height: HEIGHT,
+                    depth_or_array_layers: 1,
+                },
+            );
+            queue.submit([encoder.finish()]);
+
+            let slice = readback.slice(..);
+            let (sender, receiver) = mpsc::channel();
+            slice.map_async(MapMode::Read, move |result| {
+                let _ = sender.send(result);
+            });
+            device
+                .poll(PollType::Wait)
+                .expect("headless shadow render should complete");
+            receiver
+                .recv()
+                .expect("headless shadow map callback should run")
+                .expect("headless shadow readback should map");
+
+            // Pixel 42 is near the projected +X shadow center; pixel 20 is
+            // outside the caster and its shadow and should remain fully lit.
+            let (shadow_pixel, lit_pixel) = {
+                let mapped = slice.get_mapped_range();
+                let pixel_at = |x: usize, y: usize| {
+                    let offset = y * bytes_per_row as usize + x * 4;
+                    [
+                        mapped[offset],
+                        mapped[offset + 1],
+                        mapped[offset + 2],
+                        mapped[offset + 3],
+                    ]
+                };
+                (pixel_at(42, 32), pixel_at(20, 32))
+            };
+            readback.unmap();
+
+            assert!(
+                lit_pixel[0] > 80,
+                "unoccluded receiver pixel should remain directly illuminated, got {lit_pixel:?}"
+            );
+            assert!(
+                lit_pixel[0] > shadow_pixel[0] + 40,
+                "occluded receiver pixel should be darker than the lit receiver pixel; shadow={shadow_pixel:?}, lit={lit_pixel:?}"
+            );
+        });
+    }
+
+    #[test]
     fn textured_batch_selects_its_texture_binding() {
         let texture = "material texture bind group";
         let fallback = "checker fallback bind group";
