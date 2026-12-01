@@ -46,14 +46,22 @@ impl Aabb3 {
     ///
     /// # Errors
     ///
-    /// Returns Aabb3Error::NonFiniteComponent when a component is not
-    /// finite, or Aabb3Error::InvertedBounds when a minimum exceeds its
+    /// Returns `Aabb3Error::NonFiniteComponent` when a component is not
+    /// finite, or `Aabb3Error::InvertedBounds` when a minimum exceeds its
     /// corresponding maximum.
     pub fn new(min: [f32; 3], max: [f32; 3]) -> Result<Self, Aabb3Error> {
-        if !min.iter().chain(max.iter()).all(|component| component.is_finite()) {
+        if !min
+            .iter()
+            .chain(max.iter())
+            .all(|component| component.is_finite())
+        {
             return Err(Aabb3Error::NonFiniteComponent);
         }
-        if min.iter().zip(max.iter()).any(|(minimum, maximum)| minimum > maximum) {
+        if min
+            .iter()
+            .zip(max.iter())
+            .any(|(minimum, maximum)| minimum > maximum)
+        {
             return Err(Aabb3Error::InvertedBounds);
         }
 
@@ -89,7 +97,7 @@ impl Aabb3 {
     ///
     /// # Errors
     ///
-    /// Returns Aabb3Error::NonFiniteTransformedBounds if finite input
+    /// Returns `Aabb3Error::NonFiniteTransformedBounds` if finite input
     /// values overflow while applying the transform.
     pub fn transformed(self, transform: Transform3d) -> Result<Self, Aabb3Error> {
         let matrix = transform.to_matrix();
@@ -201,13 +209,9 @@ mod tests {
     #[test]
     fn identity_and_translation_transforms_preserve_expected_bounds() {
         let bounds = unit_box();
-        assert_eq!(
-            bounds.transformed(Transform3d::identity()).unwrap(),
-            bounds
-        );
+        assert_eq!(bounds.transformed(Transform3d::identity()).unwrap(), bounds);
 
-        let translated =
-            Transform3d::new([3.0, 4.0, 5.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap();
+        let translated = Transform3d::new([3.0, 4.0, 5.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap();
         let world = bounds.transformed(translated).unwrap();
 
         assert_eq!(world.min(), [2.0, 3.0, 4.0]);
@@ -237,8 +241,7 @@ mod tests {
     #[test]
     fn non_uniform_and_negative_scale_produce_ordered_world_bounds() {
         let transform =
-            Transform3d::new([1.0, 2.0, 3.0], [0.0, 0.0, 0.0, 1.0], [-2.0, 3.0, 0.5])
-                .unwrap();
+            Transform3d::new([1.0, 2.0, 3.0], [0.0, 0.0, 0.0, 1.0], [-2.0, 3.0, 0.5]).unwrap();
         let world = unit_box().transformed(transform).unwrap();
 
         assert_eq!(world.min(), [-1.0, -1.0, 2.5]);
@@ -248,8 +251,7 @@ mod tests {
     #[test]
     fn reports_overflow_during_world_transform() {
         let bounds = Aabb3::new([f32::MAX; 3], [f32::MAX; 3]).unwrap();
-        let transform =
-            Transform3d::new([f32::MAX; 3], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap();
+        let transform = Transform3d::new([f32::MAX; 3], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap();
 
         assert_eq!(
             bounds.transformed(transform),
