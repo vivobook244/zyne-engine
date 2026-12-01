@@ -7,8 +7,8 @@ use zyne_core::ResourceId;
 use zyne_math::Transform3d;
 
 use crate::{
-    DirectionalLight, PointLight, SceneDocument, SceneEntityDocument, SceneEntityId, SceneError,
-    SceneId, SpotLight,
+    Collider3d, DirectionalLight, PointLight, SceneDocument, SceneEntityDocument,
+    SceneEntityId, SceneError, SceneId, SpotLight,
 };
 
 #[derive(Component, Debug, Clone, Copy)]
@@ -25,6 +25,20 @@ struct EntityAssetReferences(Vec<ResourceId>);
 
 #[derive(Component, Debug, Clone, Copy, Default)]
 struct EntityMaterialReference(Option<ResourceId>);
+
+#[derive(Component, Debug, Clone, Copy)]
+struct EntityCollider(Collider3d);
+
+/// ECS-independent collider data extracted in deterministic scene creation order.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SceneColliderSnapshot {
+    /// Persistent identity of the entity carrying this collider.
+    pub entity_id: SceneEntityId,
+    /// Entity-local transform at the time of extraction.
+    pub transform: Transform3d,
+    /// Collider geometry and interaction kind.
+    pub collider: Collider3d,
+}
 
 /// An in-memory scene that owns its ECS world.
 pub struct Scene {
@@ -83,6 +97,27 @@ impl Scene {
         self.entity_ids()
             .into_iter()
             .filter_map(|id| self.entity_transform(id))
+            .collect()
+    }
+
+    /// Extracts collider definitions in deterministic scene creation order.
+    ///
+    /// The snapshot contains local-space bounds and the current entity transform;
+    /// consumers are responsible for converting bounds to world space.
+    #[must_use]
+    pub fn collider_snapshots(&self) -> Vec<SceneColliderSnapshot> {
+        self.entity_ids()
+            .into_iter()
+            .filter_map(|entity_id| {
+                let handle = *self.entities.get(&entity_id)?;
+                let persistent_id = self.world.get::<PersistentEntityId>(handle)?;
+                if persistent_id.0 != entity_id {
+                    return None;
+                }
+                let transform = self.world.get::<LocalTransform>(handle)?.0;
+                let collider = self.world.get::<EntityCollider>(handle)?.0;
+                Some(SceneColliderSnapshot { entity_id, transform, collider })
+            })
             .collect()
     }
 
@@ -268,6 +303,33 @@ impl Scene {
         true
     }
 
+    /// Adds, replaces, or removes an entity's collider.
+    ///
+    /// Returns false when the entity does not exist.
+    pub fn set_entity_collider(&mut self, id: SceneEntityId, collider: Option<Collider3d>) -> bool {
+        let Some(&handle) = self.entities.get(&id) else { return false; };
+        if self.world.get::<PersistentEntityId>(handle).is_none_or(|value| value.0 != id) {
+            return false;
+        }
+        let mut entity = self.world.entity_mut(handle);
+        if let Some(collider) = collider {
+            entity.insert(EntityCollider(collider));
+        } else {
+            entity.remove::<EntityCollider>();
+        }
+        true
+    }
+
+    /// Returns an entity's collider, if present.
+    #[must_use]
+    pub fn entity_collider(&self, id: SceneEntityId) -> Option<Collider3d> {
+        let handle = *self.entities.get(&id)?;
+        if self.world.get::<PersistentEntityId>(handle).is_none_or(|value| value.0 != id) {
+            return None;
+        }
+        self.world.get::<EntityCollider>(handle).map(|value| value.0)
+    }
+
     /// Adds, replaces, or removes a directional light on an entity.
     pub fn set_entity_directional_light(
         &mut self,
@@ -401,6 +463,7 @@ impl Scene {
             entity.set_directional_light(self.entity_directional_light(id));
             entity.set_point_light(self.entity_point_light(id));
             entity.set_spot_light(self.entity_spot_light(id));
+            entity.set_collider(self.entity_collider(id));
             document.add_entity(entity)?;
         }
         document.validate()?;
@@ -426,6 +489,7 @@ impl Scene {
             scene.set_entity_directional_light(entity.id(), entity.directional_light());
             scene.set_entity_point_light(entity.id(), entity.point_light());
             scene.set_entity_spot_light(entity.id(), entity.spot_light());
+            scene.set_entity_collider(entity.id(), entity.collider());
         }
         Ok(scene)
     }
@@ -499,10 +563,10 @@ impl std::error::Error for SceneSaveError {}
 #[cfg(test)]
 mod tests {
     use super::{Scene, SceneLoadError};
-    use crate::{SceneEntityId, SceneError, SceneId};
+    use crate::{Collider3d, ColliderKind, SceneEntityId, SceneError, SceneId};
     use uuid::Uuid;
     use zyne_core::ResourceId;
-    use zyne_math::Transform3d;
+    use zyne_math::{Aabb3, Transform3d};
 
     #[test]
     fn creates_scene_and_manages_entity_lifecycle() {
@@ -786,4 +850,48 @@ mod tests {
             ))
         ));
     }
+    #[test]
+    fn collider_can_be_added_replaced_removed_and_snapshotted_in_creation_order() {
+        let mut scene = Scene::new("Collider Scene").unwrap();
+        let first = scene.spawn_entity("First", Transform3d::identity()).unwrap();
+        let second_transform =
+            Transform3d::new([3.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [2.0; 3]).unwrap();
+        let second = scene.spawn_entity("Second", second_transform).unwrap();
+        let collider = Collider3d::new(
+            Aabb3::new([-1.0; 3], [1.0; 3]).unwrap(),
+            ColliderKind::Trigger,
+        );
+
+        assert!(scene.set_entity_collider(first, Some(collider)));
+        assert!(scene.set_entity_collider(second, Some(collider)));
+        assert_eq!(scene.entity_collider(first), Some(collider));
+        let snapshots = scene.collider_snapshots();
+        assert_eq!(snapshots.len(), 2);
+        assert_eq!(snapshots[0].entity_id, first);
+        assert_eq!(snapshots[1].entity_id, second);
+        assert_eq!(snapshots[1].transform, second_transform);
+        assert_eq!(snapshots[0].collider.kind(), ColliderKind::Trigger);
+
+        assert!(scene.set_entity_collider(first, None));
+        assert_eq!(scene.entity_collider(first), None);
+        assert_eq!(scene.collider_snapshots().len(), 1);
+        assert!(!scene.set_entity_collider(SceneEntityId::new(), Some(collider)));
+    }
+
+    #[test]
+    fn collider_persists_through_scene_ron_round_trip() {
+        let mut scene = Scene::new("Collider Persistence").unwrap();
+        let entity = scene.spawn_entity("Trigger", Transform3d::identity()).unwrap();
+        let collider = Collider3d::new(
+            Aabb3::new([-0.5, -1.0, -0.5], [0.5, 1.0, 0.5]).unwrap(),
+            ColliderKind::Trigger,
+        );
+        assert!(scene.set_entity_collider(entity, Some(collider)));
+
+        let encoded = scene.to_ron().unwrap();
+        let decoded = Scene::from_ron(&encoded).unwrap();
+        assert_eq!(decoded.entity_collider(entity), Some(collider));
+        assert_eq!(decoded.collider_snapshots().len(), 1);
+    }
+
 }

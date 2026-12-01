@@ -8,10 +8,10 @@ use std::collections::HashSet;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 use zyne_core::ResourceId;
-use zyne_math::Transform3d;
+use zyne_math::{Aabb3, Transform3d};
 
 pub use lighting::{DirectionalLight, LightError, PointLight, SpotLight};
-pub use world::{Scene, SceneLoadError, SceneSaveError};
+pub use world::{Scene, SceneColliderSnapshot, SceneLoadError, SceneSaveError};
 
 const CURRENT_SCENE_SCHEMA_VERSION: u32 = 1;
 
@@ -69,6 +69,43 @@ impl Default for SceneEntityId {
     }
 }
 
+
+/// Defines whether a collider participates in solid contact or trigger overlap.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ColliderKind {
+    /// Represents a solid collision shape. Contact response is not implemented yet.
+    Solid,
+    /// Reports overlap transitions without physical response.
+    Trigger,
+}
+
+/// A validated local-space axis-aligned collider attached to a scene entity.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Collider3d {
+    local_bounds: Aabb3,
+    kind: ColliderKind,
+}
+
+impl Collider3d {
+    /// Creates a collider from local-space bounds and its interaction kind.
+    #[must_use]
+    pub const fn new(local_bounds: Aabb3, kind: ColliderKind) -> Self {
+        Self { local_bounds, kind }
+    }
+
+    /// Returns the collider bounds in entity-local coordinates.
+    #[must_use]
+    pub const fn local_bounds(self) -> Aabb3 {
+        self.local_bounds
+    }
+
+    /// Returns the collider interaction kind.
+    #[must_use]
+    pub const fn kind(self) -> ColliderKind {
+        self.kind
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SceneEntityDocument {
     id: SceneEntityId,
@@ -84,6 +121,8 @@ pub struct SceneEntityDocument {
     point_light: Option<PointLight>,
     #[serde(default)]
     spot_light: Option<SpotLight>,
+    #[serde(default)]
+    collider: Option<Collider3d>,
 }
 
 impl SceneEntityDocument {
@@ -119,6 +158,7 @@ impl SceneEntityDocument {
             directional_light: None,
             point_light: None,
             spot_light: None,
+            collider: None,
         })
     }
 
@@ -185,6 +225,17 @@ impl SceneEntityDocument {
     /// Sets or removes the spot light attached to this entity document.
     pub fn set_spot_light(&mut self, light: Option<SpotLight>) {
         self.spot_light = light;
+    }
+
+    /// Returns the collider attached to this entity document, if any.
+    #[must_use]
+    pub const fn collider(&self) -> Option<Collider3d> {
+        self.collider
+    }
+
+    /// Sets or removes the collider attached to this entity document.
+    pub fn set_collider(&mut self, collider: Option<Collider3d>) {
+        self.collider = collider;
     }
 
     /// Adds a persistent asset reference while rejecting duplicates.
@@ -377,13 +428,13 @@ impl std::error::Error for SceneError {}
 #[cfg(test)]
 mod tests {
     use super::{
-        DirectionalLight, PointLight, SceneDocument, SceneEntityDocument, SceneEntityId,
-        SceneError, SceneId, SpotLight,
+        Collider3d, ColliderKind, DirectionalLight, PointLight, SceneDocument,
+        SceneEntityDocument, SceneEntityId, SceneError, SceneId, SpotLight,
     };
     use serde::Serialize;
     use uuid::Uuid;
     use zyne_core::ResourceId;
-    use zyne_math::Transform3d;
+    use zyne_math::{Aabb3, Transform3d};
 
     #[test]
     fn creates_empty_scene_with_stable_identity_and_schema_version() {
@@ -429,6 +480,11 @@ mod tests {
         entity.set_directional_light(Some(directional));
         entity.set_point_light(Some(point));
         entity.set_spot_light(Some(spot));
+        let collider = Collider3d::new(
+            Aabb3::new([-0.5; 3], [0.5; 3]).unwrap(),
+            ColliderKind::Trigger,
+        );
+        entity.set_collider(Some(collider));
 
         let encoded = ron::ser::to_string(&entity).unwrap();
         let decoded: SceneEntityDocument = ron::de::from_str(&encoded).unwrap();
@@ -436,6 +492,7 @@ mod tests {
         assert_eq!(decoded.directional_light(), Some(directional));
         assert_eq!(decoded.point_light(), Some(point));
         assert_eq!(decoded.spot_light(), Some(spot));
+        assert_eq!(decoded.collider(), Some(collider));
     }
 
     #[test]
