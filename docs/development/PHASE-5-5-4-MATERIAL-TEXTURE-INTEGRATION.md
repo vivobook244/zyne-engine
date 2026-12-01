@@ -1,6 +1,6 @@
 # Phase 5.5.4 — Material Texture Integration
 
-**Status:** IMPLEMENTED; HEADLESS GPU FRAME INTEGRATION VALIDATED ON UBUNTU/WINDOWS; PHYSICAL GPU HDR/ACES/LIGHTING/SHADOW REGRESSION OPEN | **Branch:** `main` | **Prerequisite:** Phase 5.5.3 — Exposure Control
+**Status:** COMPLETE — MATERIAL/TEXTURE INTEGRATION VALIDATED BY AUTOMATED GPU TESTS AND PHYSICAL-GPU SHOWCASE | **Branch:** `main` | **Prerequisite:** Phase 5.5.3 — Exposure Control
 
 ## Audit findings
 
@@ -176,7 +176,7 @@ A source audit of the current `main` branch reconciled three stale unchecked acc
 - `SceneMaterialRenderer::unload_texture` and `unload_material` provide explicit GPU-resource removal. Normal scene synchronization also prunes inactive material/texture allocations only after successful resolution/upload.
 - `scene_materials.rs` tests cover resolved and missing texture references; `scene_renderer.rs` tests cover shared-resource lifetime, reassignment, stale-resource pruning, and failed replacement preservation; graphics tests cover invalid upload dimensions/payloads and checker-versus-material binding selection.
 
-These criteria were implemented before this audit; this entry records the verification and corrects checklist bookkeeping, not a new runtime implementation. Remaining acceptance work is still the end-to-end encoded-frame binding test and the deliberate physical-GPU HDR/ACES/lighting/directional-shadow regression review. Do not mark Phase 5.5.4 complete until those are addressed or explicitly accepted as deferred.
+These criteria were implemented before this audit; this entry records the verification and corrects checklist bookkeeping, not a new runtime implementation. The end-to-end encoded-frame binding test was subsequently completed (CI #700). The user has now accepted the material/texture integration phase based on the physical-GPU showcase evidence. A broader visual regression review of HDR/ACES/lighting/directional shadows remains useful follow-up work, but is explicitly deferred and does not block completion of this material/texture integration phase.
 
 
 ### Headless production scene-pass render validation — 2026-11-26
@@ -209,4 +209,18 @@ Record the adapter/driver line emitted by graphics initialization and inspect th
 4. **Material response:** matte, blue textured glossy, and amber textured metal-like objects remain visually distinct; the texture patterns remain stable while orbiting and resizing.
 5. **Window surface:** resize the window several times and confirm the scene continues presenting without a blank frame, corrupted colors, validation errors, or device loss.
 
-For every failed observation, capture a screenshot and the relevant runtime log; report GPU adapter/driver, OS, and the exact step. A pass requires visual inspection on the target machine, not merely a successful process exit. Until this evidence is reviewed, keep the physical-GPU acceptance criterion unchecked and Phase 5.5.4 open.
+For every failed observation, capture a screenshot and the relevant runtime log; report GPU adapter/driver, OS, and the exact step. A pass requires visual inspection on the target machine, not merely a successful process exit. The broader HDR/ACES/lighting/shadow review remains a deferred follow-up item; it does not reopen the completed Phase 5.5.4 material/texture integration.
+
+
+### Physical-GPU material showcase sign-off — 2026-12-01
+
+The user supplied a screenshot of the running `material_showcase` on Intel(R) UHD Graphics 770 (ADL-S GT1), Vulkan / Intel Mesa driver. The screenshot visibly confirms:
+
+- The blue ceramic cube displays its blue diffuse texture.
+- The amber material cube displays its yellow/orange diffuse texture.
+- The untextured matte cube displays the checker fallback.
+- The checker ground plane and all three cubes are visibly rendered in the scene.
+
+This is direct visual evidence of the material texture integration on a physical Intel GPU, complementing the automated headless GPU upload/readback and production scene-pass tests. The user explicitly accepted Phase 5.5.4 as successful on 2026-12-01.
+
+Scope note: this screenshot does not independently establish HDR/ACES highlight behavior, lighting balance, directional-shadow quality, or resize stability for this specific UHD 770 run. The HDR/ACES/lighting/shadow visual regression procedure remains deferred follow-up validation rather than a blocker for the completed material/texture integration phase.
