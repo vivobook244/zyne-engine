@@ -840,6 +840,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires a headless GPU adapter; run explicitly on a GPU host"]
     #[allow(clippy::too_many_lines)]
     fn headless_scene_pass_renders_the_selected_material_texture() {
         use std::sync::mpsc;
@@ -865,10 +866,9 @@ mod tests {
                 .await
             {
                 Ok(adapter) => adapter,
-                Err(error) => {
-                    eprintln!("GPU TEST BLOCKED: no headless adapter available: {error}");
-                    return;
-                }
+                Err(error) => panic!(
+                    "GPU pixel regression requires a headless adapter; test was explicitly enabled but no adapter is available: {error}"
+                ),
             };
             let (device, queue) = adapter
                 .request_device(&DeviceDescriptor {
