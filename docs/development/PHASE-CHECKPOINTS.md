@@ -4,6 +4,7 @@
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
 **Phase 5 closure record:** `32377d75d2def777a9c64882ce354cb4d317b10d` — Phase 5 visual acceptance and lighting/shadow regression closure.  
+**Phase 6 audit record:** `8650caa1ebc4ef178e56b84c622ba366eacdc127` — initial Physics & Collision architecture audit.  
 **Latest pre-closure validation CI:** GitHub Actions #735 — SUCCESS on Ubuntu and Windows at `4422c96623c36418d0630d6bea3e998ffe15fa49` ([run](https://github.com/vivobook244/zyne-engine/actions/runs/46601834796)).
 
 This file is the compact historical index for tracing project progress across every roadmap phase. It does not replace detailed phase trackers. Statuses distinguish completed acceptance from implemented-but-unverified work and planned work. Update this file whenever a phase checkpoint changes; include the exact commit, CI run, validation evidence, unresolved items, and next step.
@@ -25,7 +26,7 @@ This file is the compact historical index for tracing project progress across ev
 | 3 | World, ECS & Scene | **COMPLETED** | [Phase 3 tracker](PHASE-3-WORLD-ECS-SCENE.md); final implementation commit `c92b2cc`; CI #276 and local GPU validation recorded | Parent/child hierarchy, prefabs, hot reload and editor workflows remain intentionally deferred. |
 | 4 | Asset & Resource Pipeline | **PARTIAL — 4.1–4.3 complete; 4.4 validation and 4.5 open** | [Phase 4 tracker](PHASE-4-ASSETS-RESOURCES.md) | Tracker marks 4.4 implementation complete but its validation checklist is still unchecked; 4.5 scene resource references are not implemented. Run/record locked checks, strict Clippy and CI for the current state; then implement 4.5. |
 | 5 | Materials, Lighting & Environment | **COMPLETED — 2026-12-01** | [Phase 5.5.1 HDR](PHASE-5-5-1-HDR-FOUNDATION.md), [5.5.2 tone mapping](PHASE-5-5-2-TONE-MAPPING.md), [5.5.3 exposure](PHASE-5-5-3-EXPOSURE-CONTROL.md), [5.5.4 material textures](PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md), [lighting/shadow closure](PHASE-5-LIGHTING-SHADOW-REGRESSION.md) | No remaining Phase 5 acceptance item reported open. User confirmed physical-GPU visual review passed for lighting balance, shadow placement/quality, HDR/ACES highlights, and resize stability. |
-| 6 | Physics & Collision | **IN PROGRESS — initial architecture/capability audit** | [Roadmap](../ROADMAP.md) | Inspect existing math, transform, scene update, and collision-related abstractions; define the smallest testable collision/trigger foundation based on actual repository capabilities. No Phase 6 subphase numbers assigned yet. |
+| 6 | Physics & Collision | **IN PROGRESS — architecture audit recorded** | [Phase 6 tracker](PHASE-6-PHYSICS-COLLISION.md) | Decide collision primitive location, world-bounds conversion, deterministic pair/event semantics, and fixed-update ownership before implementation. No Phase 6 subphase numbers assigned yet. |
 | 7 | Character & Animation | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 8 | Camera & Gameplay Framework | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 9 | Audio & Visual Effects | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
@@ -56,7 +57,7 @@ The roadmap's Phase 6 acceptance remains the target: collision and trigger detec
 
 Do not introduce an external physics dependency, rigid-body solver, or numbered subphase without evidence and an explicit design decision.
 
-## Validation baseline and CI policy
+## Phase 6 initial architecture audit\n\nThe initial audit is recorded in [Phase 6 — Physics & Collision](PHASE-6-PHYSICS-COLLISION.md). The workspace has no dedicated physics crate or public collider/trigger API in the inspected core/math/scene/runtime sources. `Transform3d` is a validated local transform; `Scene` owns a private ECS world and deterministic entity order; runtime provides a 60 Hz default fixed-update path with an eight-step catch-up cap. The next task is a design decision for collider geometry, world-space bounds, pair identity, trigger transitions, and scene/runtime ownership. No physics API or solver has been implemented yet.\n\n## Validation baseline and CI policy
 
 Latest pre-closure code-validation result: **CI #735 succeeded** on both Ubuntu and Windows at commit `4422c96623c36418d0630d6bea3e998ffe15fa49`. This CI result predates the documentation-only Phase 5 closure commits; run CI on the new documentation checkpoint before treating it as green. The earlier code-validation baseline at CI #732 also passed formatting, Clippy, workspace tests, workspace check, and headless lifecycle smoke. User-confirmed ignored GPU regressions passed separately on Kali.
 
