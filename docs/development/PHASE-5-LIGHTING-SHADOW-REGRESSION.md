@@ -23,7 +23,7 @@ The ignored test uses the production scene-pass encoding path and GPU readback t
 
 Evidence:
 - Commit: [`66f91a4`](https://github.com/vivobook244/zyne-engine/commit/66f91a4ecee55ee076c412d7bdcd3012d2e8eec6)
-- CI #726: [successful run](https://github.com/vivobook244/zyne-engine/actions/runs/465916?check_suite_focus=true)  
+- CI #726: [successful run](https://github.com/vivobook244/zyne-engine/actions/runs/46586557299)  
 - User-reported Kali command:
   ```bash
   cargo test -p zyne-graphics -- --ignored headless_scene_pass_applies_directional_lighting_to_pixel_output --nocapture
