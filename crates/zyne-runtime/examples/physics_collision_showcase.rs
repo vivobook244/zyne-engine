@@ -99,10 +99,14 @@ impl ScenePhysicsEngine for PhysicsShowcaseEngine {
         let mut direction = camera_relative_horizontal_direction(
             &camera,
             HorizontalMovementInput {
-                left: input.is_key_pressed(KeyCode::ArrowLeft),
-                right: input.is_key_pressed(KeyCode::ArrowRight),
-                forward: input.is_key_pressed(KeyCode::ArrowUp),
-                backward: input.is_key_pressed(KeyCode::ArrowDown),
+                strafe: movement_axis(
+                    input.is_key_pressed(KeyCode::ArrowLeft),
+                    input.is_key_pressed(KeyCode::ArrowRight),
+                ),
+                advance: movement_axis(
+                    input.is_key_pressed(KeyCode::ArrowDown),
+                    input.is_key_pressed(KeyCode::ArrowUp),
+                ),
             },
         );
         if input.is_key_pressed(KeyCode::Space) {
@@ -279,10 +283,34 @@ fn build_engine() -> ZyneResult<PhysicsShowcaseEngine> {
 /// does not make horizontal movement climb or descend.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct HorizontalMovementInput {
-    left: bool,
-    right: bool,
-    forward: bool,
-    backward: bool,
+    strafe: MovementAxis,
+    advance: MovementAxis,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum MovementAxis {
+    Negative,
+    #[default]
+    Neutral,
+    Positive,
+}
+
+impl MovementAxis {
+    fn value(self) -> f32 {
+        match self {
+            Self::Negative => -1.0,
+            Self::Neutral => 0.0,
+            Self::Positive => 1.0,
+        }
+    }
+}
+
+fn movement_axis(negative: bool, positive: bool) -> MovementAxis {
+    match (negative, positive) {
+        (true, false) => MovementAxis::Negative,
+        (false, true) => MovementAxis::Positive,
+        _ => MovementAxis::Neutral,
+    }
 }
 
 fn camera_relative_horizontal_direction(
@@ -303,9 +331,8 @@ fn camera_relative_horizontal_direction(
     let right_x = -forward_z;
     let right_z = forward_x;
 
-    let strafe = (if input.right { 1.0 } else { 0.0 }) - (if input.left { 1.0 } else { 0.0 });
-    let advance =
-        (if input.forward { 1.0 } else { 0.0 }) - (if input.backward { 1.0 } else { 0.0 });
+    let strafe = input.strafe.value();
+    let advance = input.advance.value();
     [
         right_x * strafe + forward_x * advance,
         0.0,
@@ -315,7 +342,7 @@ fn camera_relative_horizontal_direction(
 
 #[cfg(test)]
 mod movement_tests {
-    use super::camera_relative_horizontal_direction;
+    use super::{camera_relative_horizontal_direction, HorizontalMovementInput, MovementAxis};
     use zyne_math::Camera3d;
 
     fn camera(position: [f32; 3]) -> Camera3d {
@@ -337,7 +364,7 @@ mod movement_tests {
         let left_in_first_view = camera_relative_horizontal_direction(
             &first_view,
             HorizontalMovementInput {
-                left: true,
+                strafe: MovementAxis::Negative,
                 ..HorizontalMovementInput::default()
             },
         );
@@ -348,7 +375,7 @@ mod movement_tests {
         let left_in_rotated_view = camera_relative_horizontal_direction(
             &rotated_view,
             HorizontalMovementInput {
-                left: true,
+                strafe: MovementAxis::Negative,
                 ..HorizontalMovementInput::default()
             },
         );
@@ -362,8 +389,8 @@ mod movement_tests {
         let diagonal = camera_relative_horizontal_direction(
             &view,
             HorizontalMovementInput {
-                right: true,
-                forward: true,
+                strafe: MovementAxis::Positive,
+                advance: MovementAxis::Positive,
                 ..HorizontalMovementInput::default()
             },
         );
