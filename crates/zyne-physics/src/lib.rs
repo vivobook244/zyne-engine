@@ -662,7 +662,7 @@ mod tests {
             Some(Collider3d::with_filter(
                 bounds(),
                 ColliderKind::Solid,
-                CollisionFilter::new(0b0010, u32::MAX),
+                CollisionFilter::new(0b0010, 0b0010),
             )),
         );
         assert_eq!(
