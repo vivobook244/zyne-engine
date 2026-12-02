@@ -3,7 +3,7 @@
 **Last reconciled:** 2026-12-01  
 **Repository:** `vivobook244/zyne-engine`  
 **Active branch:** `main`  
-**Documentation update:** Phase 5 closed after user-confirmed physical-GPU visual acceptance; Phase 6 Physics & Collision opened with an architecture/capability audit.
+**Documentation update:** Phase 5 closed after user-confirmed physical-GPU visual acceptance; Phase 6 now includes the initial AABB/scene/physics slice and a runtime fixed-tick integration path awaiting validation.
 
 This is the master roadmap and status index for Phases 0–11. Whenever a phase or subphase is passed, record the transition in its tracker or the latest active-work Markdown file, including date, commit, validation evidence, and remaining limitations. The consolidated historical index is [docs/development/PHASE-CHECKPOINTS.md](development/PHASE-CHECKPOINTS.md); update it alongside the detailed tracker so phase history can be traced from one place.
 
@@ -23,7 +23,7 @@ Runtime checks also passed for mouse orbit/zoom, lighting on the three showcase 
 
 **Active phase: Phase 6 — Physics & Collision.**
 
-The initial repository architecture/capability audit is recorded in [Phase 6 — Physics & Collision](development/PHASE-6-PHYSICS-COLLISION.md). It found no dedicated physics crate or public collider/trigger API in the inspected core/math/scene/runtime sources; the scene owns a private ECS world, and runtime already provides a fixed-update path. The next task is a design decision for collider geometry, world-space bounds, deterministic pair/event semantics, and scene/runtime ownership before implementing the minimal collision-and-trigger vertical slice. Do not invent Phase 6 subphase numbers.
+The initial architecture audit and first collision/trigger slice are recorded in [Phase 6 — Physics & Collision](development/PHASE-6-PHYSICS-COLLISION.md). The repository now has validated `Aabb3` world-bound conversion, persistent scene colliders, a dedicated `zyne-physics` overlap detector, and a `zyne-runtime` fixed-tick integration contract. Runtime integration validation is pending. Do not invent Phase 6 subphase numbers.
 
 ## Phase status index
 
@@ -35,7 +35,7 @@ The initial repository architecture/capability audit is recorded in [Phase 6 —
 | 3 | World, ECS & Scene | COMPLETED | [Phase 3 tracker](development/PHASE-3-WORLD-ECS-SCENE.md) |
 | 4 | Asset & Resource Pipeline | IMPLEMENTATION ADVANCED; formal closure audit required | [Phase 4 tracker](development/PHASE-4-ASSETS-RESOURCES.md) has stale open items |
 | 5 | Materials, Lighting & Environment | **COMPLETED — 2026-12-01** | [Phase 5.5.4 tracker](development/PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md); [Phase 5 lighting/shadow closure](development/PHASE-5-LIGHTING-SHADOW-REGRESSION.md) |
-| 6 | Physics & Collision | **IN PROGRESS — architecture audit recorded** | [Phase 6 tracker](development/PHASE-6-PHYSICS-COLLISION.md); acceptance target: collision and trigger detection work |
+| 6 | Physics & Collision | **IN PROGRESS — collision slice implemented; runtime validation pending** | [Phase 6 tracker](development/PHASE-6-PHYSICS-COLLISION.md); acceptance target: collision and trigger detection work |
 | 7 | Character & Animation | PLANNED | Not started |
 | 8 | Camera & Gameplay Framework | PLANNED | Not started |
 | 9 | Audio & Visual Effects | PLANNED | Not started |
@@ -68,7 +68,7 @@ Estimates are planning ranges, not guarantees. A tightly scoped first release is
 - **Phase 3:** See [Phase 3 — World, ECS & Scene](development/PHASE-3-WORLD-ECS-SCENE.md).
 - **Phase 4:** See [Phase 4 — Assets & Resources](development/PHASE-4-ASSETS-RESOURCES.md).
 - **Phase 5:** Material and lighting foundation; 5.5.1 HDR; 5.5.2 Tone Mapping; 5.5.3 Exposure Control; 5.5.4 Material Texture Integration; directional lighting/shadow GPU pixel regressions and physical-GPU visual acceptance. Phase 5 closed 2026-12-01.
-- **Phase 6:** Physics and collision. Initial architecture audit recorded in [Phase 6 tracker](development/PHASE-6-PHYSICS-COLLISION.md); next define a minimal deterministic collision-and-trigger vertical slice based on existing repository abstractions. Subphase numbering is intentionally deferred until the design is accepted.
+- **Phase 6:** Physics and collision. Validated AABB math, persistent scene colliders, deterministic overlap transitions, and a fixed-tick runtime integration path are implemented; validation and practical acceptance remain. See [Phase 6 tracker](development/PHASE-6-PHYSICS-COLLISION.md). Subphase numbering remains intentionally deferred.
 
 ## Milestones
 
