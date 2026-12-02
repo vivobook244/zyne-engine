@@ -236,8 +236,14 @@ impl Scene {
             .collect()
     }
 
-    /// Assigns or clears an entity parent while preserving its local transform (KeepLocal).
-    /// A missing child returns Ok(false); missing parents and cycles are errors.
+    /// Assigns or clears an entity parent while preserving its local transform (`KeepLocal`).
+    ///
+    /// A missing child returns `Ok(false)`; otherwise, a successful update returns `Ok(true)`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SceneError::MissingParentEntity`] if the requested parent does not exist.
+    /// Returns [`SceneError::HierarchyCycle`] if assigning the parent would create a cycle.
     pub fn set_entity_parent(
         &mut self,
         entity_id: SceneEntityId,
