@@ -1,10 +1,11 @@
 # ZYNE Engine — Phase Checkpoints
 
-**Checkpoint date:** 2026-12-01  
+**Checkpoint date:** 2026-12-02  
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
 **Phase 5 closure record:** `32377d75d2def777a9c64882ce354cb4d317b10d` — Phase 5 visual acceptance and lighting/shadow regression closure.  
 **Phase 6 audit record:** `8650caa1ebc4ef178e56b84c622ba366eacdc127` — initial Physics & Collision architecture audit.  
+**Phase 6 collision hardening audit:** `4e04a85606f848dd9b7cbbea8b3591827a1d31b2` — collision filtering and sweep-and-prune design.  
 **Latest pre-closure validation CI:** GitHub Actions #735 — SUCCESS on Ubuntu and Windows at `4422c96623c36418d0630d6bea3e998ffe15fa49` ([run](https://github.com/vivobook244/zyne-engine/actions/runs/46601834796)).
 
 This file is the compact historical index for tracing project progress across every roadmap phase. It does not replace detailed phase trackers. Statuses distinguish completed acceptance from implemented-but-unverified work and planned work. Update this file whenever a phase checkpoint changes; include the exact commit, CI run, validation evidence, unresolved items, and next step.
@@ -26,7 +27,7 @@ This file is the compact historical index for tracing project progress across ev
 | 3 | World, ECS & Scene | **COMPLETED** | [Phase 3 tracker](PHASE-3-WORLD-ECS-SCENE.md); final implementation commit `c92b2cc`; CI #276 and local GPU validation recorded | Parent/child hierarchy, prefabs, hot reload and editor workflows remain intentionally deferred. |
 | 4 | Asset & Resource Pipeline | **PARTIAL — 4.1–4.3 complete; 4.4 validation and 4.5 open** | [Phase 4 tracker](PHASE-4-ASSETS-RESOURCES.md) | Tracker marks 4.4 implementation complete but its validation checklist is still unchecked; 4.5 scene resource references are not implemented. Run/record locked checks, strict Clippy and CI for the current state; then implement 4.5. |
 | 5 | Materials, Lighting & Environment | **COMPLETED — 2026-12-01** | [Phase 5.5.1 HDR](PHASE-5-5-1-HDR-FOUNDATION.md), [5.5.2 tone mapping](PHASE-5-5-2-TONE-MAPPING.md), [5.5.3 exposure](PHASE-5-5-3-EXPOSURE-CONTROL.md), [5.5.4 material textures](PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md), [lighting/shadow closure](PHASE-5-LIGHTING-SHADOW-REGRESSION.md) | No remaining Phase 5 acceptance item reported open. User confirmed physical-GPU visual review passed for lighting balance, shadow placement/quality, HDR/ACES highlights, and resize stability. |
-| 6 | Physics & Collision | **IN PROGRESS — collision slice implemented; CI green, local validation pending (2026-12-02)** | [Phase 6 tracker](PHASE-6-PHYSICS-COLLISION.md) | AABB math, persistent scene colliders, deterministic overlap transitions, and `ScenePhysicsEngine` fixed-tick integration are implemented. Validate CI and local gates before practical acceptance. No Phase 6 subphase numbers assigned. |
+| 6 | Physics & Collision | **IN PROGRESS — initial collision slice CI/local green; hardening design audited (2026-12-02)** | [Phase 6 tracker](PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](PHASE-6-COLLISION-HARDENING-AUDIT.md) | Initial AABB, collider, overlap-event, and runtime integration slice is validated. Next: backward-compatible layer/mask filtering, then deterministic sweep-and-prune with brute-force parity tests. No Phase 6 subphase numbers assigned. |
 | 7 | Character & Animation | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 8 | Camera & Gameplay Framework | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 9 | Audio & Visual Effects | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
@@ -65,11 +66,29 @@ The initial audit and first implementation slice are recorded in [Phase 6 — Ph
 - `zyne-physics`: deterministic pair identity and `Enter`/`Stay`/`Exit` overlap transitions (CI-green implementation commit `3cb2974`).
 - `zyne-runtime`: `ScenePhysicsEngine` contract and `Application::run_scene_with_physics`; physics runs after each successful fixed update and before variable update/render. Runtime integration code (including formatting/import and strict-Clippy corrections) is at `6cacefe`; the tracker and roadmap updates follow in the same work sequence.
 
-Runtime regression coverage verifies that the physics hook executes after each fixed update and remains subject to the existing catch-up cap. The runtime integration has not yet passed the current CI/local validation gate; do not mark it complete. Existing non-physics engine entry points remain unchanged.
+Runtime regression coverage verifies that the physics hook executes after each fixed update and remains subject to the existing catch-up cap. The complete initial slice was validated at baseline commit `55287870ec87c683cf8b8408d3030be9910730cd`: CI #776 succeeded on Ubuntu and Windows, and the user reported local Kali gates passing with 261 tests passed, 0 failed, and 2 ignored. Existing non-physics engine entry points remain unchanged.
 
 Deferred: rigid-body solver, response/impulses, continuous collision detection, mesh collision, character controller, spatial broadphase optimization, and combined material/texture rendering entry points.
 
-Next: validate the current main branch locally on Kali, then add a practical collision/trigger showcase and review runtime event-delivery acceptance. No numbered Phase 6 subphases assigned.
+Next: implement backward-compatible collision layers/masks, then deterministic sweep-and-prune; validate each independently before a practical collision/trigger showcase. See [Collision Hardening Audit](PHASE-6-COLLISION-HARDENING-AUDIT.md). No numbered Phase 6 subphases assigned.
+## Phase 6 validation checkpoint — 2026-12-02
+
+Baseline commit: `55287870ec87c683cf8b8408d3030be9910730cd`.
+
+- CI #776: SUCCESS on `ubuntu-latest` and `windows-latest` ([run](https://github.com/vivobook244/zyne-engine/actions/runs/46788883521)).
+- User-reported Kali validation: `cargo fmt --check`, strict workspace Clippy, `cargo test --workspace` (261 passed, 0 failed, 2 ignored), `cargo check --workspace`, and `git diff --check` all passed.
+- The two ignored workspace tests are headless GPU regressions; the user separately reported running both successfully on Kali.
+- Working tree was confirmed clean and local `main` matched `origin/main` before the documentation checkpoint.
+
+## Phase 6 collision hardening audit checkpoint — 2026-12-02
+
+The audit document is [Phase 6 — Collision Hardening Audit](PHASE-6-COLLISION-HARDENING-AUDIT.md), created at commit `4e04a85606f848dd9b7cbbea8b3591827a1d31b2`. It records:
+- Current all-pairs overlap detection is quadratic and has no collision layer/mask filtering.
+- Proposed backward-compatible `layers: u32` and `mask: u32` collider filter with symmetric pair eligibility.
+- Proposed deterministic X-axis sweep-and-prune with persistent UUID tie-breaking and existing inclusive AABB semantics.
+- Required brute-force parity, transition, persistence, determinism, and sparse-scene regression tests.
+- Rigid-body dynamics, CCD, mesh collision, and external physics dependencies remain out of scope.
+
 ## Validation baseline and CI policy
 
 Latest pre-closure code-validation result: **CI #735 succeeded** on both Ubuntu and Windows at commit `4422c96623c36418d0630d6bea3e998ffe15fa49`. This CI result predates the documentation-only Phase 5 closure commits; run CI on the new documentation checkpoint before treating it as green. The earlier code-validation baseline at CI #732 also passed formatting, Clippy, workspace tests, workspace check, and headless lifecycle smoke. User-confirmed ignored GPU regressions passed separately on Kali.
@@ -94,3 +113,4 @@ Append or revise a phase row and its detailed tracker with:
 - Next task and prerequisites.
 
 Never infer completion from code presence alone. A phase is complete only when its stated acceptance evidence is satisfied.
+
