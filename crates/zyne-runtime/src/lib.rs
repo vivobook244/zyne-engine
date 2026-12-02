@@ -11,6 +11,7 @@ mod scene_assets;
 mod scene_loading;
 mod scene_materials;
 mod scene_renderer;
+mod scene_physics;
 
 pub use application::Application;
 pub use application_config::ApplicationConfig;
@@ -33,6 +34,7 @@ pub use scene_renderer::{
     SceneEngine, SceneMaterialEngine, SceneMaterialRenderer, SceneMeshRenderer, SceneRenderError,
     SceneTextureEngine,
 };
+pub use scene_physics::ScenePhysicsEngine;
 
 pub use zyne_assets::AssetRegistry;
 pub use zyne_core::{
@@ -40,6 +42,7 @@ pub use zyne_core::{
     KeyCode, MouseButton, ScrollDelta, ZyneError, ZyneResult,
 };
 pub use zyne_math::{Camera3d, CameraError, Transform3d};
+pub use zyne_physics::{ColliderPair, OverlapEvent, OverlapKind, OverlapTransition, PhysicsError, PhysicsWorld};
 pub use zyne_platform::PlatformEvent;
 pub use zyne_scene::{
     Scene, SceneDocument, SceneEntityDocument, SceneEntityId, SceneError, SceneId, SceneLoadError,
