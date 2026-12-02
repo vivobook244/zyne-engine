@@ -9,5 +9,8 @@ rust-version.workspace = true
 zyne-math = { path = "../zyne-math" }
 zyne-scene = { path = "../zyne-scene" }
 
+[dev-dependencies]
+uuid.workspace = true
+
 [lints]
 workspace = true
