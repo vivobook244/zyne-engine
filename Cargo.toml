@@ -8,6 +8,7 @@ members = [
     "crates/zyne-runtime",
     "crates/zyne-scene",
     "crates/zyne-assets",
+    "crates/zyne-physics",
 ]
 
 [workspace.package]

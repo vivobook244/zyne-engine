@@ -3086,6 +3086,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "zyne-physics"
+version = "0.1.0"
+dependencies = [
+ "zyne-math",
+ "zyne-scene",
+]
+
+[[package]]
 name = "zyne-runtime"
 version = "0.1.0"
 dependencies = [

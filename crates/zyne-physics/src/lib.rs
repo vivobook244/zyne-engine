@@ -1,0 +1,406 @@
+//! Deterministic AABB overlap detection and trigger transition events.
+//!
+//! This crate reports broad-phase AABB overlaps only. It does not move bodies
+//! or resolve solid contacts.
+
+use std::collections::BTreeMap;
+use std::cmp::Ordering;
+
+use zyne_math::{Aabb3, Aabb3Error};
+use zyne_scene::{ColliderKind, Scene, SceneEntityId};
+
+/// Identifies an unordered pair of persistent scene entities.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ColliderPair {
+    first: SceneEntityId,
+    second: SceneEntityId,
+}
+
+impl ColliderPair {
+    fn new(left: SceneEntityId, right: SceneEntityId) -> Self {
+        if left.as_uuid() <= right.as_uuid() {
+            Self {
+                first: left,
+                second: right,
+            }
+        } else {
+            Self {
+                first: right,
+                second: left,
+            }
+        }
+    }
+
+    /// Returns the first entity in stable UUID order.
+    #[must_use]
+    pub const fn first(self) -> SceneEntityId {
+        self.first
+    }
+
+    /// Returns the second entity in stable UUID order.
+    #[must_use]
+    pub const fn second(self) -> SceneEntityId {
+        self.second
+    }
+}
+
+impl Ord for ColliderPair {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.first
+            .as_uuid()
+            .cmp(&other.first.as_uuid())
+            .then_with(|| self.second.as_uuid().cmp(&other.second.as_uuid()))
+    }
+}
+
+impl PartialOrd for ColliderPair {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+/// Describes whether an overlap is a solid contact candidate or trigger overlap.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OverlapKind {
+    /// Both colliders are solid; no physical response is performed.
+    SolidContact,
+    /// At least one collider is a trigger.
+    Trigger,
+}
+
+/// Describes a change in an overlapping pair between fixed simulation steps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OverlapTransition {
+    /// The pair began overlapping during this step.
+    Enter,
+    /// The pair remained overlapping from the previous step.
+    Stay,
+    /// The pair stopped overlapping or one of its colliders was removed.
+    Exit,
+}
+
+/// A deterministic overlap transition for a pair of scene entities.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OverlapEvent {
+    pair: ColliderPair,
+    kind: OverlapKind,
+    transition: OverlapTransition,
+}
+
+impl OverlapEvent {
+    /// Returns the stable unordered entity pair.
+    #[must_use]
+    pub const fn pair(self) -> ColliderPair {
+        self.pair
+    }
+
+    /// Returns the overlap classification.
+    #[must_use]
+    pub const fn kind(self) -> OverlapKind {
+        self.kind
+    }
+
+    /// Returns the transition observed on this fixed step.
+    #[must_use]
+    pub const fn transition(self) -> OverlapTransition {
+        self.transition
+    }
+}
+
+/// Failure while calculating a collider's world-space bounds.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PhysicsError {
+    entity_id: SceneEntityId,
+    source: Aabb3Error,
+}
+
+impl PhysicsError {
+    /// Returns the entity whose collider could not be transformed.
+    #[must_use]
+    pub const fn entity_id(self) -> SceneEntityId {
+        self.entity_id
+    }
+
+    /// Returns the underlying AABB transformation error.
+    #[must_use]
+    pub const fn source(self) -> Aabb3Error {
+        self.source
+    }
+}
+
+impl std::fmt::Display for PhysicsError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            formatter,
+            "failed to transform collider bounds for entity {:?}: {}",
+            self.entity_id, self.source
+        )
+    }
+}
+
+impl std::error::Error for PhysicsError {}
+
+/// Stateful overlap detector intended to be stepped once per fixed update.
+///
+/// Each step reads the scene's current collider snapshot, transforms local
+/// bounds into world-space AABBs, and emits transitions in stable pair order.
+/// Removed colliders and despawned entities produce an `Exit` event on the
+/// next step. Events are transient and are replaced on every call to
+/// [`PhysicsWorld::step`].
+#[derive(Debug, Default)]
+pub struct PhysicsWorld {
+    active_pairs: BTreeMap<ColliderPair, OverlapKind>,
+    events: Vec<OverlapEvent>,
+}
+
+impl PhysicsWorld {
+    /// Creates an empty overlap detector.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Evaluates all collider pairs in the scene and updates transition state.
+    ///
+    /// At least one trigger is required for a `Trigger` overlap; solid-solid
+    /// pairs are reported as `SolidContact` candidates. Touching AABB
+    /// boundaries count as overlap, following [`Aabb3::intersects`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if any collider's local bounds overflow while being
+    /// transformed to world space. On error, the previous active-pair state
+    /// and event list remain unchanged.
+    pub fn step(&mut self, scene: &Scene) -> Result<&[OverlapEvent], PhysicsError> {
+        let mut world_bounds = Vec::new();
+        for snapshot in scene.collider_snapshots() {
+            let bounds = snapshot
+                .collider
+                .local_bounds()
+                .transformed(snapshot.transform)
+                .map_err(|source| PhysicsError {
+                    entity_id: snapshot.entity_id,
+                    source,
+                })?;
+            world_bounds.push((snapshot.entity_id, bounds, snapshot.collider.kind()));
+        }
+
+        let mut current_pairs = BTreeMap::new();
+        for left_index in 0..world_bounds.len() {
+            for right_index in (left_index + 1)..world_bounds.len() {
+                let (left_id, left_bounds, left_kind) = world_bounds[left_index];
+                let (right_id, right_bounds, right_kind) = world_bounds[right_index];
+                if !left_bounds.intersects(&right_bounds) {
+                    continue;
+                }
+
+                let kind = if left_kind == ColliderKind::Trigger
+                    || right_kind == ColliderKind::Trigger
+                {
+                    OverlapKind::Trigger
+                } else {
+                    OverlapKind::SolidContact
+                };
+                current_pairs.insert(ColliderPair::new(left_id, right_id), kind);
+            }
+        }
+
+        let mut next_events = Vec::with_capacity(current_pairs.len() + self.active_pairs.len());
+        for (&pair, &kind) in &current_pairs {
+            let transition = if self.active_pairs.contains_key(&pair) {
+                OverlapTransition::Stay
+            } else {
+                OverlapTransition::Enter
+            };
+            next_events.push(OverlapEvent {
+                pair,
+                kind,
+                transition,
+            });
+        }
+        for (&pair, &kind) in &self.active_pairs {
+            if !current_pairs.contains_key(&pair) {
+                next_events.push(OverlapEvent {
+                    pair,
+                    kind,
+                    transition: OverlapTransition::Exit,
+                });
+            }
+        }
+
+        next_events.sort_by_key(|event| event.pair);
+        self.active_pairs = current_pairs;
+        self.events = next_events;
+        Ok(&self.events)
+    }
+
+    /// Returns the events generated by the most recent successful step.
+    #[must_use]
+    pub fn events(&self) -> &[OverlapEvent] {
+        &self.events
+    }
+
+    /// Clears all active overlap state and the most recent events.
+    pub fn clear(&mut self) {
+        self.active_pairs.clear();
+        self.events.clear();
+    }
+
+    /// Returns the number of currently overlapping pairs.
+    #[must_use]
+    pub fn active_pair_count(&self) -> usize {
+        self.active_pairs.len()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{OverlapKind, OverlapTransition, PhysicsWorld};
+    use zyne_math::{Aabb3, Transform3d};
+    use zyne_scene::{Collider3d, ColliderKind, Scene, SceneEntityId};
+
+    fn bounds() -> Aabb3 {
+        Aabb3::new([-0.5; 3], [0.5; 3]).expect("test bounds should be valid")
+    }
+
+    fn add_collider(
+        scene: &mut Scene,
+        id: u128,
+        name: &str,
+        x: f32,
+        kind: ColliderKind,
+    ) -> SceneEntityId {
+        let entity_id = SceneEntityId::from_uuid(uuid::Uuid::from_u128(id));
+        let transform = Transform3d::new([x, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3])
+            .expect("test transform should be valid");
+        scene
+            .spawn_entity_with_id(entity_id, name, transform)
+            .expect("test entity should spawn");
+        scene.set_entity_collider(
+            entity_id,
+            Some(Collider3d::new(bounds(), kind)),
+        );
+        entity_id
+    }
+
+    #[test]
+    fn reports_enter_stay_and_exit_for_trigger_pairs() {
+        let mut scene = Scene::new("Trigger transitions").unwrap();
+        let first = add_collider(&mut scene, 1, "Trigger", 0.0, ColliderKind::Trigger);
+        let second = add_collider(&mut scene, 2, "Player", 0.5, ColliderKind::Solid);
+        let mut physics = PhysicsWorld::new();
+
+        let events = physics.step(&scene).unwrap();
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].pair().first(), first);
+        assert_eq!(events[0].pair().second(), second);
+        assert_eq!(events[0].kind(), OverlapKind::Trigger);
+        assert_eq!(events[0].transition(), OverlapTransition::Enter);
+
+        assert_eq!(
+            physics.step(&scene).unwrap()[0].transition(),
+            OverlapTransition::Stay
+        );
+
+        let moved = Transform3d::new([4.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap();
+        assert!(scene.set_entity_transform(second, moved));
+        assert_eq!(
+            physics.step(&scene).unwrap()[0].transition(),
+            OverlapTransition::Exit
+        );
+        assert_eq!(physics.active_pair_count(), 0);
+    }
+
+    #[test]
+    fn solid_pairs_are_reported_as_contact_candidates() {
+        let mut scene = Scene::new("Solid contacts").unwrap();
+        add_collider(&mut scene, 1, "A", 0.0, ColliderKind::Solid);
+        add_collider(&mut scene, 2, "B", 0.5, ColliderKind::Solid);
+        let mut physics = PhysicsWorld::new();
+
+        let events = physics.step(&scene).unwrap();
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].kind(), OverlapKind::SolidContact);
+        assert_eq!(events[0].transition(), OverlapTransition::Enter);
+    }
+
+    #[test]
+    fn trigger_pairs_include_two_triggers_and_touching_bounds() {
+        let mut scene = Scene::new("Touching triggers").unwrap();
+        add_collider(&mut scene, 1, "A", 0.0, ColliderKind::Trigger);
+        add_collider(&mut scene, 2, "B", 1.0, ColliderKind::Trigger);
+        let mut physics = PhysicsWorld::new();
+
+        let events = physics.step(&scene).unwrap();
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].kind(), OverlapKind::Trigger);
+    }
+
+    #[test]
+    fn despawned_or_removed_colliders_emit_exit() {
+        let mut scene = Scene::new("Removed collider").unwrap();
+        let first = add_collider(&mut scene, 1, "A", 0.0, ColliderKind::Trigger);
+        let second = add_collider(&mut scene, 2, "B", 0.0, ColliderKind::Solid);
+        let mut physics = PhysicsWorld::new();
+        physics.step(&scene).unwrap();
+
+        assert!(scene.despawn_entity(second));
+        let events = physics.step(&scene).unwrap();
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].transition(), OverlapTransition::Exit);
+        assert_eq!(events[0].pair().first(), first);
+        assert_eq!(events[0].pair().second(), second);
+    }
+
+    #[test]
+    fn orders_events_by_persistent_pair_identity() {
+        let mut scene = Scene::new("Stable ordering").unwrap();
+        add_collider(&mut scene, 3, "C", 0.0, ColliderKind::Trigger);
+        add_collider(&mut scene, 1, "A", 0.0, ColliderKind::Trigger);
+        add_collider(&mut scene, 2, "B", 0.0, ColliderKind::Trigger);
+        let mut physics = PhysicsWorld::new();
+
+        let events = physics.step(&scene).unwrap();
+        let pairs = events.iter().map(|event| event.pair()).collect::<Vec<_>>();
+        assert!(pairs.windows(2).all(|window| window[0] < window[1]));
+    }
+
+    #[test]
+    fn failed_step_preserves_previous_state_and_events() {
+        let mut scene = Scene::new("Overflow").unwrap();
+        let entity = SceneEntityId::from_uuid(uuid::Uuid::from_u128(1));
+        let transform = Transform3d::new(
+            [f32::MAX; 3],
+            [0.0, 0.0, 0.0, 1.0],
+            [1.0; 3],
+        ).unwrap();
+        scene.spawn_entity_with_id(entity, "Overflow", transform).unwrap();
+        scene.set_entity_collider(
+            entity,
+            Some(Collider3d::new(
+                Aabb3::new([f32::MAX; 3], [f32::MAX; 3]).unwrap(),
+                ColliderKind::Trigger,
+            )),
+        );
+        let mut physics = PhysicsWorld::new();
+        let before = physics.events().to_vec();
+
+        assert!(physics.step(&scene).is_err());
+        assert_eq!(physics.events(), before);
+        assert_eq!(physics.active_pair_count(), 0);
+    }
+
+    #[test]
+    fn clear_resets_active_pairs_and_events() {
+        let mut scene = Scene::new("Clear").unwrap();
+        add_collider(&mut scene, 1, "A", 0.0, ColliderKind::Trigger);
+        add_collider(&mut scene, 2, "B", 0.0, ColliderKind::Solid);
+        let mut physics = PhysicsWorld::new();
+        physics.step(&scene).unwrap();
+        assert_eq!(physics.active_pair_count(), 1);
+
+        physics.clear();
+        assert_eq!(physics.active_pair_count(), 0);
+        assert!(physics.events().is_empty());
+    }
+}
