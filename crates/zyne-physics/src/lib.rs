@@ -6,7 +6,7 @@
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
-use zyne_math::{Aabb3, Aabb3Error};
+use zyne_math::Aabb3Error;
 use zyne_scene::{ColliderKind, Scene, SceneEntityId};
 
 /// Identifies an unordered pair of persistent scene entities.
@@ -395,6 +395,6 @@ mod tests {
 
         physics.clear();
         assert_eq!(physics.active_pair_count(), 0);
-        assert!(physics.events().is_empty());
+        assert_eq!(physics.events(), &[]);
     }
 }
