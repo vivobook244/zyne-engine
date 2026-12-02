@@ -276,14 +276,7 @@ mod tests {
         x: f32,
         kind: ColliderKind,
     ) -> SceneEntityId {
-        add_collider_with_filter(
-            scene,
-            id,
-            name,
-            x,
-            kind,
-            CollisionFilter::default(),
-        )
+        add_collider_with_filter(scene, id, name, x, kind, CollisionFilter::default())
     }
 
     fn add_collider_with_filter(
@@ -439,10 +432,7 @@ mod tests {
         assert_eq!(events[0].pair().first(), first);
         assert_eq!(events[0].transition(), OverlapTransition::Exit);
 
-        scene.set_entity_collider(
-            second,
-            Some(Collider3d::new(bounds(), ColliderKind::Solid)),
-        );
+        scene.set_entity_collider(second, Some(Collider3d::new(bounds(), ColliderKind::Solid)));
         assert_eq!(
             physics.step(&scene).unwrap()[0].transition(),
             OverlapTransition::Enter

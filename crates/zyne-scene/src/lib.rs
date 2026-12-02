@@ -503,8 +503,8 @@ impl std::error::Error for SceneError {}
 #[cfg(test)]
 mod tests {
     use super::{
-        Collider3d, ColliderKind, CollisionFilter, DirectionalLight, PointLight, SceneDocument, SceneEntityDocument,
-        SceneEntityId, SceneError, SceneId, SpotLight,
+        Collider3d, ColliderKind, CollisionFilter, DirectionalLight, PointLight, SceneDocument,
+        SceneEntityDocument, SceneEntityId, SceneError, SceneId, SpotLight,
     };
     use serde::Serialize;
     use uuid::Uuid;
