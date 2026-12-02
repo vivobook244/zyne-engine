@@ -8,6 +8,7 @@ use zyne_core::{Engine, EngineContext, ZyneError, ZyneResult};
 use zyne_physics::PhysicsWorld;
 use zyne_graphics::GraphicsContext;
 use zyne_math::Camera3d;
+use zyne_physics::PhysicsWorld;
 use zyne_platform::{
     PlatformEvent, PlatformWindow, WindowControl, WindowEvent, WindowEventHandler, WindowRunner,
 };
@@ -207,15 +208,14 @@ impl Application {
             Ok(())
         });
         let mut physics = PhysicsWorld::new();
-        let fixed_update_hook: SceneFixedUpdateHook<E> = Box::new(
-            move |engine, context, fixed_delta_seconds, input| {
+        let fixed_update_hook: SceneFixedUpdateHook<E> =
+            Box::new(move |engine, context, fixed_delta_seconds, input| {
                 engine.on_fixed_update_with_scene(context, fixed_delta_seconds, input)?;
                 let events = physics
                     .step(engine.scene())
                     .map_err(|error| ZyneError::Subsystem(error.to_string()))?;
                 engine.on_physics_events(context, events)
-            },
-        );
+            });
         self.run_with_hooks(engine, Some(render_hook), Some(fixed_update_hook))
     }
 
@@ -713,9 +713,11 @@ mod tests {
         let physics_count = callbacks.iter().filter(|&&name| name == "physics").count();
         assert_eq!(physics_count, fixed_count);
         assert_eq!(callbacks.last(), Some(&"input-w"));
-        assert!(callbacks
-            .chunks_exact(2)
-            .take(fixed_count)
-            .all(|pair| pair == ["fixed", "physics"]));
+        assert!(
+            callbacks
+                .chunks_exact(2)
+                .take(fixed_count)
+                .all(|pair| pair == ["fixed", "physics"])
+        );
     }
 }
