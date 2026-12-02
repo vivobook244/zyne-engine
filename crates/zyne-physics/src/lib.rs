@@ -381,9 +381,9 @@ mod tests {
             let mut scene = Scene::new("Generated parity").unwrap();
             for index in 0_u32..48 {
                 let id = u128::from(seed * 100 + index + 1);
-                let x = ((index * 17 + seed * 11) % 31) as f32 * 0.4 - 5.0;
-                let y = ((index * 7 + seed * 3) % 19) as f32 * 0.35 - 3.0;
-                let z = ((index * 13 + seed * 5) % 23) as f32 * 0.3 - 3.0;
+                let x = f32::from(((index * 17 + seed * 11) % 31) as u8) * 0.4 - 5.0;
+                let y = f32::from(((index * 7 + seed * 3) % 19) as u8) * 0.35 - 3.0;
+                let z = f32::from(((index * 13 + seed * 5) % 23) as u8) * 0.3 - 3.0;
                 let transform =
                     Transform3d::new([x, y, z], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap();
                 let entity = SceneEntityId::from_uuid(uuid::Uuid::from_u128(id));
@@ -422,7 +422,7 @@ mod tests {
     fn sweep_and_prune_handles_empty_singleton_and_separated_scenes() {
         let mut physics = PhysicsWorld::new();
         let mut empty = Scene::new("Empty").unwrap();
-        assert!(physics.step(&empty).unwrap().is_empty());
+        assert_eq!(physics.step(&empty).unwrap(), []);
 
         add_collider(&mut empty, 1, "Only", 0.0, ColliderKind::Solid);
         assert!(physics.step(&empty).unwrap().is_empty());
@@ -508,7 +508,7 @@ mod tests {
         for index in 0_u128..100 {
             let entity_id = SceneEntityId::from_uuid(uuid::Uuid::from_u128(index + 1));
             let transform = Transform3d::new(
-                [index as f32 * 3.0, 0.0, 0.0],
+                [f32::from(u8::try_from(index).unwrap()) * 3.0, 0.0, 0.0],
                 [0.0, 0.0, 0.0, 1.0],
                 [1.0; 3],
             )
