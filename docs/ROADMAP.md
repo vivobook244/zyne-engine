@@ -33,10 +33,10 @@ The initial architecture audit and first collision/trigger slice are recorded in
 | 1 | Platform & Application Core | IMPLEMENTED; formal closure audit required | Phase 1.5 lifecycle tracker still contains pending acceptance/validation notes |
 | 2 | Rendering Foundation | FOUNDATION COMPLETE; audit record required | Phase 2.6 texture/camera tracker and local GPU validation |
 | 3 | World, ECS & Scene | COMPLETED | [Phase 3 tracker](development/PHASE-3-WORLD-ECS-SCENE.md) |
-| 4 | Asset & Resource Pipeline | IMPLEMENTATION ADVANCED; formal closure audit required | [Phase 4 tracker](development/PHASE-4-ASSETS-RESOURCES.md) has stale open items |
+| 4 | Asset & Resource Pipeline | PARTIAL — 4.1–4.4 complete; 4.5 partial | [Phase 4 tracker](development/PHASE-4-ASSETS-RESOURCES.md); explicit missing-mesh-reference reporting remains open |
 | 5 | Materials, Lighting & Environment | **COMPLETED — 2026-12-01** | [Phase 5.5.4 tracker](development/PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md); [Phase 5 lighting/shadow closure](development/PHASE-5-LIGHTING-SHADOW-REGRESSION.md) |
 | 6 | Physics & Collision | **COMPLETED — 2026-12-02** | [Phase 6 tracker](development/PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](development/PHASE-6-COLLISION-HARDENING-AUDIT.md); CI #826 and user-reported Kali validation/showcase acceptance |
-| 7 | Character & Animation | PLANNED | Not started |
+| 7 | Character & Animation | PLANNED — architecture audited | [Phase 7 architecture audit](development/PHASE-7-CHARACTER-ANIMATION-AUDIT.md); implementation not started |
 | 8 | Camera & Gameplay Framework | PLANNED | Not started |
 | 9 | Audio & Visual Effects | PLANNED | Not started |
 | 10 | ZYNE Studio | PLANNED | Not started |
@@ -98,3 +98,8 @@ Whenever a phase or subphase is passed, update its tracker or the latest active-
 7. Next milestone and its prerequisites.
 
 Never mark a phase COMPLETED while required acceptance items remain unchecked. Keep this roadmap as the index; detailed implementation evidence belongs in phase trackers.
+
+
+## Phase 7 kickoff — architecture audit (2026-12-02)
+
+The Phase 7 architecture audit is recorded in [Phase 7 — Character & Animation Architecture Audit](development/PHASE-7-CHARACTER-ANIMATION-AUDIT.md). The current scene has persistent entity IDs and local transforms but no parent-child hierarchy or world-transform propagation. The glTF importer exposes mesh primitives and images only; skeletons, joint influences, and animation clips are not imported. The audit proposes a renderer-neutral asset/pose pipeline and matrix-valued world transforms to preserve shear from composed transforms. Phase 4.4 validation is recorded complete from user-reported local gates and CI #827. Phase 4.5 has persistent resource references and most registry/cache resolution, but missing mesh registry references still need explicit errors. Phase 1.5 desktop smoke evidence remains separately pending and is not a blocker for architecture work.

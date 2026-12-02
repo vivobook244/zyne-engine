@@ -1,6 +1,6 @@
 # Phase 4 — Asset & Resource Pipeline
 
-**Status:** PHASE 4.1 COMPLETE; PHASE 4.2 COMPLETE; PHASE 4.3 COMPLETE; PHASE 4.4 IMPLEMENTED — VALIDATION PENDING  
+**Status:** PHASE 4.1 COMPLETE; PHASE 4.2 COMPLETE; PHASE 4.3 COMPLETE; PHASE 4.4 COMPLETE; PHASE 4.5 PARTIAL  
 **Branch:** main  
 **Prerequisite:** Phase 3 — World, ECS & Scene  
 **Goal:** Import source assets into validated CPU-side engine data, then resolve persistent resource identities into safe runtime handles.
@@ -57,14 +57,18 @@
 - [x] Preserve failure diagnostics and support explicit retry.
 - [x] Unload resident values, invalidate their runtime handles, and preserve persistent registry metadata.
 - [x] Reject invalid lifecycle transitions and missing or mismatched registry entries.
-- [ ] Complete local formatting, strict Clippy, locked workspace tests/checks, and Windows/Ubuntu CI validation.
+- [x] Complete local formatting, strict Clippy, locked workspace tests/checks, and Windows/Ubuntu CI validation. User-reported local validation after the Phase 6 closure passed formatting, strict locked workspace Clippy, locked workspace tests (277 passed, 0 failed, 2 ignored), locked workspace check, and `git diff --check`; CI #827 also passed on Ubuntu and Windows.
 
-### 4.5 Scene resource references
+### 4.5 Scene resource references — PARTIAL
 
-- [ ] Add persistent ResourceId references to scene document contracts.
-- [ ] Resolve references through the registry after scene load.
-- [ ] Report missing or failed resources explicitly; never resolve to unrelated assets.
-- [ ] Keep runtime handles out of RON scene documents.
+Implemented in the current scene/runtime code:
+- [x] Persist `ResourceId` references in scene entity documents and RON; legacy documents without optional references remain loadable.
+- [x] Resolve registered mesh references through the asset registry and typed CPU mesh cache during scene rendering.
+- [x] Resolve material and diffuse texture references through registry and typed caches, with explicit missing, wrong-kind, and not-loaded errors.
+- [x] Keep runtime handles and GPU objects out of RON scene documents.
+- [ ] Report missing or wrong-kind mesh references explicitly. Current mesh-instance collection filters by registered `ResourceKind::Mesh`; a missing mesh registry entry can be silently omitted. Replace this silent filtering with a contextual resolution error and regression tests.
+
+Phase 4.5 remains partial until missing-mesh-reference handling is explicit and tested.
 
 ## Phase 4.1 acceptance criteria
 
