@@ -3,8 +3,8 @@
 //! This crate reports broad-phase AABB overlaps only. It does not move bodies
 //! or resolve solid contacts.
 
-use std::collections::BTreeMap;
 use std::cmp::Ordering;
+use std::collections::BTreeMap;
 
 use zyne_math::{Aabb3, Aabb3Error};
 use zyne_scene::{ColliderKind, Scene, SceneEntityId};
@@ -194,13 +194,12 @@ impl PhysicsWorld {
                     continue;
                 }
 
-                let kind = if left_kind == ColliderKind::Trigger
-                    || right_kind == ColliderKind::Trigger
-                {
-                    OverlapKind::Trigger
-                } else {
-                    OverlapKind::SolidContact
-                };
+                let kind =
+                    if left_kind == ColliderKind::Trigger || right_kind == ColliderKind::Trigger {
+                        OverlapKind::Trigger
+                    } else {
+                        OverlapKind::SolidContact
+                    };
                 current_pairs.insert(ColliderPair::new(left_id, right_id), kind);
             }
         }
@@ -276,10 +275,7 @@ mod tests {
         scene
             .spawn_entity_with_id(entity_id, name, transform)
             .expect("test entity should spawn");
-        scene.set_entity_collider(
-            entity_id,
-            Some(Collider3d::new(bounds(), kind)),
-        );
+        scene.set_entity_collider(entity_id, Some(Collider3d::new(bounds(), kind)));
         entity_id
     }
 
@@ -369,12 +365,10 @@ mod tests {
     fn failed_step_preserves_previous_state_and_events() {
         let mut scene = Scene::new("Overflow").unwrap();
         let entity = SceneEntityId::from_uuid(uuid::Uuid::from_u128(1));
-        let transform = Transform3d::new(
-            [f32::MAX; 3],
-            [0.0, 0.0, 0.0, 1.0],
-            [1.0; 3],
-        ).unwrap();
-        scene.spawn_entity_with_id(entity, "Overflow", transform).unwrap();
+        let transform = Transform3d::new([f32::MAX; 3], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap();
+        scene
+            .spawn_entity_with_id(entity, "Overflow", transform)
+            .unwrap();
         scene.set_entity_collider(
             entity,
             Some(Collider3d::new(
