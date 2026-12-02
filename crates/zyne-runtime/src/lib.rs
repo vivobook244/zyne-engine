@@ -10,8 +10,8 @@ mod mesh_conversion;
 mod scene_assets;
 mod scene_loading;
 mod scene_materials;
-mod scene_renderer;
 mod scene_physics;
+mod scene_renderer;
 
 pub use application::Application;
 pub use application_config::ApplicationConfig;
@@ -30,11 +30,11 @@ pub use scene_materials::{
     UnresolvedSceneMaterial, UnresolvedSceneTexture, resolve_scene_materials,
     resolve_scene_textures,
 };
+pub use scene_physics::ScenePhysicsEngine;
 pub use scene_renderer::{
     SceneEngine, SceneMaterialEngine, SceneMaterialRenderer, SceneMeshRenderer, SceneRenderError,
     SceneTextureEngine,
 };
-pub use scene_physics::ScenePhysicsEngine;
 
 pub use zyne_assets::AssetRegistry;
 pub use zyne_core::{
