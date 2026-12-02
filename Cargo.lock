@@ -3089,6 +3089,7 @@ dependencies = [
 name = "zyne-physics"
 version = "0.1.0"
 dependencies = [
+ "uuid",
  "zyne-math",
  "zyne-scene",
 ]
