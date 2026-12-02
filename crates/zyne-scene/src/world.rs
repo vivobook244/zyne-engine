@@ -20,6 +20,9 @@ struct EntityName(String);
 #[derive(Component, Debug, Clone, Copy)]
 struct LocalTransform(Transform3d);
 
+#[derive(Component, Debug, Clone, Copy, Default)]
+struct EntityParent(Option<SceneEntityId>);
+
 #[derive(Component, Debug, Clone, Default)]
 struct EntityAssetReferences(Vec<ResourceId>);
 
@@ -160,7 +163,8 @@ impl Scene {
                 PersistentEntityId(document.id()),
                 EntityName(document.name().to_owned()),
                 LocalTransform(*document.transform()),
-                EntityAssetReferences::default(),
+                EntityParent::default(),
+                EntityAssetReferences::default()
                 EntityMaterialReference::default(),
             ))
             .id();
@@ -169,12 +173,76 @@ impl Scene {
         Ok(id)
     }
 
+    /// Despawns an entity and every descendant in deterministic creation order.
+    /// Removing a parent never leaves orphaned descendants in the scene.
     pub fn despawn_entity(&mut self, id: SceneEntityId) -> bool {
-        let Some(handle) = self.entities.remove(&id) else {
-            return false;
-        };
-        self.entity_order.retain(|entity_id| *entity_id != id);
-        self.world.despawn(handle)
+        if !self.entities.contains_key(&id) { return false; }
+        let mut subtree = vec![id];
+        let mut included = std::collections::HashSet::from([id]);
+        loop {
+            let mut added = false;
+            for candidate in &self.entity_order {
+                if included.contains(candidate) { continue; }
+                if self.entity_parent(*candidate).is_some_and(|parent| included.contains(&parent)) {
+                    included.insert(*candidate);
+                    subtree.push(*candidate);
+                    added = true;
+                }
+            }
+            if !added { break; }
+        }
+        for entity_id in &subtree {
+            if let Some(handle) = self.entities.remove(entity_id) { self.world.despawn(handle); }
+        }
+        self.entity_order.retain(|entity_id| !included.contains(entity_id));
+        true
+    }
+
+    /// Returns the persistent parent identity of an entity, or None for a root.
+    #[must_use]
+    pub fn entity_parent(&self, id: SceneEntityId) -> Option<SceneEntityId> {
+        let handle = *self.entities.get(&id)?;
+        if self.world.get::<PersistentEntityId>(handle).is_none_or(|value| value.0 != id) {
+            return None;
+        }
+        self.world.get::<EntityParent>(handle).and_then(|parent| parent.0)
+    }
+
+    /// Returns direct children in deterministic scene creation order.
+    #[must_use]
+    pub fn entity_children(&self, parent_id: SceneEntityId) -> Vec<SceneEntityId> {
+        self.entity_order.iter().copied()
+            .filter(|child_id| self.entity_parent(*child_id) == Some(parent_id))
+            .collect()
+    }
+
+    /// Assigns or clears an entity parent while preserving its local transform (KeepLocal).
+    /// A missing child returns Ok(false); missing parents and cycles are errors.
+    pub fn set_entity_parent(
+        &mut self,
+        entity_id: SceneEntityId,
+        parent_id: Option<SceneEntityId>,
+    ) -> Result<bool, SceneError> {
+        let Some(&handle) = self.entities.get(&entity_id) else { return Ok(false); };
+        if self.world.get::<PersistentEntityId>(handle).is_none_or(|value| value.0 != entity_id) {
+            return Ok(false);
+        }
+        if let Some(parent_id) = parent_id {
+            if !self.entities.contains_key(&parent_id) {
+                return Err(SceneError::MissingParentEntity { entity_id, parent_id });
+            }
+            let mut visited = std::collections::HashSet::new();
+            let mut current = Some(parent_id);
+            while let Some(current_id) = current {
+                if current_id == entity_id || !visited.insert(current_id) {
+                    return Err(SceneError::HierarchyCycle { entity_id });
+                }
+                current = self.entity_parent(current_id);
+            }
+        }
+        let Some(mut parent) = self.world.get_mut::<EntityParent>(handle) else { return Ok(false); };
+        parent.0 = parent_id;
+        Ok(true)
     }
 
     #[must_use]
@@ -475,6 +543,7 @@ impl Scene {
                     entity.add_asset_reference(*resource_id)?;
                 }
             }
+            entity.set_parent(self.entity_parent(id));
             entity.set_material_reference(self.entity_material_reference(id));
             entity.set_directional_light(self.entity_directional_light(id));
             entity.set_point_light(self.entity_point_light(id));
@@ -506,6 +575,9 @@ impl Scene {
             scene.set_entity_point_light(entity.id(), entity.point_light());
             scene.set_entity_spot_light(entity.id(), entity.spot_light());
             scene.set_entity_collider(entity.id(), entity.collider());
+        }
+        for entity in document.entities() {
+            scene.set_entity_parent(entity.id(), entity.parent())?;
         }
         Ok(scene)
     }
@@ -672,6 +744,84 @@ mod tests {
             scene.entity_transforms(),
             vec![second_transform, first_transform]
         );
+    }
+
+    #[test]
+    fn reparents_entities_and_rejects_missing_parents_and_cycles() {
+        let mut scene = Scene::new("Runtime Hierarchy").unwrap();
+        let root = scene.spawn_entity("Root", Transform3d::identity()).unwrap();
+        let child = scene.spawn_entity("Child", Transform3d::identity()).unwrap();
+        let grandchild = scene.spawn_entity("Grandchild", Transform3d::identity()).unwrap();
+        let other = scene.spawn_entity("Other", Transform3d::identity()).unwrap();
+        let missing = SceneEntityId::new();
+        assert!(scene.set_entity_parent(child, Some(root)).unwrap());
+        assert!(scene.set_entity_parent(grandchild, Some(child)).unwrap());
+        assert_eq!(scene.entity_parent(child), Some(root));
+        assert_eq!(scene.entity_parent(grandchild), Some(child));
+        assert_eq!(scene.set_entity_parent(child, Some(missing)),
+            Err(SceneError::MissingParentEntity { entity_id: child, parent_id: missing }));
+        assert_eq!(scene.set_entity_parent(root, Some(grandchild)),
+            Err(SceneError::HierarchyCycle { entity_id: root }));
+        assert_eq!(scene.entity_parent(root), None);
+        assert!(scene.set_entity_parent(child, Some(other)).unwrap());
+        assert_eq!(scene.entity_parent(child), Some(other));
+        assert!(scene.set_entity_parent(child, None).unwrap());
+        assert_eq!(scene.entity_parent(child), None);
+        assert!(!scene.set_entity_parent(SceneEntityId::new(), Some(root)).unwrap());
+    }
+
+    #[test]
+    fn returns_direct_children_in_creation_order() {
+        let mut scene = Scene::new("Ordered Children").unwrap();
+        let parent = scene.spawn_entity("Parent", Transform3d::identity()).unwrap();
+        let second = scene.spawn_entity("Second", Transform3d::identity()).unwrap();
+        let first = scene.spawn_entity("First", Transform3d::identity()).unwrap();
+        let nested = scene.spawn_entity("Nested", Transform3d::identity()).unwrap();
+        scene.set_entity_parent(second, Some(parent)).unwrap();
+        scene.set_entity_parent(first, Some(parent)).unwrap();
+        scene.set_entity_parent(nested, Some(first)).unwrap();
+        assert_eq!(scene.entity_children(parent), vec![second, first]);
+        assert_eq!(scene.entity_children(first), vec![nested]);
+        assert!(scene.entity_children(nested).is_empty());
+    }
+
+    #[test]
+    fn despawning_parent_removes_its_entire_subtree_only() {
+        let mut scene = Scene::new("Subtree Despawn").unwrap();
+        let root = scene.spawn_entity("Root", Transform3d::identity()).unwrap();
+        let child = scene.spawn_entity("Child", Transform3d::identity()).unwrap();
+        let grandchild = scene.spawn_entity("Grandchild", Transform3d::identity()).unwrap();
+        let sibling = scene.spawn_entity("Sibling", Transform3d::identity()).unwrap();
+        let unrelated = scene.spawn_entity("Unrelated", Transform3d::identity()).unwrap();
+        scene.set_entity_parent(child, Some(root)).unwrap();
+        scene.set_entity_parent(grandchild, Some(child)).unwrap();
+        scene.set_entity_parent(sibling, Some(root)).unwrap();
+        assert!(scene.despawn_entity(child));
+        assert!(!scene.contains_entity(child));
+        assert!(!scene.contains_entity(grandchild));
+        assert!(scene.contains_entity(root));
+        assert!(scene.contains_entity(sibling));
+        assert!(scene.contains_entity(unrelated));
+        assert_eq!(scene.entity_ids(), vec![root, sibling, unrelated]);
+        assert!(scene.despawn_entity(root));
+        assert_eq!(scene.entity_ids(), vec![unrelated]);
+        assert!(!scene.despawn_entity(root));
+    }
+
+    #[test]
+    fn runtime_hierarchy_survives_ron_round_trip() {
+        let mut scene = Scene::new("Hierarchy Persistence").unwrap();
+        let root = scene.spawn_entity("Root", Transform3d::identity()).unwrap();
+        let child = scene.spawn_entity("Child", Transform3d::identity()).unwrap();
+        let grandchild = scene.spawn_entity("Grandchild", Transform3d::identity()).unwrap();
+        scene.set_entity_parent(child, Some(root)).unwrap();
+        scene.set_entity_parent(grandchild, Some(child)).unwrap();
+        let loaded = Scene::from_ron(&scene.to_ron().unwrap()).unwrap();
+        assert_eq!(loaded.entity_parent(root), None);
+        assert_eq!(loaded.entity_parent(child), Some(root));
+        assert_eq!(loaded.entity_parent(grandchild), Some(child));
+        assert_eq!(loaded.entity_children(root), vec![child]);
+        assert_eq!(loaded.entity_children(child), vec![grandchild]);
     }
 
     #[test]
