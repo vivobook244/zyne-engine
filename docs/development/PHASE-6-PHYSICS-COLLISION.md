@@ -1,6 +1,6 @@
 # Phase 6 — Physics & Collision
 
-**Status:** IN PROGRESS — AABB overlap detection and runtime fixed-tick integration implemented; validation pending  
+**Status:** IN PROGRESS — AABB overlap detection and runtime fixed-tick integration implemented; CI green, local validation pending  
 **Audit date:** 2026-12-01  
 **Runtime integration update:** 2026-12-02  
 **Repository:** `vivobook244/zyne-engine`  
@@ -87,7 +87,7 @@ These may be considered later only if required by the roadmap and supported by a
 
 ## 5. Runtime integration contract
 
-The runtime integration is implemented in `zyne-runtime` and awaits validation:
+The runtime integration is implemented in `zyne-runtime`. CI #772 passed on Ubuntu and Windows at commit `6cacefea1c30f84cc37a307febed313871833885`; local validation remains pending:
 - `ScenePhysicsEngine` extends `SceneEngine` without adding scene or physics dependencies to `zyne-core`.
 - The game engine retains ownership of its `Scene` and exposes mutable access through `scene_mut()`.
 - `Application::run_scene_with_physics` owns a transient `PhysicsWorld` for the application run.
@@ -101,9 +101,9 @@ The runtime regression test verifies that the fixed-update hook runs after each 
 
 ## 6. Next task
 
-1. Validate formatting, strict Clippy, all workspace tests, workspace check, and diff cleanliness in CI and locally.
-2. Add focused runtime-level event-delivery coverage if the initial validation exposes gaps.
+1. Run the full local validation set on Kali: formatting, strict Clippy, workspace tests, workspace check, and diff cleanliness.
+2. Add focused runtime-level event-delivery coverage if local or manual validation exposes gaps.
 3. Review the public `ScenePhysicsEngine` callback ergonomics before extending to physics/material/texture combinations.
-4. Only after the integration gate is green, proceed to a practical collision showcase and further acceptance work.
+4. After local validation is green, proceed to a practical collision showcase and further acceptance work.
 
 Do not assign Phase 6 subphase numbers until the first vertical slice is validated and its acceptance boundary is agreed.
