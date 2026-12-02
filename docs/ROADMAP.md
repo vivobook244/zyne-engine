@@ -3,7 +3,7 @@
 **Last reconciled:** 2026-12-02  
 **Repository:** `vivobook244/zyne-engine`  
 **Active branch:** `main`  
-**Documentation update:** Phase 5 remains closed; the initial Phase 6 AABB/scene/physics/runtime slice passed CI #776 and local Kali validation. Collision filtering and broad-phase hardening have been audited and designed.
+**Documentation update:** Phase 5 remains closed. Phase 6 collision filtering and deterministic sweep-and-prune passed CI #794 and user-reported local Kali validation (272 tests passed, 0 failed, 2 ignored). The broader Phase 6 roadmap remains in progress.
 
 This is the master roadmap and status index for Phases 0–11. Whenever a phase or subphase is passed, record the transition in its tracker or the latest active-work Markdown file, including date, commit, validation evidence, and remaining limitations. The consolidated historical index is [docs/development/PHASE-CHECKPOINTS.md](development/PHASE-CHECKPOINTS.md); update it alongside the detailed tracker so phase history can be traced from one place.
 
