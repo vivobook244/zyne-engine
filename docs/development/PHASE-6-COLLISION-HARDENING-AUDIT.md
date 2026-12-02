@@ -153,4 +153,14 @@ Implemented:
 
 CI #788 passed formatting, strict Clippy, workspace tests, workspace check, and headless smoke on both platforms. Ubuntu workspace tests reported 266 passed, 0 failed, and 2 ignored. The two ignored tests remain the existing headless GPU regressions; no new ignored tests were added.
 
-**Still open:** deterministic sweep-and-prune, brute-force parity, deterministic tie-break, inclusive boundary regression coverage for the broad phase, and sparse-scene candidate-count regression. Collision hardening is not complete until these are implemented and validated. The next isolated task is sweep-and-prune.
+**Sweep-and-prune implementation checkpoint — 2026-12-02**
+
+- Implementation/fix commits: `16524e2`, `8d886bd`, `1dd59f4`, `a7dc526`, and final strict-Clippy fix `142537a702870d6c8ebe106351c84742a8311289`.
+- CI #794: SUCCESS on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/46806358505)).
+- User-reported Kali validation at `142537a`: `cargo fmt --check`, strict locked Clippy, locked workspace tests (272 passed, 0 failed, 2 ignored), locked workspace check, and `git diff --check` all passed.
+- `zyne-physics` now sorts world colliders by minimum X and persistent UUID, scans only subsequent intervals whose minimum X is within the current maximum X, applies symmetric filters, then performs the full 3D AABB test.
+- The existing ordered pair map, stable event sorting, inclusive touching behavior, `Enter` / `Stay` / `Exit`, despawn/removal handling, and failed-step state preservation remain in place.
+- Regression coverage includes deterministic brute-force parity over generated scenes, empty/singleton/separated scenes, face/edge/corner touching, equal-min-X UUID tie-breaking, creation-order independence, and reduced narrow-phase checks in a sparse scene.
+- No new dependency was added. Complexity remains worst-case quadratic when many X intervals overlap; this is a broad-phase optimization for typical sparse scenes, not a guaranteed sub-quadratic algorithm.
+
+The collision-hardening acceptance criteria in this audit are implemented and validated. The wider Phase 6 roadmap remains in progress; rigid-body dynamics, CCD, mesh collision, and other explicit non-goals remain deferred.
