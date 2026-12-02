@@ -4,7 +4,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-use zyne_core::{Engine, EngineContext, ZyneError, ZyneResult};
+use zyne_core::{Engine, EngineContext, InputState, ZyneError, ZyneResult};
+use zyne_physics::PhysicsWorld;
 use zyne_graphics::GraphicsContext;
 use zyne_math::Camera3d;
 use zyne_platform::{
@@ -13,13 +14,15 @@ use zyne_platform::{
 
 use crate::{
     ApplicationConfig, EventQueue, InputState, SceneEngine, SceneMaterialEngine,
-    SceneMaterialRenderer, SceneMeshRenderer, SceneTextureEngine,
+    SceneMaterialRenderer, SceneMeshRenderer, ScenePhysicsEngine, SceneTextureEngine,
 };
 
 const MAX_FIXED_UPDATES_PER_FRAME: u32 = 8;
 
 type SceneRenderHook<E> =
     Box<dyn FnMut(&E, &mut GraphicsContext, Option<&Camera3d>) -> ZyneResult<()>>;
+type SceneFixedUpdateHook<E> =
+    Box<dyn FnMut(&mut E, &EngineContext, f32, &InputState) -> ZyneResult<()>>;
 
 /// Owns the desktop application configuration and starts the runtime loop.
 #[derive(Debug, Clone)]
@@ -175,10 +178,60 @@ impl Application {
         self.run_with_render_hook(engine, Some(hook))
     }
 
+    /// Runs a scene engine with runtime-managed fixed-tick collision detection.
+    ///
+    /// The engine owns the scene and exposes mutable access through
+    /// `ScenePhysicsEngine`. After each successful fixed-update callback, the
+    /// runtime advances its physics world and delivers the resulting overlap
+    /// transitions before variable update and rendering.
+    ///
+    /// This entry point currently uses the standard scene mesh renderer.
+    ///
+    /// # Errors
+    ///
+    /// Returns the first runtime, physics, graphics, asset upload, or platform error.
+    pub fn run_scene_with_physics<E: ScenePhysicsEngine>(self, engine: E) -> ZyneResult<()> {
+        let mut renderer = SceneMeshRenderer::new();
+        let render_hook: SceneRenderHook<E> = Box::new(move |engine, graphics, camera| {
+            renderer
+                .sync_meshes(
+                    graphics,
+                    engine.scene(),
+                    engine.asset_registry(),
+                    engine.mesh_cache(),
+                )
+                .map_err(|error| ZyneError::Subsystem(error.to_string()))?;
+            renderer
+                .render_scene(graphics, engine.scene(), engine.asset_registry(), camera)
+                .map_err(|error| ZyneError::Subsystem(error.to_string()))?;
+            Ok(())
+        });
+        let mut physics = PhysicsWorld::new();
+        let fixed_update_hook: SceneFixedUpdateHook<E> = Box::new(
+            move |engine, context, fixed_delta_seconds, input| {
+                engine.on_fixed_update_with_scene(context, fixed_delta_seconds, input)?;
+                let events = physics
+                    .step(engine.scene())
+                    .map_err(|error| ZyneError::Subsystem(error.to_string()))?;
+                engine.on_physics_events(context, events)
+            },
+        );
+        self.run_with_hooks(engine, Some(render_hook), Some(fixed_update_hook))
+    }
+
     fn run_with_render_hook<E: Engine>(
         self,
         engine: E,
         render_hook: Option<SceneRenderHook<E>>,
+    ) -> ZyneResult<()> {
+        self.run_with_hooks(engine, render_hook, None)
+    }
+
+    fn run_with_hooks<E: Engine>(
+        self,
+        engine: E,
+        render_hook: Option<SceneRenderHook<E>>,
+        fixed_update_hook: Option<SceneFixedUpdateHook<E>>,
     ) -> ZyneResult<()> {
         let context = EngineContext::new(self.config.engine().clone())?;
         let fixed_delta = 1.0 / f64::from(self.config.engine().fixed_timestep_hz);
@@ -188,6 +241,7 @@ impl Application {
             context,
             graphics: None,
             render_hook,
+            fixed_update_hook,
             events: EventQueue::new(),
             input: InputState::new(),
             started: false,
@@ -242,6 +296,7 @@ struct RuntimeState<E> {
     context: EngineContext,
     graphics: Option<GraphicsContext>,
     render_hook: Option<SceneRenderHook<E>>,
+    fixed_update_hook: Option<SceneFixedUpdateHook<E>>,
     events: EventQueue,
     input: InputState,
     started: bool,
@@ -405,9 +460,14 @@ fn update_runtime<E: Engine>(state: &mut RuntimeState<E>) -> ZyneResult<()> {
                 engine,
                 context,
                 input,
+                fixed_update_hook,
                 ..
             } = state;
-            engine.on_fixed_update_with_input(context, fixed_delta_seconds, input)
+            if let Some(fixed_update_hook) = fixed_update_hook.as_mut() {
+                fixed_update_hook(engine, context, fixed_delta_seconds, input)
+            } else {
+                engine.on_fixed_update_with_input(context, fixed_delta_seconds, input)
+            }
         };
         fixed_update_result?;
         state.accumulator -= fixed_delta;
@@ -617,6 +677,7 @@ mod tests {
             context,
             graphics: None,
             render_hook: None,
+            fixed_update_hook: None,
             events: EventQueue::new(),
             input: InputState::new(),
             started: true,
