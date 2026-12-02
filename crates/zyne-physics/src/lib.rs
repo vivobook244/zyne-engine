@@ -407,7 +407,8 @@ impl PhysicsWorld {
                         if allowed > gap {
                             allowed = gap;
                         }
-                    } else if requested < 0.0 && current_bounds.min()[axis] >= obstacle.max()[axis] {
+                    } else if requested < 0.0 && current_bounds.min()[axis] >= obstacle.max()[axis]
+                    {
                         let gap = obstacle.max()[axis] - current_bounds.min()[axis];
                         if allowed < gap {
                             allowed = gap;
