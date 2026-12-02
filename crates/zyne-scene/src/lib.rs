@@ -472,7 +472,10 @@ impl SceneDocument {
         for (&entity_id, &parent_id) in &parents {
             if let Some(parent_id) = parent_id {
                 if !parents.contains_key(&parent_id) {
-                    return Err(SceneError::MissingParentEntity { entity_id, parent_id });
+                    return Err(SceneError::MissingParentEntity {
+                        entity_id,
+                        parent_id,
+                    });
                 }
                 if parent_id == entity_id {
                     return Err(SceneError::HierarchyCycle { entity_id });
@@ -527,12 +530,18 @@ impl std::fmt::Display for SceneError {
             Self::DuplicateEntityId { id } => {
                 write!(formatter, "duplicate scene entity identity {id:?}")
             }
-            Self::MissingParentEntity { entity_id, parent_id } => write!(
+            Self::MissingParentEntity {
+                entity_id,
+                parent_id,
+            } => write!(
                 formatter,
                 "scene entity {entity_id:?} references missing parent {parent_id:?}"
             ),
             Self::HierarchyCycle { entity_id } => {
-                write!(formatter, "scene hierarchy contains a cycle involving {entity_id:?}")
+                write!(
+                    formatter,
+                    "scene hierarchy contains a cycle involving {entity_id:?}"
+                )
             }
             Self::DuplicateAssetReference {
                 entity_id,
@@ -681,12 +690,8 @@ mod tests {
         let mut scene = SceneDocument::new("Hierarchy").unwrap();
         let child_id = SceneEntityId::from_uuid(Uuid::from_u128(2));
         let missing_id = SceneEntityId::from_uuid(Uuid::from_u128(99));
-        let mut child = SceneEntityDocument::with_id(
-            child_id,
-            "Child",
-            Transform3d::identity(),
-        )
-        .unwrap();
+        let mut child =
+            SceneEntityDocument::with_id(child_id, "Child", Transform3d::identity()).unwrap();
         child.set_parent(Some(missing_id));
         scene.add_entity(child).unwrap();
         assert_eq!(
@@ -703,33 +708,23 @@ mod tests {
         let first_id = SceneEntityId::from_uuid(Uuid::from_u128(1));
         let second_id = SceneEntityId::from_uuid(Uuid::from_u128(2));
         let mut self_parent = SceneDocument::new("Self Parent").unwrap();
-        let mut entity = SceneEntityDocument::with_id(
-            first_id,
-            "Self",
-            Transform3d::identity(),
-        )
-        .unwrap();
+        let mut entity =
+            SceneEntityDocument::with_id(first_id, "Self", Transform3d::identity()).unwrap();
         entity.set_parent(Some(first_id));
         self_parent.add_entity(entity).unwrap();
         assert_eq!(
             self_parent.validate(),
-            Err(SceneError::HierarchyCycle { entity_id: first_id })
+            Err(SceneError::HierarchyCycle {
+                entity_id: first_id
+            })
         );
 
         let mut cyclic = SceneDocument::new("Cycle").unwrap();
-        let mut first = SceneEntityDocument::with_id(
-            first_id,
-            "First",
-            Transform3d::identity(),
-        )
-        .unwrap();
+        let mut first =
+            SceneEntityDocument::with_id(first_id, "First", Transform3d::identity()).unwrap();
         first.set_parent(Some(second_id));
-        let mut second = SceneEntityDocument::with_id(
-            second_id,
-            "Second",
-            Transform3d::identity(),
-        )
-        .unwrap();
+        let mut second =
+            SceneEntityDocument::with_id(second_id, "Second", Transform3d::identity()).unwrap();
         second.set_parent(Some(first_id));
         cyclic.add_entity(first).unwrap();
         cyclic.add_entity(second).unwrap();
@@ -744,18 +739,10 @@ mod tests {
         let parent_id = SceneEntityId::from_uuid(Uuid::from_u128(10));
         let child_id = SceneEntityId::from_uuid(Uuid::from_u128(20));
         let mut scene = SceneDocument::new("Hierarchy Round Trip").unwrap();
-        let parent = SceneEntityDocument::with_id(
-            parent_id,
-            "Parent",
-            Transform3d::identity(),
-        )
-        .unwrap();
-        let mut child = SceneEntityDocument::with_id(
-            child_id,
-            "Child",
-            Transform3d::identity(),
-        )
-        .unwrap();
+        let parent =
+            SceneEntityDocument::with_id(parent_id, "Parent", Transform3d::identity()).unwrap();
+        let mut child =
+            SceneEntityDocument::with_id(child_id, "Child", Transform3d::identity()).unwrap();
         child.set_parent(Some(parent_id));
         scene.add_entity(parent).unwrap();
         scene.add_entity(child).unwrap();
