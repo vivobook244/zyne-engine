@@ -156,7 +156,10 @@ impl std::fmt::Display for KinematicMoveError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::MissingCollider(entity_id) => {
-                write!(formatter, "entity {entity_id:?} has no collider in the scene")
+                write!(
+                    formatter,
+                    "entity {entity_id:?} has no collider in the scene"
+                )
             }
             Self::NonFiniteDisplacement(entity_id) => write!(
                 formatter,
