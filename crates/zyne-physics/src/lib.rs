@@ -381,9 +381,9 @@ mod tests {
             let mut scene = Scene::new("Generated parity").unwrap();
             for index in 0_u32..48 {
                 let id = u128::from(seed * 100 + index + 1);
-                let x = f32::from(((index * 17 + seed * 11) % 31) as u8) * 0.4 - 5.0;
-                let y = f32::from(((index * 7 + seed * 3) % 19) as u8) * 0.35 - 3.0;
-                let z = f32::from(((index * 13 + seed * 5) % 23) as u8) * 0.3 - 3.0;
+                let x = f32::from(u8::try_from((index * 17 + seed * 11) % 31).unwrap()) * 0.4 - 5.0;
+                let y = f32::from(u8::try_from((index * 7 + seed * 3) % 19).unwrap()) * 0.35 - 3.0;
+                let z = f32::from(u8::try_from((index * 13 + seed * 5) % 23).unwrap()) * 0.3 - 3.0;
                 let transform =
                     Transform3d::new([x, y, z], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap();
                 let entity = SceneEntityId::from_uuid(uuid::Uuid::from_u128(id));
