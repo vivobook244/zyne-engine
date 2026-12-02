@@ -1,6 +1,6 @@
 # Phase 6 — Physics & Collision
 
-**Status:** IN PROGRESS — initial collision slice and runtime integration validated; collision hardening design audited  
+**Status:** IN PROGRESS — initial collision slice, runtime integration, collision filtering, and deterministic broad-phase hardening validated  
 **Audit date:** 2026-12-01  
 **Runtime integration update:** 2026-12-02  
 **Repository:** `vivobook244/zyne-engine`  
