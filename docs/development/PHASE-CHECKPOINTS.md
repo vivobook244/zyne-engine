@@ -124,4 +124,10 @@ Never infer completion from code presence alone. A phase is complete only when i
 - Added persistent `CollisionFilter` (`layers` / `mask`) to `Collider3d`, preserving the original constructor and default interaction behavior.
 - Legacy RON documents without filter fields deserialize with compatibility defaults; explicit filter values round-trip.
 - Physics applies symmetric mask checks and emits `Exit` / `Enter` as filtering changes.
-- Next: deterministic sweep-and-prune, brute-force parity, stable tie-break and sparse-scene regression coverage. The broader collision-hardening slice remains in progress.
+- Sweep-and-prune implementation commit: `142537a702870d6c8ebe106351c84742a8311289`.
+- CI #794: SUCCESS on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/46806358505)).
+- User-reported Kali validation: `cargo fmt --check`, strict locked Clippy, locked workspace tests (272 passed, 0 failed, 2 ignored), locked workspace check, and `git diff --check` all passed.
+- Deterministic X-axis sweep-and-prune uses persistent UUID tie-breaking, symmetric collision filters, inclusive interval checks, and the existing full 3D AABB test.
+- Regression coverage verifies generated-scene parity against brute force, deterministic ordering, touching boundaries, empty/separated scenes, and reduced narrow-phase checks in sparse scenes.
+- Worst-case broad-phase work remains quadratic; rigid-body simulation and other explicit non-goals remain deferred.
+- The collision-hardening design acceptance is validated; broader Phase 6 work remains in progress.
