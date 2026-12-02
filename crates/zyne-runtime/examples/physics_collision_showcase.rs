@@ -342,7 +342,7 @@ fn camera_relative_horizontal_direction(
 
 #[cfg(test)]
 mod movement_tests {
-    use super::{camera_relative_horizontal_direction, HorizontalMovementInput, MovementAxis};
+    use super::{HorizontalMovementInput, MovementAxis, camera_relative_horizontal_direction};
     use zyne_math::Camera3d;
 
     fn camera(position: [f32; 3]) -> Camera3d {
