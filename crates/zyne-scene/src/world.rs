@@ -164,7 +164,7 @@ impl Scene {
                 EntityName(document.name().to_owned()),
                 LocalTransform(*document.transform()),
                 EntityParent::default(),
-                EntityAssetReferences::default()
+                EntityAssetReferences::default(),
                 EntityMaterialReference::default(),
             ))
             .id();
