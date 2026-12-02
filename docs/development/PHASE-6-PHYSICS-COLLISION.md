@@ -1,6 +1,6 @@
 # Phase 6 — Physics & Collision
 
-**Status:** IN PROGRESS — collision detection, filtering, deterministic broad phase, and kinematic solid-movement resolution CI validated; local/visual validation pending  
+**Status:** COMPLETED — 2026-12-02; collision/trigger roadmap acceptance and user-side showcase validation passed  
 **Audit date:** 2026-12-01  
 **Runtime integration update:** 2026-12-02  
 **Kinematic movement update:** 2026-12-02  
@@ -8,7 +8,7 @@
 **Branch:** `main`  
 **Roadmap acceptance:** Collision and trigger detection work.
 
-This tracker records Phase 6 without assigning subphase numbers. The initial collision slice, runtime integration, backward-compatible collision filtering, deterministic X-axis sweep-and-prune, and a bounded kinematic movement-resolution query are implemented and CI validated. User-side locked validation and visual acceptance for the movement showcase remain pending. The showcase's arrow-key controls use camera-relative horizontal movement. The hardening design and evidence are recorded in [Collision Hardening Audit](PHASE-6-COLLISION-HARDENING-AUDIT.md).
+This tracker records Phase 6 without assigning subphase numbers. The initial collision slice, runtime integration, backward-compatible collision filtering, deterministic X-axis sweep-and-prune, and a bounded kinematic movement-resolution query are implemented and CI validated. The user confirmed all six local acceptance checks and the interactive showcase review passed on Kali. The supplied runtime log records solid-contact and trigger Enter/Exit transitions, normal application shutdown, and successful window resize handling. The showcase's arrow-key controls use camera-relative horizontal movement. The hardening design and evidence are recorded in [Collision Hardening Audit](PHASE-6-COLLISION-HARDENING-AUDIT.md).
 
 ## 1. Initial architecture audit (historical baseline)
 
@@ -159,4 +159,15 @@ The collision-hardening design acceptance is now satisfied. Continue Phase 6 onl
 - The interactive `physics_collision_showcase` includes a solid ground collider and a solid target. Arrow keys move relative to the camera's horizontal facing (including after orbit rotation); Space and left Shift move vertically so the floor can be tested. Diagonal input is normalized with the combined movement vector. Trigger overlap remains non-blocking.
 - Regression coverage includes wall blocking, wall sliding, floor blocking, trigger pass-through, incompatible-filter pass-through, missing collider, and non-finite displacement.
 - This is kinematic movement resolution, not a rigid-body solver: no mass, velocity integration, gravity, impulses, restitution, friction, or general-purpose dynamic-body response is implemented.
-- User-side Kali locked validation and visual testing of the updated showcase are still pending. Do not close Phase 6 or claim physical-GPU acceptance until the user completes those checks.
+- CI #826: SUCCESS on the final tested `main` head `12c2c55f8c7cfd708c61102b0b0c428b9b8b53c8` ([run](https://github.com/vivobook244/zyne-engine/actions/runs/46824078132)).
+- User confirmed all six local acceptance checks passed. The runtime log supplied on 2026-12-02 shows normal startup and shutdown, solid collision `Enter`/`Exit`, trigger overlap `Enter`/`Exit`, and resize from 1280×720 to 1916×1000. User also confirmed the visual movement/collision checks passed; no exact local test count or screenshot is archived.
+
+## 10. Phase 6 final acceptance — 2026-12-02
+
+The roadmap acceptance criterion is **collision and trigger detection work**. It is satisfied by the automated regression suite, CI #826 on Ubuntu and Windows, and the user's local validation and showcase confirmation. Phase 6 is **COMPLETED** as scoped.
+
+The completed scope includes validated AABB geometry, persistent solid/trigger colliders, deterministic overlap transitions, fixed-tick runtime integration, collision layer/mask filtering, deterministic X-axis sweep-and-prune, and bounded kinematic solid movement with wall blocking/sliding and trigger pass-through. Camera-relative horizontal showcase movement and vertical floor testing were also user-validated.
+
+The completion does not claim a general-purpose physics engine. Rigid-body dynamics, forces, gravity/velocity integration, impulse solving, friction/restitution, joints, complex mesh collision, general dynamic-body CCD, and a full character controller remain explicitly deferred. They may be designed as separate future work if required.
+
+**Next:** proceed to Phase 7 — Character & Animation, following its own architecture and acceptance review.

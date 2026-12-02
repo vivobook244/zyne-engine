@@ -3,7 +3,7 @@
 **Last reconciled:** 2026-12-02  
 **Repository:** `vivobook244/zyne-engine`  
 **Active branch:** `main`  
-**Documentation update:** Phase 5 remains closed. Phase 6 collision filtering, deterministic sweep-and-prune, and kinematic solid-movement resolution passed CI #817 on Ubuntu and Windows (277 tests passed, 0 failed, 2 ignored on Ubuntu). User-side local/visual validation remains pending; Phase 6 remains in progress.
+**Documentation update:** Phase 5 remains closed. Phase 6 collision/trigger detection and kinematic showcase acceptance are complete as of 2026-12-02. CI #826 succeeded on Ubuntu and Windows; the user confirmed all six local acceptance checks and supplied runtime logs showing solid/trigger transitions and resize handling.
 
 This is the master roadmap and status index for Phases 0–11. Whenever a phase or subphase is passed, record the transition in its tracker or the latest active-work Markdown file, including date, commit, validation evidence, and remaining limitations. The consolidated historical index is [docs/development/PHASE-CHECKPOINTS.md](development/PHASE-CHECKPOINTS.md); update it alongside the detailed tracker so phase history can be traced from one place.
 
@@ -21,9 +21,9 @@ The subsequent directional lighting and directional shadow pixel regressions pas
 
 Runtime checks also passed for mouse orbit/zoom, lighting on the three showcase objects, ground shadows, exposure increase/decrease, exposure reset to 0 EV, and window resizing. The user-reported visual acceptance is documented in [Phase 5 Lighting & Shadow Regression](development/PHASE-5-LIGHTING-SHADOW-REGRESSION.md). No screenshot artifact is claimed as archived.
 
-**Active phase: Phase 6 — Physics & Collision.**
+**Phase 6 — Physics & Collision: COMPLETED (2026-12-02).**
 
-The initial architecture audit and first collision/trigger slice are recorded in [Phase 6 — Physics & Collision](development/PHASE-6-PHYSICS-COLLISION.md). Baseline commit `5528787` passed CI #776 on Ubuntu and Windows; the user also reported all local Kali gates passing (261 tests passed, 0 failed, 2 ignored). Collision filtering and deterministic sweep-and-prune were subsequently validated. The latest kinematic movement-resolution implementation passed CI #817 on Ubuntu and Windows; the user still needs to run locked local checks and visually test wall blocking, wall sliding, trigger pass-through, and floor blocking. Do not invent Phase 6 subphase numbers.
+The initial architecture audit and first collision/trigger slice are recorded in [Phase 6 — Physics & Collision](development/PHASE-6-PHYSICS-COLLISION.md). Baseline commit `5528787` passed CI #776 on Ubuntu and Windows; the user also reported all local Kali gates passing (261 tests passed, 0 failed, 2 ignored). Collision filtering and deterministic sweep-and-prune were subsequently validated. The completed scope includes validated AABB geometry, persistent solid/trigger colliders, deterministic overlap transitions, fixed-tick runtime integration, backward-compatible collision filtering, deterministic X-axis sweep-and-prune, and bounded kinematic solid movement. CI #826 succeeded on Ubuntu and Windows at `12c2c55`; the user confirmed all six local acceptance checks and supplied showcase logs demonstrating solid-contact and trigger Enter/Exit transitions, normal shutdown, and resize handling. Camera-relative movement and the collision showcase scenarios were also user-validated. Rigid-body dynamics, gravity, impulse response, mesh collision, general dynamic-body CCD, and a full character controller remain deferred rather than being implied by this phase's completion. The next active phase is Phase 7 — Character & Animation.
 
 ## Phase status index
 
@@ -35,7 +35,7 @@ The initial architecture audit and first collision/trigger slice are recorded in
 | 3 | World, ECS & Scene | COMPLETED | [Phase 3 tracker](development/PHASE-3-WORLD-ECS-SCENE.md) |
 | 4 | Asset & Resource Pipeline | IMPLEMENTATION ADVANCED; formal closure audit required | [Phase 4 tracker](development/PHASE-4-ASSETS-RESOURCES.md) has stale open items |
 | 5 | Materials, Lighting & Environment | **COMPLETED — 2026-12-01** | [Phase 5.5.4 tracker](development/PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md); [Phase 5 lighting/shadow closure](development/PHASE-5-LIGHTING-SHADOW-REGRESSION.md) |
-| 6 | Physics & Collision | **IN PROGRESS — kinematic solid movement CI green; user validation pending** | [Phase 6 tracker](development/PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](development/PHASE-6-COLLISION-HARDENING-AUDIT.md); next: local/visual acceptance and subsequent physics roadmap work |
+| 6 | Physics & Collision | **COMPLETED — 2026-12-02** | [Phase 6 tracker](development/PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](development/PHASE-6-COLLISION-HARDENING-AUDIT.md); CI #826 and user-reported Kali validation/showcase acceptance |
 | 7 | Character & Animation | PLANNED | Not started |
 | 8 | Camera & Gameplay Framework | PLANNED | Not started |
 | 9 | Audio & Visual Effects | PLANNED | Not started |
@@ -68,7 +68,7 @@ Estimates are planning ranges, not guarantees. A tightly scoped first release is
 - **Phase 3:** See [Phase 3 — World, ECS & Scene](development/PHASE-3-WORLD-ECS-SCENE.md).
 - **Phase 4:** See [Phase 4 — Assets & Resources](development/PHASE-4-ASSETS-RESOURCES.md).
 - **Phase 5:** Material and lighting foundation; 5.5.1 HDR; 5.5.2 Tone Mapping; 5.5.3 Exposure Control; 5.5.4 Material Texture Integration; directional lighting/shadow GPU pixel regressions and physical-GPU visual acceptance. Phase 5 closed 2026-12-01.
-- **Phase 6:** Physics and collision. Validated-by-CI scope includes AABB math, persistent scene colliders, deterministic overlap transitions, fixed-tick runtime integration, backward-compatible collision layers/masks, deterministic X-axis sweep-and-prune, and a stateless axis-separated kinematic movement query that blocks compatible solid colliders while allowing trigger pass-through. CI #817 passed Ubuntu and Windows; user-side locked local checks and interactive showcase visual acceptance remain pending. The broader Phase 6 roadmap remains in progress. See [Phase 6 tracker](development/PHASE-6-PHYSICS-COLLISION.md) and [Collision Hardening Audit](development/PHASE-6-COLLISION-HARDENING-AUDIT.md). Subphase numbering remains intentionally deferred.
+- **Phase 6:** Physics and collision — **COMPLETED 2026-12-02**. The roadmap acceptance (collision and trigger detection work) passed CI #826 on Ubuntu and Windows and user-reported local/showcase validation. Scope includes AABB math, persistent scene colliders, deterministic overlap transitions, fixed-tick runtime integration, backward-compatible collision layers/masks, deterministic X-axis sweep-and-prune, and bounded axis-separated kinematic movement with solid blocking, wall sliding, and trigger pass-through. This does not claim rigid-body dynamics or a full character controller; those remain deferred. See [Phase 6 tracker](development/PHASE-6-PHYSICS-COLLISION.md) and [Collision Hardening Audit](development/PHASE-6-COLLISION-HARDENING-AUDIT.md).
 
 ## Milestones
 
