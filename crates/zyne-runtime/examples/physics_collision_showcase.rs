@@ -33,7 +33,9 @@ struct PhysicsShowcaseEngine {
 impl Engine for PhysicsShowcaseEngine {
     fn on_start(&mut self, _context: &EngineContext) -> ZyneResult<()> {
         tracing::info!("ZYNE collision showcase started");
-        tracing::info!("Arrow keys: camera-relative movement; Space and left Shift: move vertically");
+        tracing::info!(
+            "Arrow keys: camera-relative movement; Space and left Shift: move vertically"
+        );
         tracing::info!("Mouse: orbit camera");
         tracing::info!("Blue = player, amber = trigger zone, red = solid contact target");
         tracing::info!("Solid colliders block movement; trigger zones never block movement");
@@ -93,10 +95,7 @@ impl ScenePhysicsEngine for PhysicsShowcaseEngine {
         fixed_delta_seconds: f32,
         input: &InputState,
     ) -> ZyneResult<()> {
-        let camera = self
-            .camera_controller
-            .camera()
-            .map_err(subsystem_error)?;
+        let camera = self.camera_controller.camera().map_err(subsystem_error)?;
         let mut direction = camera_relative_horizontal_direction(
             &camera,
             input.is_key_pressed(KeyCode::ArrowLeft),
@@ -271,7 +270,6 @@ fn build_engine() -> ZyneResult<PhysicsShowcaseEngine> {
     })
 }
 
-
 /// Converts arrow-key input into a horizontal direction relative to the camera.
 ///
 /// The camera's forward vector is projected onto the X/Z plane, then its
@@ -343,8 +341,7 @@ mod movement_tests {
     #[test]
     fn diagonal_camera_relative_movement_is_normalized_by_the_caller() {
         let view = camera([0.0, 2.0, 5.0]);
-        let diagonal =
-            camera_relative_horizontal_direction(&view, false, true, true, false);
+        let diagonal = camera_relative_horizontal_direction(&view, false, true, true, false);
         assert!((diagonal[0] - 1.0).abs() < 1.0e-5);
         assert!((diagonal[2] + 1.0).abs() < 1.0e-5);
     }
