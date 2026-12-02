@@ -27,7 +27,7 @@ This file is the compact historical index for tracing project progress across ev
 | 3 | World, ECS & Scene | **COMPLETED** | [Phase 3 tracker](PHASE-3-WORLD-ECS-SCENE.md); final implementation commit `c92b2cc`; CI #276 and local GPU validation recorded | Parent/child hierarchy, prefabs, hot reload and editor workflows remain intentionally deferred. |
 | 4 | Asset & Resource Pipeline | **PARTIAL — 4.1–4.3 complete; 4.4 validation and 4.5 open** | [Phase 4 tracker](PHASE-4-ASSETS-RESOURCES.md) | Tracker marks 4.4 implementation complete but its validation checklist is still unchecked; 4.5 scene resource references are not implemented. Run/record locked checks, strict Clippy and CI for the current state; then implement 4.5. |
 | 5 | Materials, Lighting & Environment | **COMPLETED — 2026-12-01** | [Phase 5.5.1 HDR](PHASE-5-5-1-HDR-FOUNDATION.md), [5.5.2 tone mapping](PHASE-5-5-2-TONE-MAPPING.md), [5.5.3 exposure](PHASE-5-5-3-EXPOSURE-CONTROL.md), [5.5.4 material textures](PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md), [lighting/shadow closure](PHASE-5-LIGHTING-SHADOW-REGRESSION.md) | No remaining Phase 5 acceptance item reported open. User confirmed physical-GPU visual review passed for lighting balance, shadow placement/quality, HDR/ACES highlights, and resize stability. |
-| 6 | Physics & Collision | **IN PROGRESS — collision filtering and deterministic sweep-and-prune validated (2026-12-02)** | [Phase 6 tracker](PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](PHASE-6-COLLISION-HARDENING-AUDIT.md) | AABB, persistent colliders, overlap events, fixed-tick runtime integration, backward-compatible layer/mask filtering, and deterministic sweep-and-prune are validated. The broader Phase 6 roadmap remains open; no Phase 6 subphase numbers assigned. |
+| 6 | Physics & Collision | **IN PROGRESS — kinematic solid-movement resolution CI validated; user local/visual validation pending (2026-12-02)** | [Phase 6 tracker](PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](PHASE-6-COLLISION-HARDENING-AUDIT.md) | AABB, persistent colliders, overlap events, fixed-tick integration, filtering, sweep-and-prune, and kinematic solid movement are CI validated. User-side locked checks and showcase visual acceptance remain open; no Phase 6 subphase numbers assigned. |
 | 7 | Character & Animation | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 8 | Camera & Gameplay Framework | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 9 | Audio & Visual Effects | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
@@ -131,3 +131,15 @@ Never infer completion from code presence alone. A phase is complete only when i
 - Regression coverage verifies generated-scene parity against brute force, deterministic ordering, touching boundaries, empty/separated scenes, and reduced narrow-phase checks in sparse scenes.
 - Worst-case broad-phase work remains quadratic; rigid-body simulation and other explicit non-goals remain deferred.
 - The collision-hardening design acceptance is validated; broader Phase 6 work remains in progress.
+
+
+## Phase 6 kinematic solid-movement resolution checkpoint — 2026-12-02
+
+- Final implementation/test correction commit: `80fceddc1885146735779daccf48a7cf0c8680ad`.
+- CI #817: SUCCESS on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/46815010705)).
+- CI passed formatting, strict Clippy, workspace tests, workspace check, and headless lifecycle smoke on both platforms; Ubuntu reported 277 passed, 0 failed, 2 ignored.
+- Added `PhysicsWorld::resolve_kinematic_motion`: a stateless axis-separated AABB movement query against compatible solid colliders. It blocks movement before contact, permits wall sliding, and ignores triggers.
+- Showcase now includes a floor collider and vertical controls (Space / left Shift) to exercise floor blocking; arrow keys continue to move on X/Z.
+- Regression tests cover wall blocking, wall sliding, floor blocking, trigger pass-through, incompatible filters, missing collider, and invalid displacement.
+- Limitations: stationary solid obstacles, enclosing AABBs for rotated shapes, no rigid-body dynamics/gravity/impulses. This is not a full character controller or general physics solver.
+- User-side Kali locked validation and interactive showcase visual acceptance are pending. Phase 6 remains IN PROGRESS.

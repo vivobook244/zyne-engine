@@ -72,9 +72,10 @@ impl Default for SceneEntityId {
 /// Defines whether a collider participates in solid contact or trigger overlap.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ColliderKind {
-    /// Represents a solid collision shape. Contact response is not implemented yet.
+    /// Blocks compatible kinematic movement queries and reports solid contact overlaps.
+    /// Rigid-body contact response is not implemented.
     Solid,
-    /// Reports overlap transitions without physical response.
+    /// Reports overlap transitions and never blocks kinematic movement queries.
     Trigger,
 }
 

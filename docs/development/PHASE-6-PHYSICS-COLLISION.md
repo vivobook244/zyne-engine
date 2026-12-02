@@ -1,13 +1,14 @@
 # Phase 6 — Physics & Collision
 
-**Status:** IN PROGRESS — initial collision slice, runtime integration, collision filtering, and deterministic broad-phase hardening validated  
+**Status:** IN PROGRESS — collision detection, filtering, deterministic broad phase, and kinematic solid-movement resolution CI validated; local/visual validation pending  
 **Audit date:** 2026-12-01  
 **Runtime integration update:** 2026-12-02  
+**Kinematic movement update:** 2026-12-02  
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
 **Roadmap acceptance:** Collision and trigger detection work.
 
-This tracker records Phase 6 without assigning subphase numbers. The initial collision slice, runtime integration, backward-compatible collision filtering, and deterministic X-axis sweep-and-prune are implemented and validated. The hardening design and evidence are recorded in [Collision Hardening Audit](PHASE-6-COLLISION-HARDENING-AUDIT.md).
+This tracker records Phase 6 without assigning subphase numbers. The initial collision slice, runtime integration, backward-compatible collision filtering, deterministic X-axis sweep-and-prune, and a bounded kinematic movement-resolution query are implemented and CI validated. User-side locked validation and visual acceptance for the movement showcase remain pending. The hardening design and evidence are recorded in [Collision Hardening Audit](PHASE-6-COLLISION-HARDENING-AUDIT.md).
 
 ## 1. Architecture audit
 
@@ -70,6 +71,7 @@ The initial implementation now provides:
 - Scene-level `Solid` and `Trigger` collider definitions attached to persistent scene entities and serialized with scene documents.
 - A dedicated `zyne-physics` crate with stable pair ordering and `Enter`, `Stay`, and `Exit` transitions.
 - Trigger classification and regression tests for pair transitions, removed entities, deterministic ordering, and failed-step state preservation.
+- A stateless kinematic movement query that sweeps one world axis at a time against compatible solid AABBs, blocks movement before contact, and permits wall sliding while ignoring triggers.
 
 The first slice is implemented. The dedicated physics crate owns transient overlap state; scene owns persistent collider definitions; math owns validated AABB geometry.
 
@@ -79,7 +81,7 @@ The first slice is implemented. The dedicated physics crate owns transient overl
 - Impulse solver, friction, restitution, joints, or constraints.
 - Continuous collision detection.
 - Complex convex/concave mesh collision.
-- Character controller or gameplay movement.
+- Full character controller, dynamic-body gameplay movement, and gravity integration.
 - GPU collision or renderer coupling.
 - Scene transform hierarchy.
 
@@ -141,3 +143,18 @@ The design does not authorize rigid-body dynamics, CCD, mesh collision, or exter
 - Worst-case complexity remains quadratic when many intervals overlap along X; no stronger complexity guarantee is claimed.
 
 The collision-hardening design acceptance is now satisfied. Continue Phase 6 only with the next separately scoped roadmap task; do not assign Phase 6 subphase numbers without an explicit decision.
+
+
+## 9. Kinematic solid-movement resolution checkpoint — 2026-12-02
+
+- Implementation is on `main`; final implementation/test correction commit: `80fceddc1885146735779daccf48a7cf0c8680ad`.
+- CI #817: SUCCESS on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/46815010705)).
+- CI validation passed formatting, strict Clippy, workspace tests, workspace check, and the headless lifecycle smoke example on both platforms. Ubuntu workspace tests reported 277 passed, 0 failed, and 2 ignored.
+- `PhysicsWorld::resolve_kinematic_motion(scene, entity_id, desired_displacement)` returns a resolved displacement without mutating the scene. The caller applies that displacement to the entity transform.
+- Resolution sweeps X, then Y, then Z against other compatible `Solid` collider world AABBs. It stops before a solid boundary and permits movement along the remaining axes, supporting basic wall sliding.
+- `Trigger` colliders do not block movement. Mutual collision layer/mask compatibility is respected.
+- The query treats other solid colliders as stationary, and rotated collider geometry is represented by its enclosing world-space AABB.
+- The interactive `physics_collision_showcase` now includes a solid ground collider and a solid target. Arrow keys move on X/Z; Space and left Shift move vertically so the floor can be tested. Trigger overlap remains non-blocking.
+- Regression coverage includes wall blocking, wall sliding, floor blocking, trigger pass-through, incompatible-filter pass-through, missing collider, and non-finite displacement.
+- This is kinematic movement resolution, not a rigid-body solver: no mass, velocity integration, gravity, impulses, restitution, friction, or general-purpose dynamic-body response is implemented.
+- User-side Kali locked validation and visual testing of the updated showcase are still pending. Do not close Phase 6 or claim physical-GPU acceptance until the user completes those checks.
