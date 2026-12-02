@@ -3105,6 +3105,7 @@ dependencies = [
  "zyne-graphics",
  "zyne-math",
  "zyne-platform",
+ "zyne-physics",
  "zyne-scene",
 ]
 
