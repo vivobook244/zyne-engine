@@ -161,10 +161,11 @@ struct WorldCollider {
     filter: zyne_scene::CollisionFilter,
 }
 
-fn find_overlaps(world_colliders: &mut [WorldCollider]) -> (BTreeMap<ColliderPair, OverlapKind>, usize) {
+fn find_overlaps(
+    world_colliders: &mut [WorldCollider],
+) -> (BTreeMap<ColliderPair, OverlapKind>, usize) {
     world_colliders.sort_by(|left, right| {
-        left.bounds
-            .min()[0]
+        left.bounds.min()[0]
             .total_cmp(&right.bounds.min()[0])
             .then_with(|| left.entity_id.as_uuid().cmp(&right.entity_id.as_uuid()))
     });
@@ -189,7 +190,8 @@ fn find_overlaps(world_colliders: &mut [WorldCollider]) -> (BTreeMap<ColliderPai
                 continue;
             }
 
-            let kind = if left.kind == ColliderKind::Trigger || right.kind == ColliderKind::Trigger {
+            let kind = if left.kind == ColliderKind::Trigger || right.kind == ColliderKind::Trigger
+            {
                 OverlapKind::Trigger
             } else {
                 OverlapKind::SolidContact
@@ -291,6 +293,7 @@ impl PhysicsWorld {
 #[cfg(test)]
 mod tests {
     use super::{OverlapKind, OverlapTransition, PhysicsWorld};
+    use std::collections::BTreeMap;
     use zyne_math::{Aabb3, Transform3d};
     use zyne_scene::{Collider3d, ColliderKind, CollisionFilter, Scene, SceneEntityId};
 
@@ -336,11 +339,23 @@ mod tests {
             for right_index in (left_index + 1)..snapshots.len() {
                 let left = snapshots[left_index];
                 let right = snapshots[right_index];
-                if !left.collider.collision_filter().is_compatible_with(right.collider.collision_filter()) {
+                if !left
+                    .collider
+                    .collision_filter()
+                    .is_compatible_with(right.collider.collision_filter())
+                {
                     continue;
                 }
-                let left_bounds = left.collider.local_bounds().transformed(left.transform).unwrap();
-                let right_bounds = right.collider.local_bounds().transformed(right.transform).unwrap();
+                let left_bounds = left
+                    .collider
+                    .local_bounds()
+                    .transformed(left.transform)
+                    .unwrap();
+                let right_bounds = right
+                    .collider
+                    .local_bounds()
+                    .transformed(right.transform)
+                    .unwrap();
                 if !left_bounds.intersects(&right_bounds) {
                     continue;
                 }
@@ -351,7 +366,10 @@ mod tests {
                 } else {
                     OverlapKind::SolidContact
                 };
-                pairs.insert(super::ColliderPair::new(left.entity_id, right.entity_id), kind);
+                pairs.insert(
+                    super::ColliderPair::new(left.entity_id, right.entity_id),
+                    kind,
+                );
             }
         }
         pairs
@@ -366,16 +384,23 @@ mod tests {
                 let x = ((index * 17 + seed * 11) % 31) as f32 * 0.4 - 5.0;
                 let y = ((index * 7 + seed * 3) % 19) as f32 * 0.35 - 3.0;
                 let z = ((index * 13 + seed * 5) % 23) as f32 * 0.3 - 3.0;
-                let transform = Transform3d::new(
-                    [x, y, z],
-                    [0.0, 0.0, 0.0, 1.0],
-                    [1.0; 3],
-                ).unwrap();
+                let transform =
+                    Transform3d::new([x, y, z], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap();
                 let entity = SceneEntityId::from_uuid(uuid::Uuid::from_u128(id));
-                scene.spawn_entity_with_id(entity, "Generated", transform).unwrap();
+                scene
+                    .spawn_entity_with_id(entity, "Generated", transform)
+                    .unwrap();
                 let layers = 1_u32 << (index % 4);
-                let mask = if index % 5 == 0 { u32::MAX } else { 1_u32 << ((index + seed) % 4) };
-                let kind = if index % 3 == 0 { ColliderKind::Trigger } else { ColliderKind::Solid };
+                let mask = if index % 5 == 0 {
+                    u32::MAX
+                } else {
+                    1_u32 << ((index + seed) % 4)
+                };
+                let kind = if index % 3 == 0 {
+                    ColliderKind::Trigger
+                } else {
+                    ColliderKind::Solid
+                };
                 scene.set_entity_collider(
                     entity,
                     Some(Collider3d::with_filter(
@@ -414,9 +439,8 @@ mod tests {
         let edge = add_collider(&mut scene, 3, "Edge", 1.0, ColliderKind::Solid);
         let corner = add_collider(&mut scene, 4, "Corner", 1.0, ColliderKind::Solid);
 
-        let transform_at = |position| {
-            Transform3d::new(position, [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap()
-        };
+        let transform_at =
+            |position| Transform3d::new(position, [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap();
         assert!(scene.set_entity_transform(face, transform_at([1.0, 0.0, 0.0])));
         assert!(scene.set_entity_transform(edge, transform_at([1.0, 1.0, 0.0])));
         assert!(scene.set_entity_transform(corner, transform_at([1.0, 1.0, 1.0])));
@@ -453,7 +477,10 @@ mod tests {
         ];
 
         let _ = super::find_overlaps(&mut colliders);
-        let ids = colliders.iter().map(|collider| collider.entity_id.as_uuid().as_u128()).collect::<Vec<_>>();
+        let ids = colliders
+            .iter()
+            .map(|collider| collider.entity_id.as_uuid().as_u128())
+            .collect::<Vec<_>>();
         assert_eq!(ids, vec![2, 5, 9]);
     }
 
@@ -484,7 +511,8 @@ mod tests {
                 [index as f32 * 3.0, 0.0, 0.0],
                 [0.0, 0.0, 0.0, 1.0],
                 [1.0; 3],
-            ).unwrap();
+            )
+            .unwrap();
             colliders.push(super::WorldCollider {
                 entity_id,
                 bounds: bounds().transformed(transform).unwrap(),
