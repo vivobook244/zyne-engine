@@ -42,7 +42,9 @@ pub use zyne_core::{
     KeyCode, MouseButton, ScrollDelta, ZyneError, ZyneResult,
 };
 pub use zyne_math::{Camera3d, CameraError, Transform3d};
-pub use zyne_physics::{ColliderPair, OverlapEvent, OverlapKind, OverlapTransition, PhysicsError, PhysicsWorld};
+pub use zyne_physics::{
+    ColliderPair, OverlapEvent, OverlapKind, OverlapTransition, PhysicsError, PhysicsWorld,
+};
 pub use zyne_platform::PlatformEvent;
 pub use zyne_scene::{
     Scene, SceneDocument, SceneEntityDocument, SceneEntityId, SceneError, SceneId, SceneLoadError,
