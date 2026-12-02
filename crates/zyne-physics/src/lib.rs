@@ -431,7 +431,7 @@ mod tests {
             Some(Collider3d::with_filter(
                 bounds(),
                 ColliderKind::Solid,
-                CollisionFilter::new(0b0010, u32::MAX),
+                CollisionFilter::new(0b0010, 0),
             )),
         );
         let events = physics.step(&scene).unwrap();
