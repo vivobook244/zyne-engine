@@ -132,14 +132,12 @@ The design does not authorize rigid-body dynamics, CCD, mesh collision, or exter
 - `CollisionFilter` persists on `Collider3d`, with backward-compatible defaults and serde support for legacy RON.
 - Physics applies symmetric layer/mask eligibility; active pairs emit `Exit` when filtering becomes incompatible and `Enter` when compatibility returns.
 - Regression coverage includes legacy deserialization, explicit filter round-trip, default behavior, symmetric/multi-bit filtering, zero layer/mask, and transitions.
-- Sweep-and-prune and its brute-force parity/sparse-scene tests remain open.
+- Sweep-and-prune implementation commit: `142537a702870d6c8ebe106351c84742a8311289`.
+- CI #794: SUCCESS on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/46806358505)).
+- User-reported Kali validation: formatting, strict locked Clippy, workspace tests (272 passed, 0 failed, 2 ignored), workspace check, and diff check all passed.
+- Broad-phase candidate generation uses deterministic X-axis sweep-and-prune with UUID tie-breaking, symmetric collision filtering, and inclusive X-interval comparisons before full 3D AABB intersection.
+- Regression tests establish parity with brute force, stable behavior across creation orders, inclusive face/edge/corner touching, and reduced narrow-phase checks for a sparse scene.
+- Existing overlap transitions, removal/despawn exits, and failed-step guarantees remain covered by the workspace test suite.
+- Worst-case complexity remains quadratic when many intervals overlap along X; no stronger complexity guarantee is claimed.
 
-## 9. Next task — deterministic sweep-and-prune
-
-1. Sort transformed collider entries by world-space minimum X, then persistent UUID.
-2. Enumerate later entries only while their minimum X is less than or equal to the current maximum X.
-3. Apply symmetric filter checks before the existing full 3D AABB intersection.
-4. Preserve stable pair ordering, inclusive touching semantics, transition behavior, and failed-step state guarantees.
-5. Add brute-force parity, deterministic tie-break, boundary, and sparse-scene regression tests.
-
-Do not assign Phase 6 subphase numbers until the implementation acceptance boundary is agreed.
+The collision-hardening design acceptance is now satisfied. Continue Phase 6 only with the next separately scoped roadmap task; do not assign Phase 6 subphase numbers without an explicit decision.
