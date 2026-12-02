@@ -298,8 +298,8 @@ fn camera_relative_horizontal_direction(
     let right_x = -forward_z;
     let right_z = forward_x;
 
-    let strafe = f32::from(right) - f32::from(left);
-    let advance = f32::from(forward) - f32::from(backward);
+    let strafe = (if right { 1.0 } else { 0.0 }) - (if left { 1.0 } else { 0.0 });
+    let advance = (if forward { 1.0 } else { 0.0 }) - (if backward { 1.0 } else { 0.0 });
     [
         right_x * strafe + forward_x * advance,
         0.0,
