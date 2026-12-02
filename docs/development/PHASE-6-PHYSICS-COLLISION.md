@@ -10,7 +10,9 @@
 
 This tracker records Phase 6 without assigning subphase numbers. The initial collision slice, runtime integration, backward-compatible collision filtering, deterministic X-axis sweep-and-prune, and a bounded kinematic movement-resolution query are implemented and CI validated. User-side locked validation and visual acceptance for the movement showcase remain pending. The hardening design and evidence are recorded in [Collision Hardening Audit](PHASE-6-COLLISION-HARDENING-AUDIT.md).
 
-## 1. Architecture audit
+## 1. Initial architecture audit (historical baseline)
+
+> The observations in this section describe the repository before the Phase 6 implementation began. They are historical baseline findings, not a description of the current workspace; the implementation checkpoints below record the changes that followed.
 
 ### Workspace and crate boundaries
 
@@ -79,7 +81,7 @@ The first slice is implemented. The dedicated physics crate owns transient overl
 
 - Rigid-body integration and force accumulation.
 - Impulse solver, friction, restitution, joints, or constraints.
-- Continuous collision detection.
+- General-purpose continuous collision detection for dynamic bodies beyond the bounded kinematic axis sweep.
 - Complex convex/concave mesh collision.
 - Full character controller, dynamic-body gameplay movement, and gravity integration.
 - GPU collision or renderer coupling.
