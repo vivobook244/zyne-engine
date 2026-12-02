@@ -23,7 +23,7 @@ Runtime checks also passed for mouse orbit/zoom, lighting on the three showcase 
 
 **Active phase: Phase 6 — Physics & Collision.**
 
-The initial architecture audit and first collision/trigger slice are recorded in [Phase 6 — Physics & Collision](development/PHASE-6-PHYSICS-COLLISION.md). The repository now has validated `Aabb3` world-bound conversion, persistent scene colliders, a dedicated `zyne-physics` overlap detector, and a `zyne-runtime` fixed-tick integration contract. Runtime integration validation is pending. Do not invent Phase 6 subphase numbers.
+The initial architecture audit and first collision/trigger slice are recorded in [Phase 6 — Physics & Collision](development/PHASE-6-PHYSICS-COLLISION.md). The repository now has validated `Aabb3` world-bound conversion, persistent scene colliders, a dedicated `zyne-physics` overlap detector, and a `zyne-runtime` fixed-tick integration contract. CI #772 passed on Ubuntu and Windows; local validation is pending. Do not invent Phase 6 subphase numbers.
 
 ## Phase status index
 
@@ -35,7 +35,7 @@ The initial architecture audit and first collision/trigger slice are recorded in
 | 3 | World, ECS & Scene | COMPLETED | [Phase 3 tracker](development/PHASE-3-WORLD-ECS-SCENE.md) |
 | 4 | Asset & Resource Pipeline | IMPLEMENTATION ADVANCED; formal closure audit required | [Phase 4 tracker](development/PHASE-4-ASSETS-RESOURCES.md) has stale open items |
 | 5 | Materials, Lighting & Environment | **COMPLETED — 2026-12-01** | [Phase 5.5.4 tracker](development/PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md); [Phase 5 lighting/shadow closure](development/PHASE-5-LIGHTING-SHADOW-REGRESSION.md) |
-| 6 | Physics & Collision | **IN PROGRESS — collision slice implemented; runtime validation pending** | [Phase 6 tracker](development/PHASE-6-PHYSICS-COLLISION.md); acceptance target: collision and trigger detection work |
+| 6 | Physics & Collision | **IN PROGRESS — collision slice implemented; CI green, local validation pending** | [Phase 6 tracker](development/PHASE-6-PHYSICS-COLLISION.md); acceptance target: collision and trigger detection work |
 | 7 | Character & Animation | PLANNED | Not started |
 | 8 | Camera & Gameplay Framework | PLANNED | Not started |
 | 9 | Audio & Visual Effects | PLANNED | Not started |
