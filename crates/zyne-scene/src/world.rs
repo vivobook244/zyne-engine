@@ -780,9 +780,7 @@ mod tests {
     #[test]
     fn reparents_entities_and_rejects_missing_parents_and_cycles() {
         let mut scene = Scene::new("Runtime Hierarchy").unwrap();
-        let root = scene
-            .spawn_entity("Root", Transform3d::identity())
-            .unwrap();
+        let root = scene.spawn_entity("Root", Transform3d::identity()).unwrap();
         let child = scene
             .spawn_entity("Child", Transform3d::identity())
             .unwrap();
