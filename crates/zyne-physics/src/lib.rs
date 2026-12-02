@@ -425,10 +425,10 @@ mod tests {
         assert_eq!(physics.step(&empty).unwrap(), []);
 
         add_collider(&mut empty, 1, "Only", 0.0, ColliderKind::Solid);
-        assert!(physics.step(&empty).unwrap().is_empty());
+        assert_eq!(physics.step(&empty).unwrap(), []);
 
         add_collider(&mut empty, 2, "Far", 4.0, ColliderKind::Solid);
-        assert!(physics.step(&empty).unwrap().is_empty());
+        assert_eq!(physics.step(&empty).unwrap(), []);
     }
 
     #[test]
