@@ -1,0 +1,139 @@
+# Phase 6 — Collision Filtering & Broad-Phase Audit
+
+**Audit date:** 2026-12-02  
+**Baseline commit:** `55287870ec87c683cf8b8408d3030be9910730cd`  
+**Branch:** `main`  
+**Repository:** `vivobook244/zyne-engine`  
+**Status:** AUDIT COMPLETE — design proposed; implementation not started.
+
+This document records the next engineering slice after the initial AABB collision/trigger implementation. It is an architecture and design checkpoint, not a claim that filtering or broad-phase optimization has already been implemented.
+
+## 1. Verified baseline
+
+- CI #776 succeeded on `ubuntu-latest` and `windows-latest` for baseline commit `5528787`.
+- User-reported Kali validation passed:
+  - `cargo fmt --check`
+  - `cargo clippy --workspace --all-targets -- -D warnings`
+  - `cargo test --workspace`: 261 passed, 0 failed, 2 ignored.
+  - `cargo check --workspace`
+  - `git diff --check`
+- The two ignored workspace tests are explicit headless GPU regressions; the user had separately run both successfully on Kali.
+- The working tree was confirmed clean and `main` matched `origin/main` before this documentation checkpoint.
+
+## 2. Current implementation findings
+
+### Collider data
+
+- `zyne-scene::Collider3d` stores a validated local `Aabb3` and `ColliderKind` (`Solid` or `Trigger`).
+- Collider definitions are persisted through scene documents and reconstructed into the ECS world.
+- There is no collision category, layer, or mask field today.
+- The existing constructor is `Collider3d::new(local_bounds, kind)`; preserve its default behavior when adding filtering so existing code and scenes continue to interact as before.
+
+### Pair detection
+
+- `zyne-physics::PhysicsWorld::step` transforms each scene collider into a world-space AABB.
+- It then uses nested index loops to test every unordered pair with `Aabb3::intersects`.
+- This performs up to `n * (n - 1) / 2` AABB tests per step: quadratic work as collider count grows.
+- Current pair state is stored in a `BTreeMap<ColliderPair, OverlapKind>`; events are sorted by stable persistent entity-pair identity.
+- `Enter`, `Stay`, and `Exit` transitions already handle separation, collider removal, and despawn.
+- A failed bounds transform preserves the previous active-pair state and event list.
+
+### Runtime boundary
+
+- `Application::run_scene_with_physics` owns the transient `PhysicsWorld`.
+- Each fixed tick invokes gameplay fixed update, runs physics against the mutated scene, then delivers overlap events.
+- Collision filtering and broad-phase work can remain inside `zyne-physics`; no runtime or `zyne-core` API change is required for this slice.
+
+## 3. Design proposal
+
+### 3.1 Collision layers and masks
+
+Store a compact filter on each persistent `Collider3d`:
+
+- `layers: u32` — membership bitset; a collider may belong to one or more layers.
+- `mask: u32` — membership bits this collider accepts.
+- A pair is eligible only when both directions agree:
+
+```text
+(a.layers & b.mask) != 0
+&&
+(b.layers & a.mask) != 0
+```
+
+Recommended defaults:
+
+- `layers = 0b0001`
+- `mask = u32::MAX`
+
+This preserves today's all-colliders-interact behavior for existing callers and old serialized collider documents. A zero layer or zero mask disables pair interaction. The filter is persistent scene data; active pairs and events remain transient physics state.
+
+API direction:
+
+- Keep `Collider3d::new(local_bounds, kind)` and make it use the compatibility default.
+- Add a small public `CollisionFilter` value type with a `Default` implementation and read accessors.
+- Add a constructor or builder path to create a collider with an explicit filter.
+- Add serde defaults for the new fields so older RON scene documents continue to load.
+- Changing a filter so an existing pair is no longer eligible must produce the existing `Exit` transition on the next successful physics step.
+
+### 3.2 Sweep-and-prune broad phase
+
+Replace the all-pairs candidate loop with a deterministic one-axis sweep:
+
+1. Transform collider bounds to world AABBs as today.
+2. Sort entries by world-space minimum X, then persistent entity UUID as a stable tie-breaker.
+3. For each sorted entry, inspect later entries only while their minimum X is less than or equal to the current maximum X. The strict break condition must preserve inclusive touching-boundary semantics.
+4. Apply the symmetric collision-filter test.
+5. Run the existing full 3D `Aabb3::intersects` test on eligible candidates.
+6. Insert confirmed overlaps into the existing ordered pair map; retain the existing transition generation and stable event ordering.
+
+This gives sorting plus work proportional to X-axis interval candidates in typical sparse scenes. Worst-case complexity remains quadratic when many intervals overlap on the sweep axis; do not claim a guaranteed sub-quadratic bound. A more advanced spatial structure or adaptive sweep-axis selection should be considered only after measurements justify it.
+
+No new external dependency is required. The first version should favor simple deterministic behavior over premature data-structure complexity.
+
+## 4. Required regression coverage
+
+### Filtering
+
+- Default filter preserves current all-to-all collision behavior.
+- Compatible and incompatible layer/mask pairs.
+- Symmetric filtering: one side rejecting the other prevents the pair.
+- Multi-bit membership and masks.
+- Zero layer and zero mask disable interactions.
+- Filter changes while overlapping emit `Exit`; re-enabling interaction emits `Enter`.
+- Old serialized collider documents without filter fields still deserialize to compatibility defaults.
+- Scene RON round-trip preserves explicit filter values.
+
+### Broad phase
+
+- Results match a simple brute-force reference implementation across deterministic generated scenes.
+- Empty, one-collider, and no-overlap scenes.
+- Touching faces, edges, and corners retain inclusive overlap behavior.
+- Equal minimum-X values use stable entity-ID tie-breaking.
+- Results remain deterministic regardless of entity creation order.
+- Sparse-scene regression demonstrates fewer narrow-phase AABB tests than the brute-force pair count.
+- Existing `Enter` / `Stay` / `Exit`, despawn, and failed-step state-preservation tests remain green.
+
+## 5. Implementation sequence
+
+1. Implement persistent collision filtering in `zyne-scene` and apply it in `zyne-physics`; preserve backward compatibility.
+2. Implement deterministic sweep-and-prune candidate generation in `zyne-physics`.
+3. Add parity, determinism, touching-boundary, transition, and sparse-scene regression tests.
+4. Update this tracker, `PHASE-CHECKPOINTS.md`, and `ROADMAP.md` at each meaningful checkpoint.
+5. Run strict local gates and require green CI on Ubuntu and Windows before proceeding.
+
+Keep each implementation checkpoint small enough to diagnose independently. Do not introduce numbered Phase 6 subphases until the acceptance boundaries are agreed.
+
+## 6. Explicit non-goals
+
+- Rigid-body dynamics, forces, gravity, impulses, friction, or restitution.
+- Continuous collision detection.
+- Convex/concave mesh collision.
+- Character controllers.
+- GPU collision.
+- Scene hierarchy or transform propagation.
+- Spatial hashing, BVH, octree, or external physics dependencies.
+- Runtime API redesign or physics/material/texture renderer combinations.
+
+## 7. Acceptance boundary
+
+This hardening slice is accepted when collision filtering is backward-compatible and covered by persistence/transition tests; sweep-and-prune produces the same overlap results as the brute-force reference; deterministic ordering and existing event semantics remain intact; and the full local/CI gates pass.
