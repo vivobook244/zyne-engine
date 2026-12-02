@@ -4,7 +4,7 @@
 **Baseline commit:** `55287870ec87c683cf8b8408d3030be9910730cd`  
 **Branch:** `main`  
 **Repository:** `vivobook244/zyne-engine`  
-**Status:** AUDIT COMPLETE — design proposed; implementation not started.
+**Status:** IMPLEMENTED AND VALIDATED — collision filtering and deterministic sweep-and-prune; Phase 6 hardening slice accepted.
 
 This document records the next engineering slice after the initial AABB collision/trigger implementation. It is an architecture and design checkpoint, not a claim that filtering or broad-phase optimization has already been implemented.
 
