@@ -394,7 +394,7 @@ mod tests {
                 CollisionFilter::new(0, u32::MAX),
             )),
         );
-        assert!(physics.step(&scene).unwrap().is_empty());
+        assert_eq!(physics.step(&scene).unwrap(), &[]);
         assert_eq!(physics.events()[0].transition(), OverlapTransition::Exit);
 
         scene.set_entity_collider(
@@ -405,7 +405,7 @@ mod tests {
                 CollisionFilter::new(0b1000, 0),
             )),
         );
-        assert!(physics.step(&scene).unwrap().is_empty());
+        assert_eq!(physics.step(&scene).unwrap(), &[]);
     }
 
     #[test]
