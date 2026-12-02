@@ -182,7 +182,12 @@ impl PhysicsWorld {
                     entity_id: snapshot.entity_id,
                     source,
                 })?;
-            world_bounds.push((\n                snapshot.entity_id,\n                bounds,\n                snapshot.collider.kind(),\n                snapshot.collider.collision_filter(),\n            ));
+            world_bounds.push((
+                snapshot.entity_id,
+                bounds,
+                snapshot.collider.kind(),
+                snapshot.collider.collision_filter(),
+            ));
         }
 
         let mut current_pairs = BTreeMap::new();

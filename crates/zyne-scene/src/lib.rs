@@ -555,9 +555,10 @@ mod tests {
         entity.set_directional_light(Some(directional));
         entity.set_point_light(Some(point));
         entity.set_spot_light(Some(spot));
-        let collider = Collider3d::new(
+        let collider = Collider3d::with_filter(
             Aabb3::new([-0.5; 3], [0.5; 3]).unwrap(),
             ColliderKind::Trigger,
+            CollisionFilter::new(0b0100, 0b0010),
         );
         entity.set_collider(Some(collider));
 
