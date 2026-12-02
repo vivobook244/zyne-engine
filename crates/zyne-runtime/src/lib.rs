@@ -43,7 +43,8 @@ pub use zyne_core::{
 };
 pub use zyne_math::{Camera3d, CameraError, Transform3d};
 pub use zyne_physics::{
-    ColliderPair, OverlapEvent, OverlapKind, OverlapTransition, PhysicsError, PhysicsWorld,
+    ColliderPair, KinematicMoveError, OverlapEvent, OverlapKind, OverlapTransition,
+    PhysicsError, PhysicsWorld,
 };
 pub use zyne_platform::PlatformEvent;
 pub use zyne_scene::{
