@@ -3,7 +3,7 @@
 mod lighting;
 mod world;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -188,6 +188,8 @@ pub struct SceneEntityDocument {
     name: String,
     transform: Transform3d,
     #[serde(default)]
+    parent: Option<SceneEntityId>,
+    #[serde(default)]
     asset_references: Vec<ResourceId>,
     #[serde(default)]
     material_reference: Option<ResourceId>,
@@ -229,6 +231,7 @@ impl SceneEntityDocument {
             id,
             name,
             transform,
+            parent: None,
             asset_references: Vec::new(),
             material_reference: None,
             directional_light: None,
@@ -251,6 +254,19 @@ impl SceneEntityDocument {
     #[must_use]
     pub const fn transform(&self) -> &Transform3d {
         &self.transform
+    }
+
+    /// Returns the persistent parent identity, or `None` for a root entity.
+    #[must_use]
+    pub const fn parent(&self) -> Option<SceneEntityId> {
+        self.parent
+    }
+
+    /// Sets or clears the persistent parent identity.
+    ///
+    /// Parent existence and hierarchy acyclicity are checked by `SceneDocument::validate`.
+    pub fn set_parent(&mut self, parent: Option<SceneEntityId>) {
+        self.parent = parent;
     }
 
     /// Returns stable asset identities referenced by this entity.
@@ -434,6 +450,7 @@ impl SceneDocument {
             return Err(SceneError::EmptySceneName);
         }
         let mut ids = HashSet::with_capacity(self.entities.len());
+        let mut parents = HashMap::with_capacity(self.entities.len());
         for entity in &self.entities {
             if entity.name.trim().is_empty() {
                 return Err(SceneError::EmptyEntityName { id: entity.id });
@@ -441,6 +458,7 @@ impl SceneDocument {
             if !ids.insert(entity.id) {
                 return Err(SceneError::DuplicateEntityId { id: entity.id });
             }
+            parents.insert(entity.id, entity.parent);
             let mut resource_ids = HashSet::with_capacity(entity.asset_references.len());
             for resource_id in &entity.asset_references {
                 if !resource_ids.insert(*resource_id) {
@@ -448,6 +466,24 @@ impl SceneDocument {
                         entity_id: entity.id,
                         resource_id: *resource_id,
                     });
+                }
+            }
+        }
+        for (&entity_id, &parent_id) in &parents {
+            if let Some(parent_id) = parent_id {
+                if !parents.contains_key(&parent_id) {
+                    return Err(SceneError::MissingParentEntity { entity_id, parent_id });
+                }
+                if parent_id == entity_id {
+                    return Err(SceneError::HierarchyCycle { entity_id });
+                }
+                let mut visited = HashSet::new();
+                let mut current = Some(entity_id);
+                while let Some(current_id) = current {
+                    if !visited.insert(current_id) {
+                        return Err(SceneError::HierarchyCycle { entity_id });
+                    }
+                    current = parents.get(&current_id).copied().flatten();
                 }
             }
         }
@@ -463,6 +499,13 @@ pub enum SceneError {
     },
     DuplicateEntityId {
         id: SceneEntityId,
+    },
+    MissingParentEntity {
+        entity_id: SceneEntityId,
+        parent_id: SceneEntityId,
+    },
+    HierarchyCycle {
+        entity_id: SceneEntityId,
     },
     DuplicateAssetReference {
         entity_id: SceneEntityId,
@@ -483,6 +526,13 @@ impl std::fmt::Display for SceneError {
             }
             Self::DuplicateEntityId { id } => {
                 write!(formatter, "duplicate scene entity identity {id:?}")
+            }
+            Self::MissingParentEntity { entity_id, parent_id } => write!(
+                formatter,
+                "scene entity {entity_id:?} references missing parent {parent_id:?}"
+            ),
+            Self::HierarchyCycle { entity_id } => {
+                write!(formatter, "scene hierarchy contains a cycle involving {entity_id:?}")
             }
             Self::DuplicateAssetReference {
                 entity_id,
@@ -624,6 +674,95 @@ mod tests {
             SceneEntityDocument::with_id(id, "  ", Transform3d::identity()),
             Err(SceneError::EmptyEntityName { id })
         );
+    }
+
+    #[test]
+    fn validates_parent_references_and_rejects_missing_parents() {
+        let mut scene = SceneDocument::new("Hierarchy").unwrap();
+        let child_id = SceneEntityId::from_uuid(Uuid::from_u128(2));
+        let missing_id = SceneEntityId::from_uuid(Uuid::from_u128(99));
+        let mut child = SceneEntityDocument::with_id(
+            child_id,
+            "Child",
+            Transform3d::identity(),
+        )
+        .unwrap();
+        child.set_parent(Some(missing_id));
+        scene.add_entity(child).unwrap();
+        assert_eq!(
+            scene.validate(),
+            Err(SceneError::MissingParentEntity {
+                entity_id: child_id,
+                parent_id: missing_id,
+            })
+        );
+    }
+
+    #[test]
+    fn rejects_self_parenting_and_hierarchy_cycles() {
+        let first_id = SceneEntityId::from_uuid(Uuid::from_u128(1));
+        let second_id = SceneEntityId::from_uuid(Uuid::from_u128(2));
+        let mut self_parent = SceneDocument::new("Self Parent").unwrap();
+        let mut entity = SceneEntityDocument::with_id(
+            first_id,
+            "Self",
+            Transform3d::identity(),
+        )
+        .unwrap();
+        entity.set_parent(Some(first_id));
+        self_parent.add_entity(entity).unwrap();
+        assert_eq!(
+            self_parent.validate(),
+            Err(SceneError::HierarchyCycle { entity_id: first_id })
+        );
+
+        let mut cyclic = SceneDocument::new("Cycle").unwrap();
+        let mut first = SceneEntityDocument::with_id(
+            first_id,
+            "First",
+            Transform3d::identity(),
+        )
+        .unwrap();
+        first.set_parent(Some(second_id));
+        let mut second = SceneEntityDocument::with_id(
+            second_id,
+            "Second",
+            Transform3d::identity(),
+        )
+        .unwrap();
+        second.set_parent(Some(first_id));
+        cyclic.add_entity(first).unwrap();
+        cyclic.add_entity(second).unwrap();
+        assert!(matches!(
+            cyclic.validate(),
+            Err(SceneError::HierarchyCycle { .. })
+        ));
+    }
+
+    #[test]
+    fn preserves_parent_identity_through_ron_round_trip() {
+        let parent_id = SceneEntityId::from_uuid(Uuid::from_u128(10));
+        let child_id = SceneEntityId::from_uuid(Uuid::from_u128(20));
+        let mut scene = SceneDocument::new("Hierarchy Round Trip").unwrap();
+        let parent = SceneEntityDocument::with_id(
+            parent_id,
+            "Parent",
+            Transform3d::identity(),
+        )
+        .unwrap();
+        let mut child = SceneEntityDocument::with_id(
+            child_id,
+            "Child",
+            Transform3d::identity(),
+        )
+        .unwrap();
+        child.set_parent(Some(parent_id));
+        scene.add_entity(parent).unwrap();
+        scene.add_entity(child).unwrap();
+        let encoded = ron::ser::to_string(&scene).unwrap();
+        let decoded: SceneDocument = ron::de::from_str(&encoded).unwrap();
+        assert_eq!(decoded.entities()[1].parent(), Some(parent_id));
+        assert_eq!(decoded.validate(), Ok(()));
     }
 
     #[test]
