@@ -6,7 +6,7 @@
 **Repository:** `vivobook244/zyne-engine`  
 **Status:** IMPLEMENTED AND VALIDATED — collision filtering and deterministic sweep-and-prune; Phase 6 hardening slice accepted.
 
-This document records the next engineering slice after the initial AABB collision/trigger implementation. It is an architecture and design checkpoint, not a claim that filtering or broad-phase optimization has already been implemented.
+This document records the collision-hardening design and its validated implementation following the initial AABB collision/trigger implementation. The implementation preserves the existing event/state contract while adding persistent filtering and deterministic broad-phase candidate generation.
 
 ## 1. Verified baseline
 
