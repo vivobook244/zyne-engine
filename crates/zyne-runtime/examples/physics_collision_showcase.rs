@@ -3,7 +3,7 @@
 //! Run with:
 //! `cargo run -p zyne-runtime --example physics_collision_showcase`
 //!
-//! Arrow keys move the player on the X/Z plane; Space and left Shift move vertically.
+//! Arrow keys move relative to the camera's horizontal facing; Space and left Shift move vertically.
 //! The mouse orbits the camera. Solid colliders block kinematic movement while
 //! trigger colliders report overlap events without blocking movement.
 
@@ -33,7 +33,7 @@ struct PhysicsShowcaseEngine {
 impl Engine for PhysicsShowcaseEngine {
     fn on_start(&mut self, _context: &EngineContext) -> ZyneResult<()> {
         tracing::info!("ZYNE collision showcase started");
-        tracing::info!("Arrow keys: move on X/Z; Space and left Shift: move vertically");
+        tracing::info!("Arrow keys: camera-relative movement; Space and left Shift: move vertically");
         tracing::info!("Mouse: orbit camera");
         tracing::info!("Blue = player, amber = trigger zone, red = solid contact target");
         tracing::info!("Solid colliders block movement; trigger zones never block movement");
@@ -93,19 +93,17 @@ impl ScenePhysicsEngine for PhysicsShowcaseEngine {
         fixed_delta_seconds: f32,
         input: &InputState,
     ) -> ZyneResult<()> {
-        let mut direction = [0.0_f32; 3];
-        if input.is_key_pressed(KeyCode::ArrowLeft) {
-            direction[0] -= 1.0;
-        }
-        if input.is_key_pressed(KeyCode::ArrowRight) {
-            direction[0] += 1.0;
-        }
-        if input.is_key_pressed(KeyCode::ArrowUp) {
-            direction[2] -= 1.0;
-        }
-        if input.is_key_pressed(KeyCode::ArrowDown) {
-            direction[2] += 1.0;
-        }
+        let camera = self
+            .camera_controller
+            .camera()
+            .map_err(subsystem_error)?;
+        let mut direction = camera_relative_horizontal_direction(
+            &camera,
+            input.is_key_pressed(KeyCode::ArrowLeft),
+            input.is_key_pressed(KeyCode::ArrowRight),
+            input.is_key_pressed(KeyCode::ArrowUp),
+            input.is_key_pressed(KeyCode::ArrowDown),
+        );
         if input.is_key_pressed(KeyCode::Space) {
             direction[1] += 1.0;
         }
@@ -271,6 +269,85 @@ fn build_engine() -> ZyneResult<PhysicsShowcaseEngine> {
         player_id,
         movement_physics: PhysicsWorld::new(),
     })
+}
+
+
+/// Converts arrow-key input into a horizontal direction relative to the camera.
+///
+/// The camera's forward vector is projected onto the X/Z plane, then its
+/// perpendicular right vector is used for strafing. Camera pitch therefore
+/// does not make horizontal movement climb or descend.
+fn camera_relative_horizontal_direction(
+    camera: &Camera3d,
+    left: bool,
+    right: bool,
+    forward: bool,
+    backward: bool,
+) -> [f32; 3] {
+    let position = camera.position();
+    let target = camera.target();
+    let forward_x = target[0] - position[0];
+    let forward_z = target[2] - position[2];
+    let forward_length = forward_x.hypot(forward_z);
+    if !forward_length.is_finite() || forward_length <= f32::EPSILON {
+        return [0.0; 3];
+    }
+
+    let forward_x = forward_x / forward_length;
+    let forward_z = forward_z / forward_length;
+    let right_x = -forward_z;
+    let right_z = forward_x;
+
+    let strafe = f32::from(right) - f32::from(left);
+    let advance = f32::from(forward) - f32::from(backward);
+    [
+        right_x * strafe + forward_x * advance,
+        0.0,
+        right_z * strafe + forward_z * advance,
+    ]
+}
+
+#[cfg(test)]
+mod movement_tests {
+    use super::camera_relative_horizontal_direction;
+    use zyne_math::Camera3d;
+
+    fn camera(position: [f32; 3]) -> Camera3d {
+        Camera3d::new(
+            position,
+            [0.0; 3],
+            [0.0, 1.0, 0.0],
+            55.0_f32.to_radians(),
+            16.0 / 9.0,
+            0.1,
+            100.0,
+        )
+        .expect("test camera should be valid")
+    }
+
+    #[test]
+    fn arrow_keys_follow_camera_orientation() {
+        let first_view = camera([0.0, 2.0, 5.0]);
+        let left_in_first_view =
+            camera_relative_horizontal_direction(&first_view, true, false, false, false);
+        assert!(left_in_first_view[0] < -0.99);
+        assert!(left_in_first_view[2].abs() < 1.0e-5);
+
+        let rotated_view = camera([5.0, 2.0, 0.0]);
+        let left_in_rotated_view =
+            camera_relative_horizontal_direction(&rotated_view, true, false, false, false);
+        assert!(left_in_rotated_view[0].abs() < 1.0e-5);
+        assert!(left_in_rotated_view[2] > 0.99);
+    }
+
+    #[test]
+    fn diagonal_camera_relative_movement_is_normalized_by_the_caller() {
+        let view = camera([0.0, 2.0, 5.0]);
+        let diagonal =
+            camera_relative_horizontal_direction(&view, false, true, true, false);
+        assert!((diagonal[0] - 1.0).abs() < 1.0e-5);
+        assert!((diagonal[2] + 1.0).abs() < 1.0e-5);
+    }
 }
 
 fn spawn_collidable(

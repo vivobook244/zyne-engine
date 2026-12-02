@@ -8,7 +8,7 @@
 **Branch:** `main`  
 **Roadmap acceptance:** Collision and trigger detection work.
 
-This tracker records Phase 6 without assigning subphase numbers. The initial collision slice, runtime integration, backward-compatible collision filtering, deterministic X-axis sweep-and-prune, and a bounded kinematic movement-resolution query are implemented and CI validated. User-side locked validation and visual acceptance for the movement showcase remain pending. The hardening design and evidence are recorded in [Collision Hardening Audit](PHASE-6-COLLISION-HARDENING-AUDIT.md).
+This tracker records Phase 6 without assigning subphase numbers. The initial collision slice, runtime integration, backward-compatible collision filtering, deterministic X-axis sweep-and-prune, and a bounded kinematic movement-resolution query are implemented and CI validated. User-side locked validation and visual acceptance for the movement showcase remain pending. The showcase's arrow-key controls use camera-relative horizontal movement. The hardening design and evidence are recorded in [Collision Hardening Audit](PHASE-6-COLLISION-HARDENING-AUDIT.md).
 
 ## 1. Initial architecture audit (historical baseline)
 
@@ -156,7 +156,7 @@ The collision-hardening design acceptance is now satisfied. Continue Phase 6 onl
 - Resolution sweeps X, then Y, then Z against other compatible `Solid` collider world AABBs. It stops before a solid boundary and permits movement along the remaining axes, supporting basic wall sliding.
 - `Trigger` colliders do not block movement. Mutual collision layer/mask compatibility is respected.
 - The query treats other solid colliders as stationary, and rotated collider geometry is represented by its enclosing world-space AABB.
-- The interactive `physics_collision_showcase` now includes a solid ground collider and a solid target. Arrow keys move on X/Z; Space and left Shift move vertically so the floor can be tested. Trigger overlap remains non-blocking.
+- The interactive `physics_collision_showcase` includes a solid ground collider and a solid target. Arrow keys move relative to the camera's horizontal facing (including after orbit rotation); Space and left Shift move vertically so the floor can be tested. Diagonal input is normalized with the combined movement vector. Trigger overlap remains non-blocking.
 - Regression coverage includes wall blocking, wall sliding, floor blocking, trigger pass-through, incompatible-filter pass-through, missing collider, and non-finite displacement.
 - This is kinematic movement resolution, not a rigid-body solver: no mass, velocity integration, gravity, impulses, restitution, friction, or general-purpose dynamic-body response is implemented.
 - User-side Kali locked validation and visual testing of the updated showcase are still pending. Do not close Phase 6 or claim physical-GPU acceptance until the user completes those checks.
