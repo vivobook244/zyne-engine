@@ -1,7 +1,8 @@
-//! Deterministic AABB overlap detection and trigger transition events.
+//! Deterministic AABB overlap detection, trigger events, and kinematic movement queries.
 //!
-//! This crate reports broad-phase AABB overlaps only. It does not move bodies
-//! or resolve solid contacts.
+//! The crate reports overlap transitions and resolves caller-requested kinematic
+//! displacements against stationary solid AABB colliders. It does not integrate
+//! rigid bodies, forces, gravity, or impulses.
 
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
