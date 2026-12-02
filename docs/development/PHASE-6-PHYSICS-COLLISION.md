@@ -7,7 +7,7 @@
 **Branch:** `main`  
 **Roadmap acceptance:** Collision and trigger detection work.
 
-This tracker records Phase 6 without assigning subphase numbers. The initial collision slice and runtime integration are implemented and validated. The next engineering slice is collision filtering and deterministic broad-phase optimization, with its design recorded in [Collision Hardening Audit](PHASE-6-COLLISION-HARDENING-AUDIT.md).
+This tracker records Phase 6 without assigning subphase numbers. The initial collision slice, runtime integration, backward-compatible collision filtering, and deterministic X-axis sweep-and-prune are implemented and validated. The hardening design and evidence are recorded in [Collision Hardening Audit](PHASE-6-COLLISION-HARDENING-AUDIT.md).
 
 ## 1. Architecture audit
 
