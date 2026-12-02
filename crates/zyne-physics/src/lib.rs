@@ -7,7 +7,7 @@ use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
 use zyne_math::Aabb3Error;
-use zyne_scene::{ColliderKind, Scene, SceneEntityId};
+use zyne_scene::{Collider3d, ColliderKind, CollisionFilter, Scene, SceneEntityId};
 
 /// Identifies an unordered pair of persistent scene entities.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -182,7 +182,7 @@ impl PhysicsWorld {
                     entity_id: snapshot.entity_id,
                     source,
                 })?;
-            world_bounds.push((snapshot.entity_id, bounds, snapshot.collider.kind()));
+            world_bounds.push((\n                snapshot.entity_id,\n                bounds,\n                snapshot.collider.kind(),\n                snapshot.collider.collision_filter(),\n            ));
         }
 
         let mut current_pairs = BTreeMap::new();
@@ -256,7 +256,7 @@ impl PhysicsWorld {
 mod tests {
     use super::{OverlapKind, OverlapTransition, PhysicsWorld};
     use zyne_math::{Aabb3, Transform3d};
-    use zyne_scene::{Collider3d, ColliderKind, Scene, SceneEntityId};
+    use zyne_scene::{Collider3d, ColliderKind, CollisionFilter, Scene, SceneEntityId};
 
     fn bounds() -> Aabb3 {
         Aabb3::new([-0.5; 3], [0.5; 3]).expect("test bounds should be valid")
@@ -269,13 +269,34 @@ mod tests {
         x: f32,
         kind: ColliderKind,
     ) -> SceneEntityId {
+        add_collider_with_filter(
+            scene,
+            id,
+            name,
+            x,
+            kind,
+            CollisionFilter::default(),
+        )
+    }
+
+    fn add_collider_with_filter(
+        scene: &mut Scene,
+        id: u128,
+        name: &str,
+        x: f32,
+        kind: ColliderKind,
+        filter: CollisionFilter,
+    ) -> SceneEntityId {
         let entity_id = SceneEntityId::from_uuid(uuid::Uuid::from_u128(id));
         let transform = Transform3d::new([x, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3])
             .expect("test transform should be valid");
         scene
             .spawn_entity_with_id(entity_id, name, transform)
             .expect("test entity should spawn");
-        scene.set_entity_collider(entity_id, Some(Collider3d::new(bounds(), kind)));
+        scene.set_entity_collider(
+            entity_id,
+            Some(Collider3d::with_filter(bounds(), kind, filter)),
+        );
         entity_id
     }
 
@@ -305,6 +326,120 @@ mod tests {
             OverlapTransition::Exit
         );
         assert_eq!(physics.active_pair_count(), 0);
+    }
+
+    #[test]
+    fn collision_filters_require_mutual_layer_and_mask_acceptance() {
+        let mut scene = Scene::new("Collision filters").unwrap();
+        add_collider_with_filter(
+            &mut scene,
+            1,
+            "A",
+            0.0,
+            ColliderKind::Solid,
+            CollisionFilter::new(0b0011, 0b0100),
+        );
+        add_collider_with_filter(
+            &mut scene,
+            2,
+            "B",
+            0.0,
+            ColliderKind::Solid,
+            CollisionFilter::new(0b0100, 0b0001),
+        );
+        let mut physics = PhysicsWorld::new();
+        assert_eq!(physics.step(&scene).unwrap().len(), 1);
+
+        let second = SceneEntityId::from_uuid(uuid::Uuid::from_u128(2));
+        scene.set_entity_collider(
+            second,
+            Some(Collider3d::with_filter(
+                bounds(),
+                ColliderKind::Solid,
+                CollisionFilter::new(0b0100, 0b1000),
+            )),
+        );
+        assert!(physics.step(&scene).unwrap().is_empty());
+        assert_eq!(physics.events()[0].transition(), OverlapTransition::Exit);
+    }
+
+    #[test]
+    fn multi_bit_layers_work_and_zero_layer_or_mask_disables_pairs() {
+        let mut scene = Scene::new("Layer bitsets").unwrap();
+        add_collider_with_filter(
+            &mut scene,
+            1,
+            "A",
+            0.0,
+            ColliderKind::Solid,
+            CollisionFilter::new(0b0110, 0b1000),
+        );
+        add_collider_with_filter(
+            &mut scene,
+            2,
+            "B",
+            0.0,
+            ColliderKind::Solid,
+            CollisionFilter::new(0b1000, 0b0010),
+        );
+        let mut physics = PhysicsWorld::new();
+        assert_eq!(physics.step(&scene).unwrap().len(), 1);
+
+        let second = SceneEntityId::from_uuid(uuid::Uuid::from_u128(2));
+        scene.set_entity_collider(
+            second,
+            Some(Collider3d::with_filter(
+                bounds(),
+                ColliderKind::Solid,
+                CollisionFilter::new(0, u32::MAX),
+            )),
+        );
+        assert!(physics.step(&scene).unwrap().is_empty());
+        assert_eq!(physics.events()[0].transition(), OverlapTransition::Exit);
+
+        scene.set_entity_collider(
+            second,
+            Some(Collider3d::with_filter(
+                bounds(),
+                ColliderKind::Solid,
+                CollisionFilter::new(0b1000, 0),
+            )),
+        );
+        assert!(physics.step(&scene).unwrap().is_empty());
+    }
+
+    #[test]
+    fn changing_filter_away_and_back_emits_exit_then_enter() {
+        let mut scene = Scene::new("Filter transitions").unwrap();
+        let first = add_collider(&mut scene, 1, "A", 0.0, ColliderKind::Trigger);
+        let second = add_collider(&mut scene, 2, "B", 0.0, ColliderKind::Solid);
+        let mut physics = PhysicsWorld::new();
+        assert_eq!(
+            physics.step(&scene).unwrap()[0].transition(),
+            OverlapTransition::Enter
+        );
+
+        scene.set_entity_collider(
+            second,
+            Some(Collider3d::with_filter(
+                bounds(),
+                ColliderKind::Solid,
+                CollisionFilter::new(0b0010, u32::MAX),
+            )),
+        );
+        let events = physics.step(&scene).unwrap();
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].pair().first(), first);
+        assert_eq!(events[0].transition(), OverlapTransition::Exit);
+
+        scene.set_entity_collider(
+            second,
+            Some(Collider3d::new(bounds(), ColliderKind::Solid)),
+        );
+        assert_eq!(
+            physics.step(&scene).unwrap()[0].transition(),
+            OverlapTransition::Enter
+        );
     }
 
     #[test]

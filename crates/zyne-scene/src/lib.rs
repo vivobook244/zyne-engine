@@ -78,18 +78,88 @@ pub enum ColliderKind {
     Trigger,
 }
 
+/// Defines which collision layers a collider belongs to and which it accepts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CollisionFilter {
+    layers: u32,
+    mask: u32,
+}
+
+impl CollisionFilter {
+    /// Creates a filter from a layer-membership bitset and an acceptance mask.
+    #[must_use]
+    pub const fn new(layers: u32, mask: u32) -> Self {
+        Self { layers, mask }
+    }
+
+    /// Returns the layer-membership bitset.
+    #[must_use]
+    pub const fn layers(self) -> u32 {
+        self.layers
+    }
+
+    /// Returns the acceptance mask.
+    #[must_use]
+    pub const fn mask(self) -> u32 {
+        self.mask
+    }
+
+    /// Returns whether this filter accepts the other filter.
+    #[must_use]
+    pub const fn allows(self, other: Self) -> bool {
+        (self.layers & other.mask) != 0
+    }
+
+    /// Returns whether both filters mutually accept one another.
+    #[must_use]
+    pub const fn is_compatible_with(self, other: Self) -> bool {
+        self.allows(other) && other.allows(self)
+    }
+}
+
+impl Default for CollisionFilter {
+    fn default() -> Self {
+        Self::new(0b0001, u32::MAX)
+    }
+}
+
 /// A validated local-space axis-aligned collider attached to a scene entity.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Collider3d {
     local_bounds: Aabb3,
     kind: ColliderKind,
+    #[serde(default)]
+    collision_filter: CollisionFilter,
 }
 
 impl Collider3d {
     /// Creates a collider from local-space bounds and its interaction kind.
+    ///
+    /// The default filter preserves the legacy behavior where all colliders interact.
     #[must_use]
     pub const fn new(local_bounds: Aabb3, kind: ColliderKind) -> Self {
-        Self { local_bounds, kind }
+        Self {
+            local_bounds,
+            kind,
+            collision_filter: CollisionFilter {
+                layers: 0b0001,
+                mask: u32::MAX,
+            },
+        }
+    }
+
+    /// Creates a collider with an explicit collision filter.
+    #[must_use]
+    pub const fn with_filter(
+        local_bounds: Aabb3,
+        kind: ColliderKind,
+        collision_filter: CollisionFilter,
+    ) -> Self {
+        Self {
+            local_bounds,
+            kind,
+            collision_filter,
+        }
     }
 
     /// Returns the collider bounds in entity-local coordinates.
@@ -102,6 +172,12 @@ impl Collider3d {
     #[must_use]
     pub const fn kind(self) -> ColliderKind {
         self.kind
+    }
+
+    /// Returns the collision layer and mask configuration.
+    #[must_use]
+    pub const fn collision_filter(self) -> CollisionFilter {
+        self.collision_filter
     }
 }
 
@@ -427,7 +503,7 @@ impl std::error::Error for SceneError {}
 #[cfg(test)]
 mod tests {
     use super::{
-        Collider3d, ColliderKind, DirectionalLight, PointLight, SceneDocument, SceneEntityDocument,
+        Collider3d, ColliderFilter, ColliderKind, DirectionalLight, PointLight, SceneDocument, SceneEntityDocument,
         SceneEntityId, SceneError, SceneId, SpotLight,
     };
     use serde::Serialize;
@@ -492,6 +568,37 @@ mod tests {
         assert_eq!(decoded.point_light(), Some(point));
         assert_eq!(decoded.spot_light(), Some(spot));
         assert_eq!(decoded.collider(), Some(collider));
+    }
+
+    #[test]
+    fn collision_filter_defaults_preserve_legacy_all_to_all_behavior() {
+        let filter = CollisionFilter::default();
+        assert_eq!(filter.layers(), 0b0001);
+        assert_eq!(filter.mask(), u32::MAX);
+        assert!(filter.is_compatible_with(CollisionFilter::new(0b1000, 0b0100)));
+        let collider = Collider3d::new(
+            Aabb3::new([-0.5; 3], [0.5; 3]).unwrap(),
+            ColliderKind::Solid,
+        );
+        assert_eq!(collider.collision_filter(), filter);
+    }
+
+    #[test]
+    fn legacy_collider_ron_without_filter_uses_compatibility_default() {
+        #[derive(Serialize)]
+        struct LegacyCollider {
+            local_bounds: Aabb3,
+            kind: ColliderKind,
+        }
+
+        let legacy = LegacyCollider {
+            local_bounds: Aabb3::new([-0.5; 3], [0.5; 3]).unwrap(),
+            kind: ColliderKind::Trigger,
+        };
+        let encoded = ron::ser::to_string(&legacy).unwrap();
+        let decoded: Collider3d = ron::de::from_str(&encoded).unwrap();
+        assert_eq!(decoded.kind(), ColliderKind::Trigger);
+        assert_eq!(decoded.collision_filter(), CollisionFilter::default());
     }
 
     #[test]
