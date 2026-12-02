@@ -68,7 +68,7 @@ Estimates are planning ranges, not guarantees. A tightly scoped first release is
 - **Phase 3:** See [Phase 3 — World, ECS & Scene](development/PHASE-3-WORLD-ECS-SCENE.md).
 - **Phase 4:** See [Phase 4 — Assets & Resources](development/PHASE-4-ASSETS-RESOURCES.md).
 - **Phase 5:** Material and lighting foundation; 5.5.1 HDR; 5.5.2 Tone Mapping; 5.5.3 Exposure Control; 5.5.4 Material Texture Integration; directional lighting/shadow GPU pixel regressions and physical-GPU visual acceptance. Phase 5 closed 2026-12-01.
-- **Phase 6:** Physics and collision. Validated AABB math, persistent scene colliders, deterministic overlap transitions, and fixed-tick runtime integration are implemented. Next: backward-compatible collision layers/masks, then deterministic sweep-and-prune with brute-force parity and sparse-scene regression coverage. See [Phase 6 tracker](development/PHASE-6-PHYSICS-COLLISION.md) and [Collision Hardening Audit](development/PHASE-6-COLLISION-HARDENING-AUDIT.md). Subphase numbering remains intentionally deferred.
+- **Phase 6:** Physics and collision. Validated scope includes AABB math, persistent scene colliders, deterministic overlap transitions, fixed-tick runtime integration, backward-compatible collision layers/masks, and deterministic X-axis sweep-and-prune with brute-force parity and sparse-scene regression coverage. The broader Phase 6 roadmap remains in progress. See [Phase 6 tracker](development/PHASE-6-PHYSICS-COLLISION.md) and [Collision Hardening Audit](development/PHASE-6-COLLISION-HARDENING-AUDIT.md). Subphase numbering remains intentionally deferred.
 
 ## Milestones
 
