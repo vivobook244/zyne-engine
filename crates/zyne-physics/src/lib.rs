@@ -6,7 +6,7 @@
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
-use zyne_math::Aabb3Error;
+use zyne_math::{Aabb3, Aabb3Error};
 use zyne_scene::{ColliderKind, Scene, SceneEntityId};
 
 /// Identifies an unordered pair of persistent scene entities.
@@ -138,7 +138,43 @@ impl std::fmt::Display for PhysicsError {
     }
 }
 
+
 impl std::error::Error for PhysicsError {}
+
+/// Failure while resolving a requested kinematic movement against solid colliders.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum KinematicMoveError {
+    /// The requested entity is not present in the scene or has no collider.
+    MissingCollider(SceneEntityId),
+    /// The requested movement contains a non-finite component.
+    NonFiniteDisplacement(SceneEntityId),
+    /// A collider could not be transformed into world space.
+    Physics(PhysicsError),
+}
+
+impl std::fmt::Display for KinematicMoveError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::MissingCollider(entity_id) => {
+                write!(formatter, "entity {:?} has no collider in the scene", entity_id)
+            }
+            Self::NonFiniteDisplacement(entity_id) => write!(
+                formatter,
+                "kinematic movement for entity {:?} must contain only finite values",
+                entity_id
+            ),
+            Self::Physics(error) => error.fmt(formatter),
+        }
+    }
+}
+
+impl std::error::Error for KinematicMoveError {}
+
+impl From<PhysicsError> for KinematicMoveError {
+    fn from(error: PhysicsError) -> Self {
+        Self::Physics(error)
+    }
+}
 
 /// Stateful overlap detector intended to be stepped once per fixed update.
 ///
@@ -159,6 +195,20 @@ struct WorldCollider {
     bounds: zyne_math::Aabb3,
     kind: ColliderKind,
     filter: zyne_scene::CollisionFilter,
+}
+
+
+fn translate_bounds(
+    bounds: Aabb3,
+    axis: usize,
+    displacement: f32,
+    entity_id: SceneEntityId,
+) -> Result<Aabb3, PhysicsError> {
+    let mut min = bounds.min();
+    let mut max = bounds.max();
+    min[axis] += displacement;
+    max[axis] += displacement;
+    Aabb3::new(min, max).map_err(|source| PhysicsError { entity_id, source })
 }
 
 fn find_overlaps(
@@ -271,6 +321,111 @@ impl PhysicsWorld {
         Ok(&self.events)
     }
 
+
+    /// Resolves a kinematic displacement against other compatible solid colliders.
+    ///
+    /// The requested movement is swept and resolved one world axis at a time
+    /// (X, then Y, then Z). This prevents tunnelling through axis-aligned solid
+    /// bounds for this movement query and permits sliding along walls. Trigger
+    /// colliders never block movement. The scene is not mutated; the returned
+    /// value is the displacement that can safely be applied to the entity's
+    /// transform.
+    ///
+    /// Collision geometry is represented by transformed world-space AABBs, so
+    /// rotated shapes use their enclosing AABB. Other solid colliders are
+    /// treated as stationary for the duration of this query.
+    ///
+    /// # Errors
+    ///
+    /// Returns MissingCollider if the entity is absent or has no collider,
+    /// NonFiniteDisplacement for invalid movement, or Physics if a collider
+    /// cannot be transformed safely.
+    pub fn resolve_kinematic_motion(
+        &self,
+        scene: &Scene,
+        entity_id: SceneEntityId,
+        desired_displacement: [f32; 3],
+    ) -> Result<[f32; 3], KinematicMoveError> {
+        if !desired_displacement.iter().all(|value| value.is_finite()) {
+            return Err(KinematicMoveError::NonFiniteDisplacement(entity_id));
+        }
+
+        let snapshots = scene.collider_snapshots();
+        let moving = snapshots
+            .iter()
+            .find(|snapshot| snapshot.entity_id == entity_id)
+            .ok_or(KinematicMoveError::MissingCollider(entity_id))?;
+        let moving_filter = moving.collider.collision_filter();
+        let mut current_bounds = moving
+            .collider
+            .local_bounds()
+            .transformed(moving.transform)
+            .map_err(|source| {
+                KinematicMoveError::Physics(PhysicsError { entity_id, source })
+            })?;
+
+        let mut obstacles = Vec::new();
+        for snapshot in snapshots {
+            if snapshot.entity_id == entity_id
+                || snapshot.collider.kind() != ColliderKind::Solid
+                || !moving_filter.is_compatible_with(snapshot.collider.collision_filter())
+            {
+                continue;
+            }
+            let bounds = snapshot
+                .collider
+                .local_bounds()
+                .transformed(snapshot.transform)
+                .map_err(|source| {
+                    KinematicMoveError::Physics(PhysicsError {
+                        entity_id: snapshot.entity_id,
+                        source,
+                    })
+                })?;
+            obstacles.push(bounds);
+        }
+
+        let mut resolved = [0.0; 3];
+        for axis in 0..3 {
+            let requested = desired_displacement[axis];
+            let mut allowed = requested;
+
+            if requested != 0.0 {
+                for obstacle in &obstacles {
+                    let overlaps_on_other_axes = (0..3)
+                        .filter(|other_axis| *other_axis != axis)
+                        .all(|other_axis| {
+                            current_bounds.min()[other_axis] <= obstacle.max()[other_axis]
+                                && current_bounds.max()[other_axis] >= obstacle.min()[other_axis]
+                        });
+                    if !overlaps_on_other_axes {
+                        continue;
+                    }
+
+                    if requested > 0.0 && current_bounds.max()[axis] <= obstacle.min()[axis] {
+                        let gap = obstacle.min()[axis] - current_bounds.max()[axis];
+                        if allowed > gap {
+                            allowed = gap;
+                        }
+                    } else if requested < 0.0
+                        && current_bounds.min()[axis] >= obstacle.max()[axis]
+                    {
+                        let gap = obstacle.max()[axis] - current_bounds.min()[axis];
+                        if allowed < gap {
+                            allowed = gap;
+                        }
+                    }
+                }
+            }
+
+            current_bounds = translate_bounds(current_bounds, axis, allowed, entity_id)
+                .map_err(KinematicMoveError::Physics)?;
+            resolved[axis] = allowed;
+        }
+
+        Ok(resolved)
+    }
+
     /// Returns the events generated by the most recent successful step.
     #[must_use]
     pub fn events(&self) -> &[OverlapEvent] {
@@ -292,7 +447,7 @@ impl PhysicsWorld {
 
 #[cfg(test)]
 mod tests {
-    use super::{OverlapKind, OverlapTransition, PhysicsWorld};
+    use super::{KinematicMoveError, OverlapKind, OverlapTransition, PhysicsWorld};
     use std::collections::BTreeMap;
     use zyne_math::{Aabb3, Transform3d};
     use zyne_scene::{Collider3d, ColliderKind, CollisionFilter, Scene, SceneEntityId};
@@ -373,6 +528,121 @@ mod tests {
             }
         }
         pairs
+    }
+
+
+    fn add_box_collider(
+        scene: &mut Scene,
+        id: u128,
+        name: &str,
+        position: [f32; 3],
+        scale: [f32; 3],
+        kind: ColliderKind,
+    ) -> SceneEntityId {
+        let entity_id = SceneEntityId::from_uuid(uuid::Uuid::from_u128(id));
+        let transform = Transform3d::new(position, [0.0, 0.0, 0.0, 1.0], scale).unwrap();
+        scene.spawn_entity_with_id(entity_id, name, transform).unwrap();
+        scene.set_entity_collider(entity_id, Some(Collider3d::new(bounds(), kind)));
+        entity_id
+    }
+
+    #[test]
+    fn kinematic_motion_stops_before_a_solid_wall() {
+        let mut scene = Scene::new("Kinematic wall").unwrap();
+        let player = add_box_collider(
+            &mut scene, 1, "Player", [-2.0, 0.0, 0.0], [1.0; 3], ColliderKind::Solid,
+        );
+        add_box_collider(
+            &mut scene, 2, "Wall", [0.0, 0.0, 0.0], [1.0; 3], ColliderKind::Solid,
+        );
+
+        let physics = PhysicsWorld::new();
+        let resolved = physics.resolve_kinematic_motion(&scene, player, [5.0, 0.0, 0.0]).unwrap();
+        assert!((resolved[0] - 1.0).abs() < 1.0e-6);
+        assert_eq!(resolved[1], 0.0);
+        assert_eq!(resolved[2], 0.0);
+    }
+
+    #[test]
+    fn kinematic_motion_slides_along_a_solid_wall() {
+        let mut scene = Scene::new("Kinematic wall slide").unwrap();
+        let player = add_box_collider(
+            &mut scene, 1, "Player", [-2.0, 0.0, 0.0], [1.0; 3], ColliderKind::Solid,
+        );
+        add_box_collider(
+            &mut scene, 2, "Wall", [0.0, 0.0, 0.0], [1.0; 3], ColliderKind::Solid,
+        );
+
+        let physics = PhysicsWorld::new();
+        let resolved = physics.resolve_kinematic_motion(&scene, player, [5.0, 0.0, 2.0]).unwrap();
+        assert!((resolved[0] - 1.0).abs() < 1.0e-6);
+        assert_eq!(resolved[1], 0.0);
+        assert!((resolved[2] - 2.0).abs() < 1.0e-6);
+    }
+
+    #[test]
+    fn kinematic_motion_stops_downward_movement_on_a_floor() {
+        let mut scene = Scene::new("Kinematic floor").unwrap();
+        let player = add_box_collider(
+            &mut scene, 1, "Player", [0.0, 1.0, 0.0], [1.0; 3], ColliderKind::Solid,
+        );
+        add_box_collider(
+            &mut scene, 2, "Floor", [0.0, -0.5, 0.0], [10.0, 1.0, 10.0], ColliderKind::Solid,
+        );
+
+        let physics = PhysicsWorld::new();
+        let resolved = physics.resolve_kinematic_motion(&scene, player, [0.0, -5.0, 0.0]).unwrap();
+        assert!((resolved[1] + 0.5).abs() < 1.0e-6);
+    }
+
+    #[test]
+    fn kinematic_motion_ignores_triggers_and_incompatible_filters() {
+        let mut scene = Scene::new("Kinematic filtering").unwrap();
+        let player = add_box_collider(
+            &mut scene, 1, "Player", [-2.0, 0.0, 0.0], [1.0; 3], ColliderKind::Solid,
+        );
+        let other = add_box_collider(
+            &mut scene, 2, "Trigger", [0.0, 0.0, 0.0], [1.0; 3], ColliderKind::Trigger,
+        );
+
+        let physics = PhysicsWorld::new();
+        assert_eq!(
+            physics.resolve_kinematic_motion(&scene, player, [5.0, 0.0, 0.0]).unwrap(),
+            [5.0, 0.0, 0.0]
+        );
+
+        scene.set_entity_collider(
+            other,
+            Some(Collider3d::with_filter(
+                bounds(),
+                ColliderKind::Solid,
+                CollisionFilter::new(0b0010, u32::MAX),
+            )),
+        );
+        assert_eq!(
+            physics.resolve_kinematic_motion(&scene, player, [5.0, 0.0, 0.0]).unwrap(),
+            [5.0, 0.0, 0.0]
+        );
+    }
+
+    #[test]
+    fn kinematic_motion_rejects_missing_colliders_and_non_finite_displacement() {
+        let physics = PhysicsWorld::new();
+        let empty = Scene::new("Missing collider").unwrap();
+        let missing = SceneEntityId::from_uuid(uuid::Uuid::from_u128(99));
+        assert_eq!(
+            physics.resolve_kinematic_motion(&empty, missing, [1.0, 0.0, 0.0]),
+            Err(KinematicMoveError::MissingCollider(missing))
+        );
+
+        let mut scene = Scene::new("Invalid movement").unwrap();
+        let player = add_box_collider(
+            &mut scene, 1, "Player", [0.0; 3], [1.0; 3], ColliderKind::Solid,
+        );
+        assert_eq!(
+            physics.resolve_kinematic_motion(&scene, player, [f32::NAN, 0.0, 0.0]),
+            Err(KinematicMoveError::NonFiniteDisplacement(player))
+        );
     }
 
     #[test]
