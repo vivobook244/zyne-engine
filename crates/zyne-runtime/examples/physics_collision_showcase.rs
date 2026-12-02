@@ -98,10 +98,12 @@ impl ScenePhysicsEngine for PhysicsShowcaseEngine {
         let camera = self.camera_controller.camera().map_err(subsystem_error)?;
         let mut direction = camera_relative_horizontal_direction(
             &camera,
-            input.is_key_pressed(KeyCode::ArrowLeft),
-            input.is_key_pressed(KeyCode::ArrowRight),
-            input.is_key_pressed(KeyCode::ArrowUp),
-            input.is_key_pressed(KeyCode::ArrowDown),
+            HorizontalMovementInput {
+                left: input.is_key_pressed(KeyCode::ArrowLeft),
+                right: input.is_key_pressed(KeyCode::ArrowRight),
+                forward: input.is_key_pressed(KeyCode::ArrowUp),
+                backward: input.is_key_pressed(KeyCode::ArrowDown),
+            },
         );
         if input.is_key_pressed(KeyCode::Space) {
             direction[1] += 1.0;
@@ -275,12 +277,17 @@ fn build_engine() -> ZyneResult<PhysicsShowcaseEngine> {
 /// The camera's forward vector is projected onto the X/Z plane, then its
 /// perpendicular right vector is used for strafing. Camera pitch therefore
 /// does not make horizontal movement climb or descend.
-fn camera_relative_horizontal_direction(
-    camera: &Camera3d,
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct HorizontalMovementInput {
     left: bool,
     right: bool,
     forward: bool,
     backward: bool,
+}
+
+fn camera_relative_horizontal_direction(
+    camera: &Camera3d,
+    input: HorizontalMovementInput,
 ) -> [f32; 3] {
     let position = camera.position();
     let target = camera.target();
@@ -296,8 +303,10 @@ fn camera_relative_horizontal_direction(
     let right_x = -forward_z;
     let right_z = forward_x;
 
-    let strafe = (if right { 1.0 } else { 0.0 }) - (if left { 1.0 } else { 0.0 });
-    let advance = (if forward { 1.0 } else { 0.0 }) - (if backward { 1.0 } else { 0.0 });
+    let strafe = (if input.right { 1.0 } else { 0.0 })
+        - (if input.left { 1.0 } else { 0.0 });
+    let advance = (if input.forward { 1.0 } else { 0.0 })
+        - (if input.backward { 1.0 } else { 0.0 });
     [
         right_x * strafe + forward_x * advance,
         0.0,
@@ -326,14 +335,24 @@ mod movement_tests {
     #[test]
     fn arrow_keys_follow_camera_orientation() {
         let first_view = camera([0.0, 2.0, 5.0]);
-        let left_in_first_view =
-            camera_relative_horizontal_direction(&first_view, true, false, false, false);
+        let left_in_first_view = camera_relative_horizontal_direction(
+            &first_view,
+            HorizontalMovementInput {
+                left: true,
+                ..HorizontalMovementInput::default()
+            },
+        );
         assert!(left_in_first_view[0] < -0.99);
         assert!(left_in_first_view[2].abs() < 1.0e-5);
 
         let rotated_view = camera([5.0, 2.0, 0.0]);
-        let left_in_rotated_view =
-            camera_relative_horizontal_direction(&rotated_view, true, false, false, false);
+        let left_in_rotated_view = camera_relative_horizontal_direction(
+            &rotated_view,
+            HorizontalMovementInput {
+                left: true,
+                ..HorizontalMovementInput::default()
+            },
+        );
         assert!(left_in_rotated_view[0].abs() < 1.0e-5);
         assert!(left_in_rotated_view[2] > 0.99);
     }
@@ -341,7 +360,14 @@ mod movement_tests {
     #[test]
     fn diagonal_camera_relative_movement_is_normalized_by_the_caller() {
         let view = camera([0.0, 2.0, 5.0]);
-        let diagonal = camera_relative_horizontal_direction(&view, false, true, true, false);
+        let diagonal = camera_relative_horizontal_direction(
+            &view,
+            HorizontalMovementInput {
+                right: true,
+                forward: true,
+                ..HorizontalMovementInput::default()
+            },
+        );
         assert!((diagonal[0] - 1.0).abs() < 1.0e-5);
         assert!((diagonal[2] + 1.0).abs() < 1.0e-5);
     }
