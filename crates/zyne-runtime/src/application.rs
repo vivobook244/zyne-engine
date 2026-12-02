@@ -677,7 +677,11 @@ mod tests {
             context,
             graphics: None,
             render_hook: None,
-            fixed_update_hook: None,
+            fixed_update_hook: Some(Box::new(|engine, context, delta, input| {
+                engine.on_fixed_update_with_input(context, delta, input)?;
+                engine.callbacks.borrow_mut().push("physics");
+                Ok(())
+            })),
             events: EventQueue::new(),
             input: InputState::new(),
             started: true,
@@ -706,6 +710,12 @@ mod tests {
         let callbacks = callbacks.borrow();
         let fixed_count = callbacks.iter().filter(|&&name| name == "fixed").count();
         assert_eq!(fixed_count, MAX_FIXED_UPDATES_PER_FRAME as usize);
+        let physics_count = callbacks.iter().filter(|&&name| name == "physics").count();
+        assert_eq!(physics_count, fixed_count);
         assert_eq!(callbacks.last(), Some(&"input-w"));
+        assert!(callbacks
+            .chunks_exact(2)
+            .take(fixed_count)
+            .all(|pair| pair == ["fixed", "physics"]));
     }
 }
