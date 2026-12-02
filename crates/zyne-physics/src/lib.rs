@@ -153,6 +153,54 @@ pub struct PhysicsWorld {
     events: Vec<OverlapEvent>,
 }
 
+#[derive(Debug, Clone, Copy)]
+struct WorldCollider {
+    entity_id: SceneEntityId,
+    bounds: zyne_math::Aabb3,
+    kind: ColliderKind,
+    filter: zyne_scene::CollisionFilter,
+}
+
+fn find_overlaps(world_colliders: &mut [WorldCollider]) -> (BTreeMap<ColliderPair, OverlapKind>, usize) {
+    world_colliders.sort_by(|left, right| {
+        left.bounds
+            .min()[0]
+            .total_cmp(&right.bounds.min()[0])
+            .then_with(|| left.entity_id.as_uuid().cmp(&right.entity_id.as_uuid()))
+    });
+
+    let mut current_pairs = BTreeMap::new();
+    let mut narrow_phase_checks = 0;
+
+    for left_index in 0..world_colliders.len() {
+        let left = world_colliders[left_index];
+        let left_max_x = left.bounds.max()[0];
+
+        for right in world_colliders.iter().skip(left_index + 1) {
+            if right.bounds.min()[0] > left_max_x {
+                break;
+            }
+            if !left.filter.is_compatible_with(right.filter) {
+                continue;
+            }
+
+            narrow_phase_checks += 1;
+            if !left.bounds.intersects(&right.bounds) {
+                continue;
+            }
+
+            let kind = if left.kind == ColliderKind::Trigger || right.kind == ColliderKind::Trigger {
+                OverlapKind::Trigger
+            } else {
+                OverlapKind::SolidContact
+            };
+            current_pairs.insert(ColliderPair::new(left.entity_id, right.entity_id), kind);
+        }
+    }
+
+    (current_pairs, narrow_phase_checks)
+}
+
 impl PhysicsWorld {
     /// Creates an empty overlap detector.
     #[must_use]
@@ -172,7 +220,7 @@ impl PhysicsWorld {
     /// transformed to world space. On error, the previous active-pair state
     /// and event list remain unchanged.
     pub fn step(&mut self, scene: &Scene) -> Result<&[OverlapEvent], PhysicsError> {
-        let mut world_bounds = Vec::new();
+        let mut world_colliders = Vec::new();
         for snapshot in scene.collider_snapshots() {
             let bounds = snapshot
                 .collider
@@ -182,34 +230,15 @@ impl PhysicsWorld {
                     entity_id: snapshot.entity_id,
                     source,
                 })?;
-            world_bounds.push((
-                snapshot.entity_id,
+            world_colliders.push(WorldCollider {
+                entity_id: snapshot.entity_id,
                 bounds,
-                snapshot.collider.kind(),
-                snapshot.collider.collision_filter(),
-            ));
+                kind: snapshot.collider.kind(),
+                filter: snapshot.collider.collision_filter(),
+            });
         }
 
-        let mut current_pairs = BTreeMap::new();
-        for left_index in 0..world_bounds.len() {
-            for right_index in (left_index + 1)..world_bounds.len() {
-                let (left_id, left_bounds, left_kind, left_filter) = world_bounds[left_index];
-                let (right_id, right_bounds, right_kind, right_filter) = world_bounds[right_index];
-                if !left_filter.is_compatible_with(right_filter)
-                    || !left_bounds.intersects(&right_bounds)
-                {
-                    continue;
-                }
-
-                let kind =
-                    if left_kind == ColliderKind::Trigger || right_kind == ColliderKind::Trigger {
-                        OverlapKind::Trigger
-                    } else {
-                        OverlapKind::SolidContact
-                    };
-                current_pairs.insert(ColliderPair::new(left_id, right_id), kind);
-            }
-        }
+        let (current_pairs, _) = find_overlaps(&mut world_colliders);
 
         let mut next_events = Vec::with_capacity(current_pairs.len() + self.active_pairs.len());
         for (&pair, &kind) in &current_pairs {
@@ -298,6 +327,176 @@ mod tests {
             Some(Collider3d::with_filter(bounds(), kind, filter)),
         );
         entity_id
+    }
+
+    fn brute_force_pairs(scene: &Scene) -> BTreeMap<super::ColliderPair, OverlapKind> {
+        let snapshots = scene.collider_snapshots();
+        let mut pairs = BTreeMap::new();
+        for left_index in 0..snapshots.len() {
+            for right_index in (left_index + 1)..snapshots.len() {
+                let left = snapshots[left_index];
+                let right = snapshots[right_index];
+                if !left.collider.collision_filter().is_compatible_with(right.collider.collision_filter()) {
+                    continue;
+                }
+                let left_bounds = left.collider.local_bounds().transformed(left.transform).unwrap();
+                let right_bounds = right.collider.local_bounds().transformed(right.transform).unwrap();
+                if !left_bounds.intersects(&right_bounds) {
+                    continue;
+                }
+                let kind = if left.collider.kind() == ColliderKind::Trigger
+                    || right.collider.kind() == ColliderKind::Trigger
+                {
+                    OverlapKind::Trigger
+                } else {
+                    OverlapKind::SolidContact
+                };
+                pairs.insert(super::ColliderPair::new(left.entity_id, right.entity_id), kind);
+            }
+        }
+        pairs
+    }
+
+    #[test]
+    fn sweep_and_prune_matches_brute_force_for_deterministic_scenes() {
+        for seed in 0_u32..12 {
+            let mut scene = Scene::new("Generated parity").unwrap();
+            for index in 0_u32..48 {
+                let id = u128::from(seed * 100 + index + 1);
+                let x = ((index * 17 + seed * 11) % 31) as f32 * 0.4 - 5.0;
+                let y = ((index * 7 + seed * 3) % 19) as f32 * 0.35 - 3.0;
+                let z = ((index * 13 + seed * 5) % 23) as f32 * 0.3 - 3.0;
+                let transform = Transform3d::new(
+                    [x, y, z],
+                    [0.0, 0.0, 0.0, 1.0],
+                    [1.0; 3],
+                ).unwrap();
+                let entity = SceneEntityId::from_uuid(uuid::Uuid::from_u128(id));
+                scene.spawn_entity_with_id(entity, "Generated", transform).unwrap();
+                let layers = 1_u32 << (index % 4);
+                let mask = if index % 5 == 0 { u32::MAX } else { 1_u32 << ((index + seed) % 4) };
+                let kind = if index % 3 == 0 { ColliderKind::Trigger } else { ColliderKind::Solid };
+                scene.set_entity_collider(
+                    entity,
+                    Some(Collider3d::with_filter(
+                        bounds(),
+                        kind,
+                        CollisionFilter::new(layers, mask),
+                    )),
+                );
+            }
+
+            let expected = brute_force_pairs(&scene);
+            let mut physics = PhysicsWorld::new();
+            physics.step(&scene).unwrap();
+            assert_eq!(physics.active_pairs, expected, "seed {seed}");
+        }
+    }
+
+    #[test]
+    fn sweep_and_prune_handles_empty_singleton_and_separated_scenes() {
+        let mut physics = PhysicsWorld::new();
+        let mut empty = Scene::new("Empty").unwrap();
+        assert!(physics.step(&empty).unwrap().is_empty());
+
+        add_collider(&mut empty, 1, "Only", 0.0, ColliderKind::Solid);
+        assert!(physics.step(&empty).unwrap().is_empty());
+
+        add_collider(&mut empty, 2, "Far", 4.0, ColliderKind::Solid);
+        assert!(physics.step(&empty).unwrap().is_empty());
+    }
+
+    #[test]
+    fn sweep_and_prune_preserves_face_edge_and_corner_touching() {
+        let mut scene = Scene::new("Touching boundaries").unwrap();
+        let base = add_collider(&mut scene, 1, "Base", 0.0, ColliderKind::Trigger);
+        let face = add_collider(&mut scene, 2, "Face", 1.0, ColliderKind::Solid);
+        let edge = add_collider(&mut scene, 3, "Edge", 1.0, ColliderKind::Solid);
+        let corner = add_collider(&mut scene, 4, "Corner", 1.0, ColliderKind::Solid);
+
+        let transform_at = |position| {
+            Transform3d::new(position, [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap()
+        };
+        assert!(scene.set_entity_transform(face, transform_at([1.0, 0.0, 0.0])));
+        assert!(scene.set_entity_transform(edge, transform_at([1.0, 1.0, 0.0])));
+        assert!(scene.set_entity_transform(corner, transform_at([1.0, 1.0, 1.0])));
+
+        let mut physics = PhysicsWorld::new();
+        let events = physics.step(&scene).unwrap();
+        let pairs = events.iter().map(|event| event.pair()).collect::<Vec<_>>();
+        assert!(pairs.contains(&super::ColliderPair::new(base, face)));
+        assert!(pairs.contains(&super::ColliderPair::new(base, edge)));
+        assert!(pairs.contains(&super::ColliderPair::new(base, corner)));
+    }
+
+    #[test]
+    fn sweep_and_prune_tie_breaks_equal_min_x_by_persistent_uuid() {
+        let mut colliders = vec![
+            super::WorldCollider {
+                entity_id: SceneEntityId::from_uuid(uuid::Uuid::from_u128(9)),
+                bounds: bounds(),
+                kind: ColliderKind::Solid,
+                filter: CollisionFilter::default(),
+            },
+            super::WorldCollider {
+                entity_id: SceneEntityId::from_uuid(uuid::Uuid::from_u128(2)),
+                bounds: bounds(),
+                kind: ColliderKind::Solid,
+                filter: CollisionFilter::default(),
+            },
+            super::WorldCollider {
+                entity_id: SceneEntityId::from_uuid(uuid::Uuid::from_u128(5)),
+                bounds: bounds(),
+                kind: ColliderKind::Solid,
+                filter: CollisionFilter::default(),
+            },
+        ];
+
+        let _ = super::find_overlaps(&mut colliders);
+        let ids = colliders.iter().map(|collider| collider.entity_id.as_uuid().as_u128()).collect::<Vec<_>>();
+        assert_eq!(ids, vec![2, 5, 9]);
+    }
+
+    #[test]
+    fn sweep_and_prune_is_independent_of_scene_creation_order() {
+        let create_scene = |order: &[u128]| {
+            let mut scene = Scene::new("Creation order").unwrap();
+            for id in order {
+                add_collider(&mut scene, *id, "Collider", 0.0, ColliderKind::Trigger);
+            }
+            scene
+        };
+        let mut first = PhysicsWorld::new();
+        let mut second = PhysicsWorld::new();
+        let first_scene = create_scene(&[1, 2, 3, 4]);
+        let second_scene = create_scene(&[4, 2, 1, 3]);
+        first.step(&first_scene).unwrap();
+        second.step(&second_scene).unwrap();
+        assert_eq!(first.active_pairs, second.active_pairs);
+    }
+
+    #[test]
+    fn sweep_and_prune_reduces_narrow_phase_checks_for_sparse_scenes() {
+        let mut colliders = Vec::new();
+        for index in 0_u128..100 {
+            let entity_id = SceneEntityId::from_uuid(uuid::Uuid::from_u128(index + 1));
+            let transform = Transform3d::new(
+                [index as f32 * 3.0, 0.0, 0.0],
+                [0.0, 0.0, 0.0, 1.0],
+                [1.0; 3],
+            ).unwrap();
+            colliders.push(super::WorldCollider {
+                entity_id,
+                bounds: bounds().transformed(transform).unwrap(),
+                kind: ColliderKind::Solid,
+                filter: CollisionFilter::default(),
+            });
+        }
+
+        let (_, narrow_phase_checks) = super::find_overlaps(&mut colliders);
+        let brute_force_checks = 100 * 99 / 2;
+        assert_eq!(narrow_phase_checks, 0);
+        assert!(narrow_phase_checks < brute_force_checks);
     }
 
     #[test]
