@@ -121,14 +121,24 @@ The design does not authorize rigid-body dynamics, CCD, mesh collision, or exter
 - CI #776: SUCCESS on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/46788883521)).
 - Local Kali validation: formatting, strict Clippy, workspace tests (261 passed, 0 failed, 2 ignored), workspace check, and diff check all passed.
 - Working tree was confirmed clean and `main` matched `origin/main` before this documentation checkpoint.
-- Collision filtering and sweep-and-prune remain planned; no implementation is claimed yet.
+- Collision filtering is implemented at commit `e2e14c7` and CI #788 passed on Ubuntu and Windows. Deterministic sweep-and-prune remains planned.
 
-## 8. Next task
+## 8. Collision filtering implementation checkpoint — 2026-12-02
 
-1. Implement persistent collision filtering in `zyne-scene` with compatibility defaults and serde regression coverage.
-2. Apply symmetric layer/mask checks in `zyne-physics` and test pair transitions when filters change.
-3. Implement deterministic sweep-and-prune as a separate, independently testable change.
-4. Compare broad-phase results with a brute-force reference and add sparse-scene regression coverage.
-5. Update the detailed tracker, checkpoint index, and roadmap after each meaningful checkpoint.
+- Implementation commit: `e2e14c7b313b934951b22fde9ce957ba91be9b3f`.
+- CI #788: SUCCESS on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/46798691186)).
+- CI workspace tests: 266 passed, 0 failed, 2 ignored; formatting, strict Clippy, workspace check, and headless smoke also passed.
+- `CollisionFilter` persists on `Collider3d`, with backward-compatible defaults and serde support for legacy RON.
+- Physics applies symmetric layer/mask eligibility; active pairs emit `Exit` when filtering becomes incompatible and `Enter` when compatibility returns.
+- Regression coverage includes legacy deserialization, explicit filter round-trip, default behavior, symmetric/multi-bit filtering, zero layer/mask, and transitions.
+- Sweep-and-prune and its brute-force parity/sparse-scene tests remain open.
+
+## 9. Next task — deterministic sweep-and-prune
+
+1. Sort transformed collider entries by world-space minimum X, then persistent UUID.
+2. Enumerate later entries only while their minimum X is less than or equal to the current maximum X.
+3. Apply symmetric filter checks before the existing full 3D AABB intersection.
+4. Preserve stable pair ordering, inclusive touching semantics, transition behavior, and failed-step state guarantees.
+5. Add brute-force parity, deterministic tie-break, boundary, and sparse-scene regression tests.
 
 Do not assign Phase 6 subphase numbers until the implementation acceptance boundary is agreed.

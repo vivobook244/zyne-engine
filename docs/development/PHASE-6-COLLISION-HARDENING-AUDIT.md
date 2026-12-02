@@ -137,3 +137,20 @@ Keep each implementation checkpoint small enough to diagnose independently. Do n
 ## 7. Acceptance boundary
 
 This hardening slice is accepted when collision filtering is backward-compatible and covered by persistence/transition tests; sweep-and-prune produces the same overlap results as the brute-force reference; deterministic ordering and existing event semantics remain intact; and the full local/CI gates pass.
+
+
+## 8. Implementation checkpoint — Collision Filtering (2026-12-02)
+
+**Implementation commit:** `e2e14c7b313b934951b22fde9ce957ba91be9b3f`  
+**CI:** #788 — SUCCESS on `ubuntu-latest` and `windows-latest` ([run](https://github.com/vivobook244/zyne-engine/actions/runs/46798691186)).
+
+Implemented:
+- Public `CollisionFilter` with `layers: u32`, `mask: u32`, accessors, mutual-compatibility evaluation, and defaults `layers = 0b0001`, `mask = u32::MAX`.
+- `Collider3d::new(local_bounds, kind)` retains its original signature and compatibility behavior; `Collider3d::with_filter(...)` adds explicit filter configuration.
+- Collider filter is persistent scene data and has a serde default, so legacy collider RON without the field remains loadable.
+- `zyne-physics` rejects a pair unless both filters accept one another. A filter change that invalidates an active pair naturally emits the existing `Exit`; restoring compatibility emits `Enter`.
+- Regression tests cover default behavior, legacy RON compatibility, explicit filter persistence, mutual rejection, multi-bit masks, zero layer/mask, and filter-driven transitions.
+
+CI #788 passed formatting, strict Clippy, workspace tests, workspace check, and headless smoke on both platforms. Ubuntu workspace tests reported 266 passed, 0 failed, and 2 ignored. The two ignored tests remain the existing headless GPU regressions; no new ignored tests were added.
+
+**Still open:** deterministic sweep-and-prune, brute-force parity, deterministic tie-break, inclusive boundary regression coverage for the broad phase, and sparse-scene candidate-count regression. Collision hardening is not complete until these are implemented and validated. The next isolated task is sweep-and-prune.

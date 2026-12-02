@@ -114,3 +114,14 @@ Append or revise a phase row and its detailed tracker with:
 
 Never infer completion from code presence alone. A phase is complete only when its stated acceptance evidence is satisfied.
 
+
+
+## Phase 6 collision filtering implementation checkpoint — 2026-12-02
+
+- Implementation commit: `e2e14c7b313b934951b22fde9ce957ba91be9b3f`.
+- CI #788: SUCCESS on `ubuntu-latest` and `windows-latest` ([run](https://github.com/vivobook244/zyne-engine/actions/runs/46798691186)).
+- CI workspace tests: 266 passed, 0 failed, 2 ignored; formatting, strict Clippy, workspace check, and headless smoke passed.
+- Added persistent `CollisionFilter` (`layers` / `mask`) to `Collider3d`, preserving the original constructor and default interaction behavior.
+- Legacy RON documents without filter fields deserialize with compatibility defaults; explicit filter values round-trip.
+- Physics applies symmetric mask checks and emits `Exit` / `Enter` as filtering changes.
+- Next: deterministic sweep-and-prune, brute-force parity, stable tie-break and sparse-scene regression coverage. The broader collision-hardening slice remains in progress.
