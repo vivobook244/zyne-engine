@@ -26,7 +26,7 @@ This file is the compact historical index for tracing project progress across ev
 | 3 | World, ECS & Scene | **COMPLETED** | [Phase 3 tracker](PHASE-3-WORLD-ECS-SCENE.md); final implementation commit `c92b2cc`; CI #276 and local GPU validation recorded | Parent/child hierarchy, prefabs, hot reload and editor workflows remain intentionally deferred. |
 | 4 | Asset & Resource Pipeline | **PARTIAL — 4.1–4.3 complete; 4.4 validation and 4.5 open** | [Phase 4 tracker](PHASE-4-ASSETS-RESOURCES.md) | Tracker marks 4.4 implementation complete but its validation checklist is still unchecked; 4.5 scene resource references are not implemented. Run/record locked checks, strict Clippy and CI for the current state; then implement 4.5. |
 | 5 | Materials, Lighting & Environment | **COMPLETED — 2026-12-01** | [Phase 5.5.1 HDR](PHASE-5-5-1-HDR-FOUNDATION.md), [5.5.2 tone mapping](PHASE-5-5-2-TONE-MAPPING.md), [5.5.3 exposure](PHASE-5-5-3-EXPOSURE-CONTROL.md), [5.5.4 material textures](PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md), [lighting/shadow closure](PHASE-5-LIGHTING-SHADOW-REGRESSION.md) | No remaining Phase 5 acceptance item reported open. User confirmed physical-GPU visual review passed for lighting balance, shadow placement/quality, HDR/ACES highlights, and resize stability. |
-| 6 | Physics & Collision | **IN PROGRESS — architecture audit recorded** | [Phase 6 tracker](PHASE-6-PHYSICS-COLLISION.md) | Decide collision primitive location, world-bounds conversion, deterministic pair/event semantics, and fixed-update ownership before implementation. No Phase 6 subphase numbers assigned yet. |
+| 6 | Physics & Collision | **IN PROGRESS — collision slice implemented; runtime validation pending (2026-12-02)** | [Phase 6 tracker](PHASE-6-PHYSICS-COLLISION.md) | AABB math, persistent scene colliders, deterministic overlap transitions, and `ScenePhysicsEngine` fixed-tick integration are implemented. Validate CI and local gates before practical acceptance. No Phase 6 subphase numbers assigned. |
 | 7 | Character & Animation | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 8 | Camera & Gameplay Framework | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 9 | Audio & Visual Effects | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
@@ -57,7 +57,20 @@ The roadmap's Phase 6 acceptance remains the target: collision and trigger detec
 
 Do not introduce an external physics dependency, rigid-body solver, or numbered subphase without evidence and an explicit design decision.
 
-## Phase 6 initial architecture audit\n\nThe initial audit is recorded in [Phase 6 — Physics & Collision](PHASE-6-PHYSICS-COLLISION.md). The workspace has no dedicated physics crate or public collider/trigger API in the inspected core/math/scene/runtime sources. `Transform3d` is a validated local transform; `Scene` owns a private ECS world and deterministic entity order; runtime provides a 60 Hz default fixed-update path with an eight-step catch-up cap. The next task is a design decision for collider geometry, world-space bounds, pair identity, trigger transitions, and scene/runtime ownership. No physics API or solver has been implemented yet.\n\n## Validation baseline and CI policy
+## Phase 6 — Physics & Collision implementation checkpoint
+
+The initial audit and first implementation slice are recorded in [Phase 6 — Physics & Collision](PHASE-6-PHYSICS-COLLISION.md). Implemented scope:
+- `zyne-math`: validated `Aabb3`, inclusive boundary intersection, and transformed world bounds supporting rotation, non-uniform scale, and negative scale (commit `e21a701`).
+- `zyne-scene`: persistent `Solid`/`Trigger` colliders, deterministic snapshots, and RON persistence (final style commit `e3b361a`).
+- `zyne-physics`: deterministic pair identity and `Enter`/`Stay`/`Exit` overlap transitions (CI-green implementation commit `3cb2974`).
+- `zyne-runtime`: `ScenePhysicsEngine` contract and `Application::run_scene_with_physics`; physics runs after each successful fixed update and before variable update/render. Runtime integration code is currently at `6963886` plus its tracker/docs updates.
+
+Runtime regression coverage verifies that the physics hook executes after each fixed update and remains subject to the existing catch-up cap. The runtime integration has not yet passed the current CI/local validation gate; do not mark it complete. Existing non-physics engine entry points remain unchanged.
+
+Deferred: rigid-body solver, response/impulses, continuous collision detection, mesh collision, character controller, spatial broadphase optimization, and combined material/texture rendering entry points.
+
+Next: validate CI and local gates, then add a practical collision/trigger showcase and review runtime event-delivery acceptance. No numbered Phase 6 subphases assigned.
+## Validation baseline and CI policy
 
 Latest pre-closure code-validation result: **CI #735 succeeded** on both Ubuntu and Windows at commit `4422c96623c36418d0630d6bea3e998ffe15fa49`. This CI result predates the documentation-only Phase 5 closure commits; run CI on the new documentation checkpoint before treating it as green. The earlier code-validation baseline at CI #732 also passed formatting, Clippy, workspace tests, workspace check, and headless lifecycle smoke. User-confirmed ignored GPU regressions passed separately on Kali.
 
