@@ -1,12 +1,13 @@
 # Phase 6 — Physics & Collision
 
-**Status:** IN PROGRESS — initial architecture audit recorded  
+**Status:** IN PROGRESS — AABB overlap detection and runtime fixed-tick integration implemented; validation pending  
 **Audit date:** 2026-12-01  
+**Runtime integration update:** 2026-12-02  
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
 **Roadmap acceptance:** Collision and trigger detection work.
 
-This tracker begins Phase 6 without assigning subphase numbers. The first step is to understand the existing engine boundaries and simulation lifecycle before selecting collision APIs or implementing physics behavior.
+This tracker records Phase 6 without assigning subphase numbers. The architecture audit established the engine boundaries; the initial collision slice and a runtime integration path have since been implemented. Local and CI validation are the next gate.
 
 ## 1. Architecture audit
 
@@ -61,16 +62,16 @@ There is no dedicated physics crate in the workspace manifest. No physics librar
 8. Do not persist transient contact caches or runtime event queues in scene documents by default.
 9. Do not add an external physics dependency or a rigid-body solver before the minimal collision requirements are proven.
 
-## 3. Candidate first vertical slice — not yet committed as API
+## 3. Implemented collision and trigger slice
 
-A deliberately small first slice to evaluate:
-- A validated axis-aligned bounding box primitive in `zyne-math`.
-- Deterministic overlap/intersection queries with explicit boundary semantics (touching edges must have a documented result).
-- A scene-level static collider representation attached to persistent scene entities.
-- Fixed-tick overlap-pair detection with stable pair ordering.
-- Trigger classification and enter/stay/exit transition tests, if the ownership model supports them cleanly.
+The initial implementation now provides:
+- A validated axis-aligned bounding box primitive in `zyne-math`, including world-bound conversion for rotation, non-uniform scale, and negative scale.
+- Deterministic overlap/intersection queries; touching AABB boundaries count as overlap.
+- Scene-level `Solid` and `Trigger` collider definitions attached to persistent scene entities and serialized with scene documents.
+- A dedicated `zyne-physics` crate with stable pair ordering and `Enter`, `Stay`, and `Exit` transitions.
+- Trigger classification and regression tests for pair transitions, removed entities, deterministic ordering, and failed-step state preservation.
 
-This is a candidate, not an approved API contract. The design step must first resolve rotated/scaled transforms, collider local bounds, ownership, event delivery, and whether scene runtime should own the collision pass or a dedicated `zyne-physics` crate should.
+The first slice is implemented. The dedicated physics crate owns transient overlap state; scene owns persistent collider definitions; math owns validated AABB geometry.
 
 ## 4. Explicit non-goals for the first slice
 
@@ -84,13 +85,25 @@ This is a candidate, not an approved API contract. The design step must first re
 
 These may be considered later only if required by the roadmap and supported by a separate design decision.
 
-## 5. Next task
+## 5. Runtime integration contract
 
-Complete a focused design decision for the first collision/trigger vertical slice:
-1. Choose the home for collision primitives and runtime detection (`zyne-math`, `zyne-scene`, and/or a new `zyne-physics` crate).
-2. Define collider local-space bounds and their conversion to world-space bounds, including rotation, non-uniform scale, and negative scale.
-3. Define deterministic pair identity and enter/stay/exit event semantics.
-4. Define scene/runtime ownership and how fixed updates access the physics state without violating crate boundaries.
-5. Write focused acceptance tests before implementing the vertical slice.
+The runtime integration is implemented in `zyne-runtime` and awaits validation:
+- `ScenePhysicsEngine` extends `SceneEngine` without adding scene or physics dependencies to `zyne-core`.
+- The game engine retains ownership of its `Scene` and exposes mutable access through `scene_mut()`.
+- `Application::run_scene_with_physics` owns a transient `PhysicsWorld` for the application run.
+- Every fixed tick calls `on_fixed_update_with_scene`, evaluates `PhysicsWorld::step` against the updated scene, then delivers the current transition slice through `on_physics_events`.
+- Physics runs before variable update and rendering, so collision frequency is tied to the fixed timestep rather than rendered FPS.
+- Event-handler scene mutations are observed by the following physics tick.
+- Existing `Engine` and `SceneEngine` entry points retain their existing behavior.
+- The first runtime entry point uses the standard scene mesh renderer; combining physics with material/texture-specific render entry points remains a follow-up API decision.
 
-Do not assign subphase numbers until this design is reviewed and accepted.
+The runtime regression test verifies that the fixed-update hook runs after each fixed callback and remains bounded by the existing eight-step catch-up limit.
+
+## 6. Next task
+
+1. Validate formatting, strict Clippy, all workspace tests, workspace check, and diff cleanliness in CI and locally.
+2. Add focused runtime-level event-delivery coverage if the initial validation exposes gaps.
+3. Review the public `ScenePhysicsEngine` callback ergonomics before extending to physics/material/texture combinations.
+4. Only after the integration gate is green, proceed to a practical collision showcase and further acceptance work.
+
+Do not assign Phase 6 subphase numbers until the first vertical slice is validated and its acceptance boundary is agreed.
