@@ -63,7 +63,7 @@ The initial audit and first implementation slice are recorded in [Phase 6 — Ph
 - `zyne-math`: validated `Aabb3`, inclusive boundary intersection, and transformed world bounds supporting rotation, non-uniform scale, and negative scale (commit `e21a701`).
 - `zyne-scene`: persistent `Solid`/`Trigger` colliders, deterministic snapshots, and RON persistence (final style commit `e3b361a`).
 - `zyne-physics`: deterministic pair identity and `Enter`/`Stay`/`Exit` overlap transitions (CI-green implementation commit `3cb2974`).
-- `zyne-runtime`: `ScenePhysicsEngine` contract and `Application::run_scene_with_physics`; physics runs after each successful fixed update and before variable update/render. Runtime integration code (including formatting/import corrections) is at `9ce06b2`; the tracker and roadmap updates follow in the same work sequence.
+- `zyne-runtime`: `ScenePhysicsEngine` contract and `Application::run_scene_with_physics`; physics runs after each successful fixed update and before variable update/render. Runtime integration code (including formatting/import and strict-Clippy corrections) is at `6cacefe`; the tracker and roadmap updates follow in the same work sequence.
 
 Runtime regression coverage verifies that the physics hook executes after each fixed update and remains subject to the existing catch-up cap. The runtime integration has not yet passed the current CI/local validation gate; do not mark it complete. Existing non-physics engine entry points remain unchanged.
 
