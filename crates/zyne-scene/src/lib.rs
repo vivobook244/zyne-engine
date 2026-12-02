@@ -503,7 +503,7 @@ impl std::error::Error for SceneError {}
 #[cfg(test)]
 mod tests {
     use super::{
-        Collider3d, ColliderFilter, ColliderKind, DirectionalLight, PointLight, SceneDocument, SceneEntityDocument,
+        Collider3d, ColliderKind, CollisionFilter, DirectionalLight, PointLight, SceneDocument, SceneEntityDocument,
         SceneEntityId, SceneError, SceneId, SpotLight,
     };
     use serde::Serialize;
@@ -575,7 +575,7 @@ mod tests {
         let filter = CollisionFilter::default();
         assert_eq!(filter.layers(), 0b0001);
         assert_eq!(filter.mask(), u32::MAX);
-        assert!(filter.is_compatible_with(CollisionFilter::new(0b1000, 0b0100)));
+        assert!(filter.is_compatible_with(CollisionFilter::new(0b1000, 0b0001)));
         let collider = Collider3d::new(
             Aabb3::new([-0.5; 3], [0.5; 3]).unwrap(),
             ColliderKind::Solid,

@@ -188,9 +188,11 @@ impl PhysicsWorld {
         let mut current_pairs = BTreeMap::new();
         for left_index in 0..world_bounds.len() {
             for right_index in (left_index + 1)..world_bounds.len() {
-                let (left_id, left_bounds, left_kind) = world_bounds[left_index];
-                let (right_id, right_bounds, right_kind) = world_bounds[right_index];
-                if !left_bounds.intersects(&right_bounds) {
+                let (left_id, left_bounds, left_kind, left_filter) = world_bounds[left_index];
+                let (right_id, right_bounds, right_kind, right_filter) = world_bounds[right_index];
+                if !left_filter.is_compatible_with(right_filter)
+                    || !left_bounds.intersects(&right_bounds)
+                {
                     continue;
                 }
 
