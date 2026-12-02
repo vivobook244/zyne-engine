@@ -121,7 +121,8 @@ The design does not authorize rigid-body dynamics, CCD, mesh collision, or exter
 - CI #776: SUCCESS on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/46788883521)).
 - Local Kali validation: formatting, strict Clippy, workspace tests (261 passed, 0 failed, 2 ignored), workspace check, and diff check all passed.
 - Working tree was confirmed clean and `main` matched `origin/main` before this documentation checkpoint.
-- Collision filtering is implemented at commit `e2e14c7` and CI #788 passed on Ubuntu and Windows. Deterministic sweep-and-prune remains planned.
+- Collision filtering is implemented at commit `e2e14c7` and CI #788 passed on Ubuntu and Windows.
+- Deterministic sweep-and-prune is implemented at `142537a` and CI #794 passed on Ubuntu and Windows. User-reported Kali validation also passed all local gates.
 
 ## 8. Collision filtering implementation checkpoint — 2026-12-02
 
