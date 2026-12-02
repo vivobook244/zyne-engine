@@ -1,13 +1,13 @@
 # Phase 6 — Physics & Collision
 
-**Status:** IN PROGRESS — AABB overlap detection and runtime fixed-tick integration implemented; CI green, local validation pending  
+**Status:** IN PROGRESS — initial collision slice and runtime integration validated; collision hardening design audited  
 **Audit date:** 2026-12-01  
 **Runtime integration update:** 2026-12-02  
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
 **Roadmap acceptance:** Collision and trigger detection work.
 
-This tracker records Phase 6 without assigning subphase numbers. The architecture audit established the engine boundaries; the initial collision slice and a runtime integration path have since been implemented. Local and CI validation are the next gate.
+This tracker records Phase 6 without assigning subphase numbers. The initial collision slice and runtime integration are implemented and validated. The next engineering slice is collision filtering and deterministic broad-phase optimization, with its design recorded in [Collision Hardening Audit](PHASE-6-COLLISION-HARDENING-AUDIT.md).
 
 ## 1. Architecture audit
 
@@ -87,7 +87,7 @@ These may be considered later only if required by the roadmap and supported by a
 
 ## 5. Runtime integration contract
 
-The runtime integration is implemented in `zyne-runtime`. CI #772 passed on Ubuntu and Windows at commit `6cacefea1c30f84cc37a307febed313871833885`; local validation remains pending:
+The runtime integration is implemented in `zyne-runtime`. CI #776 passed on Ubuntu and Windows for baseline commit `55287870ec87c683cf8b8408d3030be9910730cd`; the user also completed the local validation gate on Kali:
 - `ScenePhysicsEngine` extends `SceneEngine` without adding scene or physics dependencies to `zyne-core`.
 - The game engine retains ownership of its `Scene` and exposes mutable access through `scene_mut()`.
 - `Application::run_scene_with_physics` owns a transient `PhysicsWorld` for the application run.
@@ -99,11 +99,36 @@ The runtime integration is implemented in `zyne-runtime`. CI #772 passed on Ubun
 
 The runtime regression test verifies that the fixed-update hook runs after each fixed callback and remains bounded by the existing eight-step catch-up limit.
 
-## 6. Next task
+Local validation on Kali at baseline commit `5528787` passed: `cargo fmt --check`, strict workspace Clippy, `cargo test --workspace` (261 passed, 0 failed, 2 ignored), `cargo check --workspace`, and `git diff --check`. The two ignored tests are headless GPU regressions previously run successfully by the user as explicit tests. The user confirmed the working tree was clean and `main` matched `origin/main` before this documentation update.
 
-1. Run the full local validation set on Kali: formatting, strict Clippy, workspace tests, workspace check, and diff cleanliness.
-2. Add focused runtime-level event-delivery coverage if local or manual validation exposes gaps.
-3. Review the public `ScenePhysicsEngine` callback ergonomics before extending to physics/material/texture combinations.
-4. After local validation is green, proceed to a practical collision showcase and further acceptance work.
+## 6. Collision hardening audit
 
-Do not assign Phase 6 subphase numbers until the first vertical slice is validated and its acceptance boundary is agreed.
+The follow-up audit is recorded in [Phase 6 — Collision Hardening Audit](PHASE-6-COLLISION-HARDENING-AUDIT.md) (audit document commit `4e04a85606f848dd9b7cbbea8b3591827a1d31b2`). It confirms that the current detector compares every collider pair and that colliders have no layer/mask filtering.
+
+Approved design direction:
+- Add backward-compatible persistent collision membership layers and masks to `Collider3d`.
+- Preserve current all-interacting behavior for existing constructors and old scene documents.
+- Apply symmetric mask checks before the full 3D AABB overlap test.
+- Replace all-pairs candidate generation with deterministic X-axis sweep-and-prune, retaining UUID tie-breaking and inclusive touching semantics.
+- Keep the existing pair map, event transitions, runtime integration, and error-state guarantees.
+- Verify broad-phase parity against a brute-force reference and demonstrate reduced narrow-phase checks in a sparse-scene regression.
+
+The design does not authorize rigid-body dynamics, CCD, mesh collision, or external physics dependencies.
+
+## 7. Validation checkpoint — 2026-12-02
+
+- Baseline: commit `55287870ec87c683cf8b8408d3030be9910730cd`.
+- CI #776: SUCCESS on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/46788883521)).
+- Local Kali validation: formatting, strict Clippy, workspace tests (261 passed, 0 failed, 2 ignored), workspace check, and diff check all passed.
+- Working tree was confirmed clean and `main` matched `origin/main` before this documentation checkpoint.
+- Collision filtering and sweep-and-prune remain planned; no implementation is claimed yet.
+
+## 8. Next task
+
+1. Implement persistent collision filtering in `zyne-scene` with compatibility defaults and serde regression coverage.
+2. Apply symmetric layer/mask checks in `zyne-physics` and test pair transitions when filters change.
+3. Implement deterministic sweep-and-prune as a separate, independently testable change.
+4. Compare broad-phase results with a brute-force reference and add sparse-scene regression coverage.
+5. Update the detailed tracker, checkpoint index, and roadmap after each meaningful checkpoint.
+
+Do not assign Phase 6 subphase numbers until the implementation acceptance boundary is agreed.
