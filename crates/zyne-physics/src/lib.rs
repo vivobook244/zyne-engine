@@ -359,8 +359,9 @@ mod tests {
                 CollisionFilter::new(0b0100, 0b1000),
             )),
         );
-        assert_eq!(physics.step(&scene).unwrap(), &[]);
-        assert_eq!(physics.events()[0].transition(), OverlapTransition::Exit);
+        let events = physics.step(&scene).unwrap();
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].transition(), OverlapTransition::Exit);
     }
 
     #[test]
@@ -394,8 +395,9 @@ mod tests {
                 CollisionFilter::new(0, u32::MAX),
             )),
         );
-        assert_eq!(physics.step(&scene).unwrap(), &[]);
-        assert_eq!(physics.events()[0].transition(), OverlapTransition::Exit);
+        let events = physics.step(&scene).unwrap();
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].transition(), OverlapTransition::Exit);
 
         scene.set_entity_collider(
             second,
