@@ -3,9 +3,9 @@
 //! Run with:
 //! `cargo run -p zyne-runtime --example physics_collision_showcase`
 //!
-//! Arrow keys move the player on the X/Z plane; the mouse orbits the camera.
-//! This example demonstrates overlap events only. Solid contacts do not
-//! resolve movement or apply physical response.
+//! Arrow keys move the player on the X/Z plane; Space and left Shift move vertically.
+//! The mouse orbits the camera. Solid colliders block kinematic movement while
+//! trigger colliders report overlap events without blocking movement.
 
 use zyne_assets::{
     AssetCache, AssetMetadata, AssetRegistry, ImporterSettings, ProjectRelativePath, ResourceKind,
@@ -16,7 +16,8 @@ use zyne_math::{Aabb3, Transform3d};
 use zyne_physics::{OverlapEvent, OverlapKind, OverlapTransition};
 use zyne_runtime::{
     Application, ApplicationConfig, Camera3d, Engine, EngineContext, InputState, KeyCode,
-    OrbitCameraController, Scene, SceneEngine, ScenePhysicsEngine, ZyneError, ZyneResult,
+    OrbitCameraController, PhysicsWorld, Scene, SceneEngine, ScenePhysicsEngine, ZyneError,
+    ZyneResult,
 };
 use zyne_scene::{Collider3d, ColliderKind, DirectionalLight, SceneEntityId};
 
@@ -26,14 +27,16 @@ struct PhysicsShowcaseEngine {
     asset_registry: AssetRegistry,
     mesh_cache: AssetCache<MeshData>,
     player_id: SceneEntityId,
+    movement_physics: PhysicsWorld,
 }
 
 impl Engine for PhysicsShowcaseEngine {
     fn on_start(&mut self, _context: &EngineContext) -> ZyneResult<()> {
         tracing::info!("ZYNE collision showcase started");
-        tracing::info!("Arrow keys: move player on X/Z plane; mouse: orbit camera");
+        tracing::info!("Arrow keys: move on X/Z; Space and left Shift: move vertically");
+        tracing::info!("Mouse: orbit camera");
         tracing::info!("Blue = player, amber = trigger zone, red = solid contact target");
-        tracing::info!("Solid contacts are detection-only; no collision response is implemented");
+        tracing::info!("Solid colliders block movement; trigger zones never block movement");
         Ok(())
     }
 
@@ -103,6 +106,12 @@ impl ScenePhysicsEngine for PhysicsShowcaseEngine {
         if input.is_key_pressed(KeyCode::ArrowDown) {
             direction[2] += 1.0;
         }
+        if input.is_key_pressed(KeyCode::Space) {
+            direction[1] += 1.0;
+        }
+        if input.is_key_pressed(KeyCode::ShiftLeft) {
+            direction[1] -= 1.0;
+        }
 
         let length_squared = direction.iter().map(|value| value * value).sum::<f32>();
         if length_squared <= f32::EPSILON {
@@ -114,11 +123,18 @@ impl ScenePhysicsEngine for PhysicsShowcaseEngine {
             .scene
             .entity_transform(self.player_id)
             .ok_or_else(|| ZyneError::Subsystem("player entity no longer exists".to_owned()))?;
-        let mut position = current.translation();
         let movement = 2.5 * fixed_delta_seconds;
-        position[0] += direction[0] * inverse_length * movement;
-        position[2] += direction[2] * inverse_length * movement;
+        let desired_displacement = direction.map(|value| value * inverse_length * movement);
+        let resolved_displacement = self
+            .movement_physics
+            .resolve_kinematic_motion(&self.scene, self.player_id, desired_displacement)
+            .map_err(subsystem_error)?;
+        let mut position = current.translation();
+        for axis in 0..3 {
+            position[axis] += resolved_displacement[axis];
+        }
         position[0] = position[0].clamp(-4.5, 4.5);
+        position[1] = position[1].clamp(-1.0, 3.0);
         position[2] = position[2].clamp(-3.0, 3.0);
 
         let updated = Transform3d::new(position, current.rotation(), current.scale())
@@ -146,7 +162,7 @@ impl ScenePhysicsEngine for PhysicsShowcaseEngine {
 
             let interaction = match event.kind() {
                 OverlapKind::Trigger => "trigger overlap",
-                OverlapKind::SolidContact => "solid contact candidate (no response)",
+                OverlapKind::SolidContact => "solid collision contact",
             };
             match event.transition() {
                 OverlapTransition::Enter => {
@@ -193,6 +209,13 @@ fn build_engine() -> ZyneResult<PhysicsShowcaseEngine> {
         "meshes/physics_showcase/solid.mesh",
         [0.85, 0.12, 0.10],
     )?;
+    let floor_mesh = register_mesh(
+        &mut asset_registry,
+        &mut mesh_cache,
+        "Solid Ground",
+        "meshes/physics_showcase/floor.mesh",
+        [0.22, 0.28, 0.34],
+    )?;
 
     let mut scene = Scene::new("ZYNE Physics Collision Showcase").map_err(subsystem_error)?;
     let collider_bounds = Aabb3::new([-0.5; 3], [0.5; 3]).map_err(subsystem_error)?;
@@ -221,6 +244,14 @@ fn build_engine() -> ZyneResult<PhysicsShowcaseEngine> {
             .map_err(subsystem_error)?,
         Collider3d::new(collider_bounds, ColliderKind::Solid),
     )?;
+    spawn_collidable(
+        &mut scene,
+        "Solid Ground",
+        floor_mesh,
+        Transform3d::new([0.0, -0.65, 0.0], [0.0, 0.0, 0.0, 1.0], [10.0, 0.5, 8.0])
+            .map_err(subsystem_error)?,
+        Collider3d::new(collider_bounds, ColliderKind::Solid),
+    )?;
 
     let light = scene
         .spawn_entity("Showcase Directional Light", Transform3d::identity())
@@ -238,6 +269,7 @@ fn build_engine() -> ZyneResult<PhysicsShowcaseEngine> {
         asset_registry,
         mesh_cache,
         player_id,
+        movement_physics: PhysicsWorld::new(),
     })
 }
 
