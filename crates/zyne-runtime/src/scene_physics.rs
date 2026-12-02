@@ -1,6 +1,6 @@
 //! Fixed-tick scene physics integration contracts for applications.
 
-use zyne_core::{Engine, EngineContext, InputState, ZyneResult};
+use zyne_core::{EngineContext, InputState, ZyneResult};
 use zyne_physics::OverlapEvent;
 use zyne_scene::Scene;
 
@@ -35,7 +35,7 @@ pub trait ScenePhysicsEngine: SceneEngine {
     }
 
     /// Receives the transitions produced by the physics step immediately
-    /// following on_fixed_update_with_scene.
+    /// following `on_fixed_update_with_scene`.
     ///
     /// Event handling occurs after overlap state has been updated. Scene
     /// mutations made here are observed by the next fixed physics step.
