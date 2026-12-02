@@ -156,16 +156,11 @@ impl std::fmt::Display for KinematicMoveError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::MissingCollider(entity_id) => {
-                write!(
-                    formatter,
-                    "entity {:?} has no collider in the scene",
-                    entity_id
-                )
+                write!(formatter, "entity {entity_id:?} has no collider in the scene")
             }
             Self::NonFiniteDisplacement(entity_id) => write!(
                 formatter,
-                "kinematic movement for entity {:?} must contain only finite values",
-                entity_id
+                "kinematic movement for entity {entity_id:?} must contain only finite values"
             ),
             Self::Physics(error) => error.fmt(formatter),
         }
@@ -339,8 +334,8 @@ impl PhysicsWorld {
     ///
     /// # Errors
     ///
-    /// Returns MissingCollider if the entity is absent or has no collider,
-    /// NonFiniteDisplacement for invalid movement, or Physics if a collider
+    /// Returns `MissingCollider` if the entity is absent or has no collider,
+    /// `NonFiniteDisplacement` for invalid movement, or `Physics` if a collider
     /// cannot be transformed safely.
     pub fn resolve_kinematic_motion(
         &self,
