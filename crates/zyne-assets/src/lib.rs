@@ -13,7 +13,7 @@ mod texture;
 pub use cache::{AssetCache, AssetCacheError, AssetCacheStatus, AssetState};
 pub use gltf_import::{
     ImportError, ImportedAsset, ImportedImage, ImportedMesh, ImportedNode, ImportedPrimitive,
-    import_gltf,
+    ImportedSkin, import_gltf,
 };
 pub use material::{BlinnPhongMaterial, MaterialError};
 pub use texture::{TextureColorSpace, TextureData, TextureDataError};
