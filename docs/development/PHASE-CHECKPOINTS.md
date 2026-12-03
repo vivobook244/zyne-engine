@@ -171,7 +171,7 @@ Detailed tracker: [Phase 7.2 — Skeletal Asset Import](PHASE-7-2-SKELETAL-ASSET
 ## Phase 7.2.6 implementation checkpoint — 2026-12-03
 
 - Final implementation/style commit: `f0e38f7401c0839edec42cf6c405f362b69c94d5`.
-- CI #870: SUCCESS on Ubuntu and Windows ([run](https://github.com/github.com/vivobook244/zyne-engine/actions/runs/47084661410)).
+- CI #870: SUCCESS on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47084661410)).
 - Both runners passed workspace metadata validation, formatting, strict Clippy, workspace tests, workspace check, and headless lifecycle smoke.
 - Added node/skin binding-aware validation of all imported joint index slots against the bound skin's joint count. Shared meshes are validated independently for each node binding.
 - Error context includes node, mesh, skin, primitive, vertex, influence slot, offending joint index, and skin joint count.
