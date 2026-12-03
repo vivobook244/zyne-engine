@@ -261,6 +261,10 @@ pub enum ImportError {
 
 impl fmt::Display for ImportError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let Some(result) = self.fmt_skin_error(formatter) {
+            return result;
+        }
+
         match self {
             Self::Gltf(error) => write!(formatter, "glTF import failed: {error}"),
             Self::UnsupportedRequiredExtension(extension) => write!(
@@ -352,44 +356,53 @@ impl fmt::Display for ImportError {
                 formatter,
                 "skin {skin_index} declares inverse-bind matrices but their data cannot be read"
             ),
-            Self::EmptySkinJoints { skin_index } => {
-                write!(formatter, "skin {skin_index} does not contain any joints")
-            }
+        }
+    }
+}
+
+impl ImportError {
+    fn fmt_skin_error(&self, formatter: &mut fmt::Formatter<'_>) -> Option<fmt::Result> {
+        match self {
+            Self::EmptySkinJoints { skin_index } => Some(write!(
+                formatter,
+                "skin {skin_index} does not contain any joints"
+            )),
             Self::DuplicateSkinJoint {
                 skin_index,
                 node_index,
-            } => write!(
+            } => Some(write!(
                 formatter,
                 "skin {skin_index} references joint node {node_index} more than once"
-            ),
+            )),
             Self::InvalidSkinJointNode {
                 skin_index,
                 node_index,
-            } => write!(
+            } => Some(write!(
                 formatter,
                 "skin {skin_index} references missing joint node {node_index}"
-            ),
+            )),
             Self::InvalidSkinSkeletonRootNode {
                 skin_index,
                 node_index,
-            } => write!(
+            } => Some(write!(
                 formatter,
                 "skin {skin_index} references missing skeleton root node {node_index}"
-            ),
+            )),
             Self::InvalidNodeSkinReference {
                 node_index,
                 skin_index,
-            } => write!(
+            } => Some(write!(
                 formatter,
                 "node {node_index} references missing skin {skin_index}"
-            ),
+            )),
             Self::NonFiniteInverseBindMatrix {
                 skin_index,
                 matrix_index,
-            } => write!(
+            } => Some(write!(
                 formatter,
                 "skin {skin_index} inverse-bind matrix {matrix_index} contains a non-finite value"
-            ),
+            )),
+            _ => None,
         }
     }
 }
