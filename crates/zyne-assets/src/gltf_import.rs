@@ -827,8 +827,7 @@ mod tests {
             "scenes": [{ "nodes": [0] }],
             "scene": 0
         }"#;
-        fs::write(directory.path("skin.gltf"), document)
-            .expect("skin fixture should be written");
+        fs::write(directory.path("skin.gltf"), document).expect("skin fixture should be written");
 
         let imported =
             import_gltf(directory.path("skin.gltf")).expect("valid skin definition should import");
