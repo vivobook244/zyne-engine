@@ -77,6 +77,11 @@ pub struct ImportedPrimitive {
     pub normals: Option<Vec<[f32; 3]>>,
     /// Optional first texture-coordinate set, converted to f32.
     pub tex_coords_0: Option<Vec<[f32; 2]>>,
+    /// Optional four joint indices per vertex from glTF JOINTS_0 and JOINTS_1.
+    /// The first four entries correspond to set 0, the last four to set 1.
+    pub joint_indices: Option<Vec<[u16; 8]>>,
+    /// Optional normalized joint weights per vertex, matching joint_indices.
+    pub joint_weights: Option<Vec<[f32; 8]>>,
     /// Triangle indices. Non-indexed primitives receive sequential indices.
     pub indices: Vec<u32>,
 }
@@ -252,6 +257,20 @@ pub enum ImportError {
         node_index: usize,
         skin_index: usize,
     },
+    /// JOINTS_n and WEIGHTS_n are not both present.
+    IncompleteJointInfluenceSet {
+        mesh_index: usize,
+        primitive_index: usize,
+        set: usize,
+    },
+    /// A joint weight is negative or non-finite.
+    InvalidJointWeight {
+        mesh_index: usize,
+        primitive_index: usize,
+        set: usize,
+        element_index: usize,
+        component_index: usize,
+    },
     /// An inverse-bind matrix contains NaN or infinity.
     NonFiniteInverseBindMatrix {
         skin_index: usize,
@@ -355,6 +374,24 @@ impl fmt::Display for ImportError {
             Self::MissingInverseBindMatrixData { skin_index } => write!(
                 formatter,
                 "skin {skin_index} declares inverse-bind matrices but their data cannot be read"
+            ),
+            Self::IncompleteJointInfluenceSet {
+                mesh_index,
+                primitive_index,
+                set,
+            } => write!(
+                formatter,
+                "mesh {mesh_index} primitive {primitive_index} has an incomplete JOINTS_{set}/WEIGHTS_{set} pair"
+            ),
+            Self::InvalidJointWeight {
+                mesh_index,
+                primitive_index,
+                set,
+                element_index,
+                component_index,
+            } => write!(
+                formatter,
+                "mesh {mesh_index} primitive {primitive_index} WEIGHTS_{set} element {element_index} component {component_index} is negative or non-finite"
             ),
             // All skin-specific variants are formatted by fmt_skin_error above.
             _ => unreachable!("skin import errors are formatted before the general match"),
@@ -698,6 +735,9 @@ fn import_primitive(
         }
     }
 
+    let (joint_indices, joint_weights) =
+        import_joint_influences(&reader, positions.len(), mesh_index, primitive_index)?;
+
     let indices = if let Some(source_indices) = reader.read_indices() {
         source_indices.into_u32().collect::<Vec<_>>()
     } else {
@@ -733,8 +773,118 @@ fn import_primitive(
         positions,
         normals,
         tex_coords_0,
+        joint_indices,
+        joint_weights,
         indices,
     })
+}
+
+fn import_joint_influences(
+    reader: &gltf::mesh::Reader<'_, impl FnMut(gltf::Buffer<'_>) -> Option<&'static [u8]>>,
+    vertex_count: usize,
+    mesh_index: usize,
+    primitive_index: usize,
+) -> Result<(Option<Vec<[u16; 8]>>, Option<Vec<[f32; 8]>>), ImportError> {
+    let joints_0 = reader.read_joints(0).map(|values| values.into_u16().collect::<Vec<_>>());
+    let weights_0 = reader.read_weights(0).map(|values| values.into_f32().collect::<Vec<_>>());
+    let joints_1 = reader.read_joints(1).map(|values| values.into_u16().collect::<Vec<_>>());
+    let weights_1 = reader.read_weights(1).map(|values| values.into_f32().collect::<Vec<_>>());
+
+    let has_set_0 = joints_0.is_some() || weights_0.is_some();
+    let has_set_1 = joints_1.is_some() || weights_1.is_some();
+    if joints_0.is_some() != weights_0.is_some() {
+        return Err(ImportError::IncompleteJointInfluenceSet {
+            mesh_index,
+            primitive_index,
+            set: 0,
+        });
+    }
+    if joints_1.is_some() != weights_1.is_some() || (has_set_1 && !has_set_0) {
+        return Err(ImportError::IncompleteJointInfluenceSet {
+            mesh_index,
+            primitive_index,
+            set: 1,
+        });
+    }
+    if !has_set_0 {
+        return Ok((None, None));
+    }
+
+    let joints_0 = joints_0.expect("set 0 presence was validated");
+    let weights_0 = weights_0.expect("set 0 presence was validated");
+    validate_attribute_count(
+        "JOINTS_0",
+        Some(joints_0.len()),
+        vertex_count,
+        mesh_index,
+        primitive_index,
+    )?;
+    validate_attribute_count(
+        "WEIGHTS_0",
+        Some(weights_0.len()),
+        vertex_count,
+        mesh_index,
+        primitive_index,
+    )?;
+
+    let joints_1 = joints_1.unwrap_or_else(|| vec![[0_u16; 4]; vertex_count]);
+    let weights_1 = weights_1.unwrap_or_else(|| vec![[0.0_f32; 4]; vertex_count]);
+    validate_attribute_count(
+        "JOINTS_1",
+        if has_set_1 { Some(joints_1.len()) } else { None },
+        vertex_count,
+        mesh_index,
+        primitive_index,
+    )?;
+    validate_attribute_count(
+        "WEIGHTS_1",
+        if has_set_1 { Some(weights_1.len()) } else { None },
+        vertex_count,
+        mesh_index,
+        primitive_index,
+    )?;
+
+    let mut joint_indices = Vec::with_capacity(vertex_count);
+    let mut joint_weights = Vec::with_capacity(vertex_count);
+    for vertex_index in 0..vertex_count {
+        let mut indices = [0_u16; 8];
+        indices[..4].copy_from_slice(&joints_0[vertex_index]);
+        indices[4..].copy_from_slice(&joints_1[vertex_index]);
+
+        let mut weights = [0.0_f32; 8];
+        weights[..4].copy_from_slice(&weights_0[vertex_index]);
+        weights[4..].copy_from_slice(&weights_1[vertex_index]);
+        let total = weights.iter().try_fold(0.0_f64, |sum, weight| {
+            if !weight.is_finite() || *weight < 0.0 {
+                None
+            } else {
+                Some(sum + f64::from(*weight))
+            }
+        });
+        let Some(total) = total else {
+            let (set, component_index) = weights
+                .iter()
+                .enumerate()
+                .find(|(_, weight)| !weight.is_finite() || **weight < 0.0)
+                .map_or((0, 0), |(index, _)| (index / 4, index % 4));
+            return Err(ImportError::InvalidJointWeight {
+                mesh_index,
+                primitive_index,
+                set,
+                element_index: vertex_index,
+                component_index,
+            });
+        };
+        if total > 0.0 {
+            for weight in &mut weights {
+                *weight = (f64::from(*weight) / total) as f32;
+            }
+        }
+        joint_indices.push(indices);
+        joint_weights.push(weights);
+    }
+
+    Ok((Some(joint_indices), Some(joint_weights)))
 }
 
 fn import_images(
@@ -880,6 +1030,8 @@ mod tests {
             ],
             normals: None,
             tex_coords_0: None,
+            joint_indices: None,
+            joint_weights: None,
             indices: vec![0, 1, 2, 0, 3, 1],
         };
 
@@ -974,6 +1126,8 @@ mod tests {
         assert_eq!(primitive.indices, [0, 1, 2]);
         assert!(primitive.normals.is_none());
         assert!(primitive.tex_coords_0.is_none());
+        assert!(primitive.joint_indices.is_none());
+        assert!(primitive.joint_weights.is_none());
         assert_eq!(imported.images.len(), 1);
         assert_eq!(imported.images[0].name.as_deref(), Some("Pixel"));
         assert_eq!(
