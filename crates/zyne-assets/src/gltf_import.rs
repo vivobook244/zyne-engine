@@ -64,6 +64,10 @@ pub struct ImportedMesh {
     pub primitives: Vec<ImportedPrimitive>,
 }
 
+type JointIndices = Vec<[u16; 8]>;
+type JointWeights = Vec<[f32; 8]>;
+type ImportedJointInfluences = (Option<JointIndices>, Option<JointWeights>);
+
 /// A triangle primitive with validated vertex and index data.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ImportedPrimitive {
@@ -77,10 +81,10 @@ pub struct ImportedPrimitive {
     pub normals: Option<Vec<[f32; 3]>>,
     /// Optional first texture-coordinate set, converted to f32.
     pub tex_coords_0: Option<Vec<[f32; 2]>>,
-    /// Optional four joint indices per vertex from glTF JOINTS_0 and JOINTS_1.
+    /// Optional four joint indices per vertex from glTF `JOINTS_0` and `JOINTS_1`.
     /// The first four entries correspond to set 0, the last four to set 1.
     pub joint_indices: Option<Vec<[u16; 8]>>,
-    /// Optional normalized joint weights per vertex, matching joint_indices.
+    /// Optional normalized joint weights per vertex, matching `joint_indices`.
     pub joint_weights: Option<Vec<[f32; 8]>>,
     /// Triangle indices. Non-indexed primitives receive sequential indices.
     pub indices: Vec<u32>,
@@ -257,7 +261,7 @@ pub enum ImportError {
         node_index: usize,
         skin_index: usize,
     },
-    /// JOINTS_n and WEIGHTS_n are not both present.
+    /// `JOINTS_n` and `WEIGHTS_n` are not both present.
     IncompleteJointInfluenceSet {
         mesh_index: usize,
         primitive_index: usize,
@@ -281,6 +285,9 @@ pub enum ImportError {
 impl fmt::Display for ImportError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         if let Some(result) = self.fmt_skin_error(formatter) {
+            return result;
+        }
+        if let Some(result) = self.fmt_joint_influence_error(formatter) {
             return result;
         }
 
@@ -375,24 +382,6 @@ impl fmt::Display for ImportError {
                 formatter,
                 "skin {skin_index} declares inverse-bind matrices but their data cannot be read"
             ),
-            Self::IncompleteJointInfluenceSet {
-                mesh_index,
-                primitive_index,
-                set,
-            } => write!(
-                formatter,
-                "mesh {mesh_index} primitive {primitive_index} has an incomplete JOINTS_{set}/WEIGHTS_{set} pair"
-            ),
-            Self::InvalidJointWeight {
-                mesh_index,
-                primitive_index,
-                set,
-                element_index,
-                component_index,
-            } => write!(
-                formatter,
-                "mesh {mesh_index} primitive {primitive_index} WEIGHTS_{set} element {element_index} component {component_index} is negative or non-finite"
-            ),
             // All skin-specific variants are formatted by fmt_skin_error above.
             _ => unreachable!("skin import errors are formatted before the general match"),
         }
@@ -400,6 +389,33 @@ impl fmt::Display for ImportError {
 }
 
 impl ImportError {
+    fn fmt_joint_influence_error(
+        &self,
+        formatter: &mut fmt::Formatter<'_>,
+    ) -> Option<fmt::Result> {
+        match self {
+            Self::IncompleteJointInfluenceSet {
+                mesh_index,
+                primitive_index,
+                set,
+            } => Some(write!(
+                formatter,
+                "mesh {mesh_index} primitive {primitive_index} has an incomplete JOINTS_{set}/WEIGHTS_{set} pair"
+            )),
+            Self::InvalidJointWeight {
+                mesh_index,
+                primitive_index,
+                set,
+                element_index,
+                component_index,
+            } => Some(write!(
+                formatter,
+                "mesh {mesh_index} primitive {primitive_index} WEIGHTS_{set} element {element_index} component {component_index} is negative or non-finite"
+            )),
+            _ => None,
+        }
+    }
+
     fn fmt_skin_error(&self, formatter: &mut fmt::Formatter<'_>) -> Option<fmt::Result> {
         match self {
             Self::EmptySkinJoints { skin_index } => Some(write!(
@@ -735,27 +751,8 @@ fn import_primitive(
         }
     }
 
-    let joints_0 = reader
-        .read_joints(0)
-        .map(|values| values.into_u16().collect());
-    let weights_0 = reader
-        .read_weights(0)
-        .map(|values| values.into_f32().collect());
-    let joints_1 = reader
-        .read_joints(1)
-        .map(|values| values.into_u16().collect());
-    let weights_1 = reader
-        .read_weights(1)
-        .map(|values| values.into_f32().collect());
-    let (joint_indices, joint_weights) = import_joint_influences(
-        joints_0,
-        weights_0,
-        joints_1,
-        weights_1,
-        positions.len(),
-        mesh_index,
-        primitive_index,
-    )?;
+    let (joint_indices, joint_weights) =
+        read_joint_influences(primitive, buffers, positions.len(), mesh_index, primitive_index)?;
 
     let indices = if let Some(source_indices) = reader.read_indices() {
         source_indices.into_u32().collect::<Vec<_>>()
@@ -798,6 +795,39 @@ fn import_primitive(
     })
 }
 
+fn read_joint_influences(
+    primitive: &gltf::Primitive<'_>,
+    buffers: &[gltf::buffer::Data],
+    vertex_count: usize,
+    mesh_index: usize,
+    primitive_index: usize,
+) -> Result<ImportedJointInfluences, ImportError> {
+    let reader =
+        primitive.reader(|buffer| buffers.get(buffer.index()).map(|data| data.0.as_slice()));
+    let joints_0 = reader
+        .read_joints(0)
+        .map(|values| values.into_u16().collect());
+    let weights_0 = reader
+        .read_weights(0)
+        .map(|values| values.into_f32().collect());
+    let joints_1 = reader
+        .read_joints(1)
+        .map(|values| values.into_u16().collect());
+    let weights_1 = reader
+        .read_weights(1)
+        .map(|values| values.into_f32().collect());
+
+    import_joint_influences(
+        joints_0,
+        weights_0,
+        joints_1,
+        weights_1,
+        vertex_count,
+        mesh_index,
+        primitive_index,
+    )
+}
+
 fn import_joint_influences(
     joints_0: Option<Vec<[u16; 4]>>,
     weights_0: Option<Vec<[f32; 4]>>,
@@ -806,7 +836,7 @@ fn import_joint_influences(
     vertex_count: usize,
     mesh_index: usize,
     primitive_index: usize,
-) -> Result<(Option<Vec<[u16; 8]>>, Option<Vec<[f32; 8]>>), ImportError> {
+) -> Result<ImportedJointInfluences, ImportError> {
     let has_set_0 = joints_0.is_some() || weights_0.is_some();
     let has_set_1 = joints_1.is_some() || weights_1.is_some();
     if joints_0.is_some() != weights_0.is_some() {
@@ -1103,6 +1133,8 @@ mod tests {
             positions: vec![[0.0, 0.0, 0.0], [0.00001, 0.0, 0.0], [0.0, 0.00001, 0.0]],
             normals: None,
             tex_coords_0: None,
+            joint_indices: None,
+            joint_weights: None,
             indices: vec![0, 1, 2],
         };
 
