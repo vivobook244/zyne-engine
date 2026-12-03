@@ -688,10 +688,10 @@ impl Scene {
 /// Multiplies column-major matrices that transform column vectors.
 fn multiply_column_major(left: [[f32; 4]; 4], right: [[f32; 4]; 4]) -> [[f32; 4]; 4] {
     let mut result = [[0.0; 4]; 4];
-    for column in 0..4 {
-        for row in 0..4 {
-            for index in 0..4 {
-                result[column][row] += left[index][row] * right[column][index];
+    for (column, result_column) in result.iter_mut().enumerate() {
+        for (row, result_value) in result_column.iter_mut().enumerate() {
+            for (index, left_column) in left.iter().enumerate() {
+                *result_value += left_column[row] * right[column][index];
             }
         }
     }
@@ -960,14 +960,16 @@ mod tests {
         scene.set_entity_parent(child, Some(root)).unwrap();
         scene.set_entity_parent(grandchild, Some(child)).unwrap();
 
-        let world = scene.entity_world_transform(grandchild)
+        let world = scene
+            .entity_world_transform(grandchild)
             .expect("live entity should have a world transform");
         assert_eq!(world[3], [10.0, 2.0, 3.0, 1.0]);
 
         let moved_root =
             Transform3d::new([-4.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap();
         assert!(scene.set_entity_transform(root, moved_root));
-        let updated = scene.entity_world_transform(grandchild)
+        let updated = scene
+            .entity_world_transform(grandchild)
             .expect("world transform should reflect updated ancestors");
         assert_eq!(updated[3], [-4.0, 3.0, 3.0, 1.0]);
     }
@@ -982,12 +984,18 @@ mod tests {
             [0.0; 3],
             [0.0, 0.0, half_angle.sin(), half_angle.cos()],
             [1.0; 3],
-        ).unwrap();
-        let parent = scene.spawn_entity("Scaled Parent", parent_transform).unwrap();
-        let child = scene.spawn_entity("Rotated Child", child_transform).unwrap();
+        )
+        .unwrap();
+        let parent = scene
+            .spawn_entity("Scaled Parent", parent_transform)
+            .unwrap();
+        let child = scene
+            .spawn_entity("Rotated Child", child_transform)
+            .unwrap();
         scene.set_entity_parent(child, Some(parent)).unwrap();
 
-        let world = scene.entity_world_transform(child)
+        let world = scene
+            .entity_world_transform(child)
             .expect("child should have a world transform");
         let first_column = [world[0][0], world[0][1], world[0][2]];
         let second_column = [world[1][0], world[1][1], world[1][2]];
@@ -1000,7 +1008,11 @@ mod tests {
     #[test]
     fn world_transform_returns_none_for_missing_entities() {
         let scene = Scene::new("Missing World Transform").unwrap();
-        assert!(scene.entity_world_transform(SceneEntityId::new()).is_none());
+        assert!(
+            scene
+                .entity_world_transform(SceneEntityId::new())
+                .is_none()
+        );
     }
 
     #[test]
