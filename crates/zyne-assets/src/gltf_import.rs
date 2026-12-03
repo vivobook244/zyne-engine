@@ -856,44 +856,66 @@ fn import_joint_influences(
     let mut joint_indices = Vec::with_capacity(vertex_count);
     let mut joint_weights = Vec::with_capacity(vertex_count);
     for vertex_index in 0..vertex_count {
-        let mut indices = [0_u16; 8];
-        indices[..4].copy_from_slice(&joints_0[vertex_index]);
-        indices[4..].copy_from_slice(&joints_1[vertex_index]);
-
-        let mut weights = [0.0_f32; 8];
-        weights[..4].copy_from_slice(&weights_0[vertex_index]);
-        weights[4..].copy_from_slice(&weights_1[vertex_index]);
-        let total = weights.iter().try_fold(0.0_f64, |sum, weight| {
-            if !weight.is_finite() || *weight < 0.0 {
-                None
-            } else {
-                Some(sum + f64::from(*weight))
-            }
-        });
-        let Some(total) = total else {
-            let (set, component_index) = weights
-                .iter()
-                .enumerate()
-                .find(|(_, weight)| !weight.is_finite() || **weight < 0.0)
-                .map_or((0, 0), |(index, _)| (index / 4, index % 4));
-            return Err(ImportError::InvalidJointWeight {
-                mesh_index,
-                primitive_index,
-                set,
-                element_index: vertex_index,
-                component_index,
-            });
-        };
-        if total > 0.0 {
-            for weight in &mut weights {
-                *weight = normalized_weight(*weight, total);
-            }
-        }
+        let (indices, weights) = combine_joint_influence_vertex(
+            joints_0[vertex_index],
+            weights_0[vertex_index],
+            joints_1[vertex_index],
+            weights_1[vertex_index],
+            mesh_index,
+            primitive_index,
+            vertex_index,
+        )?;
         joint_indices.push(indices);
         joint_weights.push(weights);
     }
 
     Ok((Some(joint_indices), Some(joint_weights)))
+}
+
+fn combine_joint_influence_vertex(
+    joints_0: [u16; 4],
+    weights_0: [f32; 4],
+    joints_1: [u16; 4],
+    weights_1: [f32; 4],
+    mesh_index: usize,
+    primitive_index: usize,
+    vertex_index: usize,
+) -> Result<([u16; 8], [f32; 8]), ImportError> {
+    let mut indices = [0_u16; 8];
+    indices[..4].copy_from_slice(&joints_0);
+    indices[4..].copy_from_slice(&joints_1);
+
+    let mut weights = [0.0_f32; 8];
+    weights[..4].copy_from_slice(&weights_0);
+    weights[4..].copy_from_slice(&weights_1);
+    let total = weights.iter().try_fold(0.0_f64, |sum, weight| {
+        if !weight.is_finite() || *weight < 0.0 {
+            None
+        } else {
+            Some(sum + f64::from(*weight))
+        }
+    });
+    let Some(total) = total else {
+        let (set, component_index) = weights
+            .iter()
+            .enumerate()
+            .find(|(_, weight)| !weight.is_finite() || **weight < 0.0)
+            .map_or((0, 0), |(index, _)| (index / 4, index % 4));
+        return Err(ImportError::InvalidJointWeight {
+            mesh_index,
+            primitive_index,
+            set,
+            element_index: vertex_index,
+            component_index,
+        });
+    };
+    if total > 0.0 {
+        for weight in &mut weights {
+            *weight = normalized_weight(*weight, total);
+        }
+    }
+
+    Ok((indices, weights))
 }
 
 #[allow(clippy::cast_possible_truncation)] // A normalized weight is bounded to [0, 1].
