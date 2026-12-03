@@ -1,7 +1,7 @@
 # Phase 7.2 — Skeletal Asset Import
 
-Status: **in progress**  
-Current implementation head: `8f1b48a6271ff6dcb49279df2ebdb431bb7ffbca`  
+Status: **in progress — 7.2.6 next**  
+Current implementation head: `23e3a9bb13881c5e449e86615901f24c2c3fd068`  
 Last updated: 2026-12-03
 
 ## Objective
@@ -50,9 +50,9 @@ Status: **complete**
 
 ### 7.2.5 — Vertex Joint Influences
 
-Status: **implementation and CI complete; local validation pending**
+Status: **complete**
 
-Implementation head: `8f1b48a6271ff6dcb49279df2ebdb431bb7ffbca`.
+Final documentation checkpoint: `23e3a9bb13881c5e449e86615901f24c2c3fd068`.
 
 Implemented:
 
@@ -69,15 +69,21 @@ Implemented:
 
 Validation evidence:
 
-- CI #862 succeeded on Ubuntu and Windows: formatting, strict Clippy, workspace tests, workspace check, and headless lifecycle smoke all passed.
+- CI #862 succeeded on Ubuntu and Windows at implementation commit `8f1b48a`; CI #864 succeeded on the final documentation head `23e3a9b`.
+- CI validation included formatting, strict Clippy, workspace tests, workspace check, and headless lifecycle smoke.
 - Ubuntu CI test total: 300 passed, 0 failed, 2 ignored.
-- User local pull and validation have not yet been reported.
+- User-confirmed Kali validation at `23e3a9b`: `cargo fmt --all -- --check`, strict locked workspace Clippy, locked workspace tests, locked workspace check, and `git diff --check` all passed.
+- User local test total: 300 passed, 0 failed, 2 ignored. Working tree clean and synchronized with `origin/main`.
 
 Deferred to a later binding/runtime subphase:
 
 - Validate each imported joint index against the joint count of the skin bound to a node. This cannot be decided at primitive-import time because a mesh may be instanced by nodes using different skins.
 - Build joint palettes, evaluate inverse-bind transforms, CPU/GPU skinning, and animation playback.
 
-## Next acceptance gate
+## 7.2.5 acceptance record
 
-The user should fast-forward pull the current `main` head, run the standard local validation suite, and confirm a clean working tree. Do not mark 7.2.5 complete until that local validation is confirmed.
+The 7.2.5 acceptance gate is closed. CI #864 succeeded on Ubuntu and Windows at `23e3a9bb13881c5e449e86615901f24c2c3fd068`; the user then fast-forward pulled that exact head and confirmed all local validation commands passed with 300 passed, 0 failed, and 2 ignored. The working tree is clean and synchronized with `origin/main`.
+
+## Next acceptance gate — 7.2.6
+
+Begin **Skin Binding & Joint Index Validation**. Validate joint indices against the joint list of each node's bound skin at the node/mesh binding level, not during primitive import, because one mesh can be instanced by nodes using different skins. Preserve node/mesh/primitive/vertex/influence context in errors and add regression tests for valid bindings, out-of-range indices, and mesh reuse across skins. Runtime skinning and animation playback remain out of scope.
