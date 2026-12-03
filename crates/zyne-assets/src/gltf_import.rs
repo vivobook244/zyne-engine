@@ -886,7 +886,7 @@ fn import_joint_influences(
         };
         if total > 0.0 {
             for weight in &mut weights {
-                *weight = (f64::from(*weight) / total) as f32;
+                *weight = normalized_weight(*weight, total);
             }
         }
         joint_indices.push(indices);
@@ -894,6 +894,11 @@ fn import_joint_influences(
     }
 
     Ok((Some(joint_indices), Some(joint_weights)))
+}
+
+#[allow(clippy::cast_possible_truncation)] // A normalized weight is bounded to [0, 1].
+fn normalized_weight(weight: f32, total: f64) -> f32 {
+    (f64::from(weight) / total) as f32
 }
 
 fn import_images(
@@ -1102,6 +1107,112 @@ mod tests {
             vec![[0.0, 0.0, 1.0], [0.0, 1.0, 0.0]]
         );
         assert_eq!(primitive.normals, Some(source_normals));
+    }
+
+    #[test]
+    fn imports_and_normalizes_up_to_eight_joint_influences() {
+        let (indices, weights) = super::import_joint_influences(
+            Some(vec![[3, 2, 1, 0]]),
+            Some(vec![[0.25, 0.25, 0.5, 0.0]]),
+            Some(vec![[7, 6, 5, 4]]),
+            Some(vec![[0.25, 0.0, 0.0, 0.0]]),
+            1,
+            0,
+            0,
+        )
+        .expect("valid joint influences should import");
+
+        assert_eq!(indices.expect("joint indices should exist"), [[3, 2, 1, 0, 7, 6, 5, 4]]);
+        let weights = weights.expect("joint weights should exist");
+        assert_eq!(weights.len(), 1);
+        assert_eq!(weights[0], [0.2, 0.2, 0.4, 0.0, 0.2, 0.0, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn preserves_zero_total_joint_weights() {
+        let (_, weights) = super::import_joint_influences(
+            Some(vec![[0; 4]]),
+            Some(vec![[0.0; 4]]),
+            None,
+            None,
+            1,
+            0,
+            0,
+        )
+        .expect("zero total weights are a supported deterministic case");
+
+        assert_eq!(weights.expect("joint weights should exist"), [[0.0; 8]]);
+    }
+
+    #[test]
+    fn rejects_incomplete_joint_influence_pairs() {
+        assert!(matches!(
+            super::import_joint_influences(
+                Some(vec![[0; 4]]),
+                None,
+                None,
+                None,
+                1,
+                0,
+                0,
+            ),
+            Err(ImportError::IncompleteJointInfluenceSet { set: 0, .. })
+        ));
+        assert!(matches!(
+            super::import_joint_influences(
+                None,
+                None,
+                Some(vec![[0; 4]]),
+                Some(vec![[1.0; 4]]),
+                1,
+                0,
+                0,
+            ),
+            Err(ImportError::IncompleteJointInfluenceSet { set: 1, .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_invalid_joint_weights() {
+        for invalid in [-0.1, f32::NAN, f32::INFINITY] {
+            assert!(matches!(
+                super::import_joint_influences(
+                    Some(vec![[0; 4]]),
+                    Some([[invalid, 0.0, 0.0, 0.0]] .to_vec()),
+                    None,
+                    None,
+                    1,
+                    0,
+                    0,
+                ),
+                Err(ImportError::InvalidJointWeight {
+                    element_index: 0,
+                    component_index: 0,
+                    ..
+                })
+            ));
+        }
+    }
+
+    #[test]
+    fn rejects_joint_influence_attribute_count_mismatches() {
+        assert!(matches!(
+            super::import_joint_influences(
+                Some(vec![[0; 4], [0; 4]]),
+                Some(vec![[1.0; 4]]),
+                None,
+                None,
+                2,
+                0,
+                0,
+            ),
+            Err(ImportError::AttributeCountMismatch {
+                attribute: "WEIGHTS_0",
+                expected: 2,
+                actual: 1,
+                ..
+            })
+        ));
     }
 
     #[test]
