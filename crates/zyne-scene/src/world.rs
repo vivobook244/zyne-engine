@@ -306,6 +306,40 @@ impl Scene {
             .map(|value| value.0)
     }
 
+    /// Returns the entity's local-to-world matrix, composing every ancestor
+    /// from the root toward the entity.
+    ///
+    /// Matrices use the same column-major convention as Transform3d::to_matrix.
+    /// The result remains a matrix so composed transforms can preserve shear.
+    #[must_use]
+    pub fn entity_world_transform(&self, id: SceneEntityId) -> Option<[[f32; 4]; 4]> {
+        let mut chain = Vec::new();
+        let mut visited = std::collections::HashSet::new();
+        let mut current = Some(id);
+
+        while let Some(entity_id) = current {
+            if !visited.insert(entity_id) {
+                return None;
+            }
+            let handle = *self.entities.get(&entity_id)?;
+            if self
+                .world
+                .get::<PersistentEntityId>(handle)
+                .is_none_or(|persistent_id| persistent_id.0 != entity_id)
+            {
+                return None;
+            }
+            chain.push(self.entity_transform(entity_id)?.to_matrix());
+            current = self.entity_parent(entity_id);
+        }
+
+        let mut world = Transform3d::identity().to_matrix();
+        for local in chain.iter().rev() {
+            world = multiply_column_major(world, *local);
+        }
+        Some(world)
+    }
+
     /// Returns persistent asset references attached to an entity.
     #[must_use]
     pub fn entity_asset_references(&self, id: SceneEntityId) -> Option<&[ResourceId]> {
@@ -651,6 +685,19 @@ impl Scene {
     }
 }
 
+/// Multiplies column-major matrices that transform column vectors.
+fn multiply_column_major(left: [[f32; 4]; 4], right: [[f32; 4]; 4]) -> [[f32; 4]; 4] {
+    let mut result = [[0.0; 4]; 4];
+    for column in 0..4 {
+        for row in 0..4 {
+            for index in 0..4 {
+                result[column][row] += left[index][row] * right[column][index];
+            }
+        }
+    }
+    result
+}
+
 #[derive(Debug)]
 pub enum SceneLoadError {
     Ron(ron::error::SpannedError),
@@ -896,6 +943,64 @@ mod tests {
         assert_eq!(loaded.entity_parent(grandchild), Some(child));
         assert_eq!(loaded.entity_children(root), vec![child]);
         assert_eq!(loaded.entity_children(child), vec![grandchild]);
+    }
+
+    #[test]
+    fn world_transform_propagates_parent_and_grandparent_translation() {
+        let mut scene = Scene::new("World Transform Propagation").unwrap();
+        let root_transform =
+            Transform3d::new([10.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap();
+        let child_transform =
+            Transform3d::new([0.0, 2.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap();
+        let grandchild_transform =
+            Transform3d::new([0.0, 0.0, 3.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap();
+        let root = scene.spawn_entity("Root", root_transform).unwrap();
+        let child = scene.spawn_entity("Child", child_transform).unwrap();
+        let grandchild = scene.spawn_entity("Grandchild", grandchild_transform).unwrap();
+        scene.set_entity_parent(child, Some(root)).unwrap();
+        scene.set_entity_parent(grandchild, Some(child)).unwrap();
+
+        let world = scene.entity_world_transform(grandchild)
+            .expect("live entity should have a world transform");
+        assert_eq!(world[3], [10.0, 2.0, 3.0, 1.0]);
+
+        let moved_root =
+            Transform3d::new([-4.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap();
+        assert!(scene.set_entity_transform(root, moved_root));
+        let updated = scene.entity_world_transform(grandchild)
+            .expect("world transform should reflect updated ancestors");
+        assert_eq!(updated[3], [-4.0, 3.0, 3.0, 1.0]);
+    }
+
+    #[test]
+    fn world_transform_preserves_shear_from_composed_rotation_and_scale() {
+        let mut scene = Scene::new("World Transform Shear").unwrap();
+        let parent_transform =
+            Transform3d::new([0.0; 3], [0.0, 0.0, 0.0, 1.0], [2.0, 1.0, 1.0]).unwrap();
+        let half_angle = std::f32::consts::FRAC_PI_8;
+        let child_transform = Transform3d::new(
+            [0.0; 3],
+            [0.0, 0.0, half_angle.sin(), half_angle.cos()],
+            [1.0; 3],
+        ).unwrap();
+        let parent = scene.spawn_entity("Scaled Parent", parent_transform).unwrap();
+        let child = scene.spawn_entity("Rotated Child", child_transform).unwrap();
+        scene.set_entity_parent(child, Some(parent)).unwrap();
+
+        let world = scene.entity_world_transform(child)
+            .expect("child should have a world transform");
+        let first_column = [world[0][0], world[0][1], world[0][2]];
+        let second_column = [world[1][0], world[1][1], world[1][2]];
+        let dot = first_column[0] * second_column[0]
+            + first_column[1] * second_column[1]
+            + first_column[2] * second_column[2];
+        assert!(dot.abs() > 0.5, "composed basis should retain shear");
+    }
+
+    #[test]
+    fn world_transform_returns_none_for_missing_entities() {
+        let scene = Scene::new("Missing World Transform").unwrap();
+        assert!(scene.entity_world_transform(SceneEntityId::new()).is_none());
     }
 
     #[test]
