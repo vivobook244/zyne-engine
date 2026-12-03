@@ -310,7 +310,7 @@ impl fmt::Display for ImportError {
 
 impl ImportError {
     fn fmt_general_error(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-            match self {
+        match self {
             Self::Gltf(error) => write!(formatter, "glTF import failed: {error}"),
             Self::UnsupportedRequiredExtension(extension) => write!(
                 formatter,
