@@ -305,7 +305,7 @@ impl SceneMeshRenderer {
         mesh_cache: &AssetCache<MeshData>,
     ) -> Result<usize, SceneRenderError> {
         let mut uploaded = 0;
-        for (resource_id, _) in collect_scene_mesh_instances(scene, registry) {
+        for (resource_id, _) in collect_scene_mesh_instances(scene, registry)? {
             let revision = mesh_cache
                 .revision(resource_id)
                 .ok_or(SceneRenderError::MissingAssetRevision { resource_id })?;
@@ -341,7 +341,7 @@ impl SceneMeshRenderer {
     ) -> Result<FrameOutcome, SceneRenderError> {
         let mut draw_instances = Vec::new();
         for (mesh_id, material_id, transform) in
-            collect_scene_mesh_material_instances(scene, registry)
+            collect_scene_mesh_material_instances(scene, registry)?
         {
             if !self.meshes.contains_key(&mesh_id) {
                 return Err(SceneRenderError::MissingGpuMesh {
@@ -461,7 +461,7 @@ impl SceneMeshRenderer {
         camera: Option<&Camera3d>,
     ) -> Result<FrameOutcome, SceneRenderError> {
         let mut grouped: HashMap<ResourceId, Vec<zyne_math::Transform3d>> = HashMap::new();
-        for (resource_id, transform) in collect_scene_mesh_instances(scene, registry) {
+        for (resource_id, transform) in collect_scene_mesh_instances(scene, registry)? {
             if !self.meshes.contains_key(&resource_id) {
                 return Err(SceneRenderError::MissingGpuMesh { resource_id });
             }
@@ -530,6 +530,11 @@ fn retain_active_resources<T>(
 /// Errors produced while synchronizing or rendering scene meshes.
 #[derive(Debug)]
 pub enum SceneRenderError {
+    /// A scene asset reference is absent from the persistent asset registry.
+    UnregisteredAssetReference {
+        entity_id: SceneEntityId,
+        resource_id: ResourceId,
+    },
     /// A referenced mesh is registered but its CPU cache value is not loaded.
     MissingCpuMesh { resource_id: ResourceId },
     /// A referenced asset has no content revision in its typed CPU cache.
@@ -562,6 +567,13 @@ pub enum SceneRenderError {
 impl fmt::Display for SceneRenderError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::UnregisteredAssetReference {
+                entity_id,
+                resource_id,
+            } => write!(
+                formatter,
+                "asset reference {resource_id} on entity {entity_id:?} is not registered"
+            ),
             Self::MissingCpuMesh { resource_id } => {
                 write!(
                     formatter,
@@ -616,7 +628,8 @@ impl std::error::Error for SceneRenderError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Graphics(error) => Some(error),
-            Self::MissingCpuMesh { .. }
+            Self::UnregisteredAssetReference { .. }
+            | Self::MissingCpuMesh { .. }
             | Self::MissingAssetRevision { .. }
             | Self::MissingGpuMesh { .. }
             | Self::UnresolvedMaterial { .. }
@@ -689,7 +702,8 @@ fn transform_direction(matrix: [[f32; 4]; 4], direction: [f32; 3]) -> [f32; 3] {
 fn collect_scene_mesh_instances(
     scene: &Scene,
     registry: &AssetRegistry,
-) -> Vec<(ResourceId, zyne_math::Transform3d)> {
+) -> Result<Vec<(ResourceId, zyne_math::Transform3d)>, SceneRenderError> {
+    validate_scene_asset_registry_references(scene, registry)?;
     let mut instances = Vec::new();
     for entity_id in scene.entity_ids() {
         let Some(transform) = scene.entity_transform(entity_id) else {
@@ -708,7 +722,27 @@ fn collect_scene_mesh_instances(
         }
     }
     instances.sort_unstable_by_key(|(id, _)| *id.as_uuid().as_bytes());
-    instances
+    Ok(instances)
+}
+
+fn validate_scene_asset_registry_references(
+    scene: &Scene,
+    registry: &AssetRegistry,
+) -> Result<(), SceneRenderError> {
+    for entity_id in scene.entity_ids() {
+        let Some(references) = scene.entity_asset_references(entity_id) else {
+            continue;
+        };
+        for &resource_id in references {
+            if registry.find(resource_id).is_none() {
+                return Err(SceneRenderError::UnregisteredAssetReference {
+                    entity_id,
+                    resource_id,
+                });
+            }
+        }
+    }
+    Ok(())
 }
 
 fn group_scene_draw_instances(
@@ -734,7 +768,8 @@ fn group_scene_draw_instances(
 fn collect_scene_mesh_material_instances(
     scene: &Scene,
     registry: &AssetRegistry,
-) -> Vec<(ResourceId, Option<ResourceId>, zyne_math::Transform3d)> {
+) -> Result<Vec<(ResourceId, Option<ResourceId>, zyne_math::Transform3d)>, SceneRenderError> {
+    validate_scene_asset_registry_references(scene, registry)?;
     let mut instances = Vec::new();
     for entity_id in scene.entity_ids() {
         let Some(transform) = scene.entity_transform(entity_id) else {
@@ -759,7 +794,7 @@ fn collect_scene_mesh_material_instances(
             material_id.map_or([0; 16], |id| *id.as_uuid().as_bytes()),
         )
     });
-    instances
+    Ok(instances)
 }
 
 #[cfg(test)]
@@ -1192,7 +1227,7 @@ mod tests {
             .set_entity_asset_references(second, &[mesh_id])
             .unwrap();
 
-        let instances = collect_scene_mesh_instances(&scene, &registry);
+        let instances = collect_scene_mesh_instances(&scene, &registry).unwrap();
         assert_eq!(instances.len(), 2);
         assert!(instances.iter().all(|(id, _)| *id == mesh_id));
         assert!(instances.iter().any(|(_, transform)| {
@@ -1234,7 +1269,7 @@ mod tests {
         scene.set_entity_material_reference(first, Some(first_material));
         scene.set_entity_material_reference(second, Some(second_material));
 
-        let instances = collect_scene_mesh_material_instances(&scene, &registry);
+        let instances = collect_scene_mesh_material_instances(&scene, &registry).unwrap();
 
         assert_eq!(instances.len(), 2);
         assert!(instances.iter().all(|(id, _, _)| *id == mesh_id));
@@ -1418,7 +1453,7 @@ mod tests {
     }
 
     #[test]
-    fn ignores_unregistered_scene_asset_references() {
+    fn reports_unregistered_scene_asset_references_instead_of_silently_ignoring_them() {
         let mut scene = Scene::new("Unregistered Mesh").unwrap();
         let entity = scene.spawn_entity("Prop", Transform3d::identity()).unwrap();
         let missing_id = ResourceId::new();
@@ -1426,9 +1461,14 @@ mod tests {
             .set_entity_asset_references(entity, &[missing_id])
             .unwrap();
 
-        assert_eq!(
-            collect_scene_mesh_instances(&scene, &AssetRegistry::new()),
-            Vec::new()
-        );
+        let error = collect_scene_mesh_instances(&scene, &AssetRegistry::new()).unwrap_err();
+        assert!(matches!(
+            error,
+            super::SceneRenderError::UnregisteredAssetReference {
+                entity_id,
+                resource_id,
+            } if entity_id == entity && resource_id == missing_id
+        ));
+        assert!(error.to_string().contains(&missing_id.to_string()));
     }
 }
