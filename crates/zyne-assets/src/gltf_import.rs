@@ -230,6 +230,28 @@ pub enum ImportError {
     },
     /// An inverse-bind matrix accessor is declared but its data cannot be read.
     MissingInverseBindMatrixData { skin_index: usize },
+    /// A skin does not contain any joints.
+    EmptySkinJoints { skin_index: usize },
+    /// A skin references the same joint node more than once.
+    DuplicateSkinJoint {
+        skin_index: usize,
+        node_index: usize,
+    },
+    /// A skin joint references a node that does not exist.
+    InvalidSkinJointNode {
+        skin_index: usize,
+        node_index: usize,
+    },
+    /// A skin skeleton root references a node that does not exist.
+    InvalidSkinSkeletonRootNode {
+        skin_index: usize,
+        node_index: usize,
+    },
+    /// A node references a skin that does not exist.
+    InvalidNodeSkinReference {
+        node_index: usize,
+        skin_index: usize,
+    },
     /// An inverse-bind matrix contains NaN or infinity.
     NonFiniteInverseBindMatrix {
         skin_index: usize,
@@ -330,6 +352,37 @@ impl fmt::Display for ImportError {
                 formatter,
                 "skin {skin_index} declares inverse-bind matrices but their data cannot be read"
             ),
+            Self::EmptySkinJoints { skin_index } => {
+                write!(formatter, "skin {skin_index} does not contain any joints")
+            }
+            Self::DuplicateSkinJoint {
+                skin_index,
+                node_index,
+            } => write!(
+                formatter,
+                "skin {skin_index} references joint node {node_index} more than once"
+            ),
+            Self::InvalidSkinJointNode {
+                skin_index,
+                node_index,
+            } => write!(
+                formatter,
+                "skin {skin_index} references missing joint node {node_index}"
+            ),
+            Self::InvalidSkinSkeletonRootNode {
+                skin_index,
+                node_index,
+            } => write!(
+                formatter,
+                "skin {skin_index} references missing skeleton root node {node_index}"
+            ),
+            Self::InvalidNodeSkinReference {
+                node_index,
+                skin_index,
+            } => write!(
+                formatter,
+                "node {node_index} references missing skin {skin_index}"
+            ),
             Self::NonFiniteInverseBindMatrix {
                 skin_index,
                 matrix_index,
@@ -374,12 +427,66 @@ pub fn import_gltf(path: impl AsRef<Path>) -> Result<ImportedAsset, ImportError>
         ));
     }
 
+    let nodes = import_nodes(&document)?;
+    let skins = import_skins(&document, &buffers)?;
+    validate_skin_references(&nodes, &skins)?;
+
     Ok(ImportedAsset {
         meshes: import_meshes(&document, &buffers)?,
         images: import_images(&document, images)?,
-        nodes: import_nodes(&document)?,
-        skins: import_skins(&document, &buffers)?,
+        nodes,
+        skins,
     })
+}
+
+fn validate_skin_references(
+    nodes: &[ImportedNode],
+    skins: &[ImportedSkin],
+) -> Result<(), ImportError> {
+    for skin in skins {
+        if skin.joints.is_empty() {
+            return Err(ImportError::EmptySkinJoints {
+                skin_index: skin.index,
+            });
+        }
+
+        for (joint_position, &node_index) in skin.joints.iter().enumerate() {
+            if node_index >= nodes.len() {
+                return Err(ImportError::InvalidSkinJointNode {
+                    skin_index: skin.index,
+                    node_index,
+                });
+            }
+            if skin.joints[..joint_position].contains(&node_index) {
+                return Err(ImportError::DuplicateSkinJoint {
+                    skin_index: skin.index,
+                    node_index,
+                });
+            }
+        }
+
+        if let Some(node_index) = skin.skeleton_root {
+            if node_index >= nodes.len() {
+                return Err(ImportError::InvalidSkinSkeletonRootNode {
+                    skin_index: skin.index,
+                    node_index,
+                });
+            }
+        }
+    }
+
+    for node in nodes {
+        if let Some(skin_index) = node.skin_index {
+            if skin_index >= skins.len() {
+                return Err(ImportError::InvalidNodeSkinReference {
+                    node_index: node.index,
+                    skin_index,
+                });
+            }
+        }
+    }
+
+    Ok(())
 }
 
 fn import_nodes(document: &gltf::Document) -> Result<Vec<ImportedNode>, ImportError> {
@@ -923,6 +1030,148 @@ mod tests {
             imported.skins[0].inverse_bind_matrices,
             [super::identity_matrix(), super::identity_matrix(),]
         );
+    }
+
+    #[test]
+    fn rejects_skin_with_no_joints() {
+        let nodes = vec![super::ImportedNode {
+            index: 0,
+            name: Some("Root".to_owned()),
+            parent_index: None,
+            children: Vec::new(),
+            local_transform: super::identity_matrix(),
+            mesh_index: None,
+            skin_index: None,
+        }];
+        let skins = vec![super::ImportedSkin {
+            index: 0,
+            name: None,
+            joints: Vec::new(),
+            skeleton_root: None,
+            inverse_bind_matrices: Vec::new(),
+        }];
+
+        assert!(matches!(
+            super::validate_skin_references(&nodes, &skins),
+            Err(ImportError::EmptySkinJoints { skin_index: 0 })
+        ));
+    }
+
+    #[test]
+    fn rejects_duplicate_skin_joint_nodes() {
+        let nodes = (0..2)
+            .map(|index| super::ImportedNode {
+                index,
+                name: None,
+                parent_index: None,
+                children: Vec::new(),
+                local_transform: super::identity_matrix(),
+                mesh_index: None,
+                skin_index: None,
+            })
+            .collect::<Vec<_>>();
+        let skins = vec![super::ImportedSkin {
+            index: 0,
+            name: None,
+            joints: vec![1, 1],
+            skeleton_root: Some(0),
+            inverse_bind_matrices: vec![super::identity_matrix(); 2],
+        }];
+
+        assert!(matches!(
+            super::validate_skin_references(&nodes, &skins),
+            Err(ImportError::DuplicateSkinJoint {
+                skin_index: 0,
+                node_index: 1
+            })
+        ));
+    }
+
+    #[test]
+    fn rejects_skin_references_to_missing_nodes() {
+        let nodes = vec![super::ImportedNode {
+            index: 0,
+            name: None,
+            parent_index: None,
+            children: Vec::new(),
+            local_transform: super::identity_matrix(),
+            mesh_index: None,
+            skin_index: None,
+        }];
+        let joint_skin = vec![super::ImportedSkin {
+            index: 0,
+            name: None,
+            joints: vec![2],
+            skeleton_root: None,
+            inverse_bind_matrices: vec![super::identity_matrix()],
+        }];
+        assert!(matches!(
+            super::validate_skin_references(&nodes, &joint_skin),
+            Err(ImportError::InvalidSkinJointNode {
+                skin_index: 0,
+                node_index: 2
+            })
+        ));
+
+        let root_skin = vec![super::ImportedSkin {
+            index: 0,
+            name: None,
+            joints: vec![0],
+            skeleton_root: Some(3),
+            inverse_bind_matrices: vec![super::identity_matrix()],
+        }];
+        assert!(matches!(
+            super::validate_skin_references(&nodes, &root_skin),
+            Err(ImportError::InvalidSkinSkeletonRootNode {
+                skin_index: 0,
+                node_index: 3
+            })
+        ));
+    }
+
+    #[test]
+    fn rejects_nodes_that_reference_missing_skins() {
+        let nodes = vec![super::ImportedNode {
+            index: 0,
+            name: None,
+            parent_index: None,
+            children: Vec::new(),
+            local_transform: super::identity_matrix(),
+            mesh_index: None,
+            skin_index: Some(1),
+        }];
+
+        assert!(matches!(
+            super::validate_skin_references(&nodes, &[]),
+            Err(ImportError::InvalidNodeSkinReference {
+                node_index: 0,
+                skin_index: 1
+            })
+        ));
+    }
+
+    #[test]
+    fn accepts_consistent_skin_and_node_references() {
+        let nodes = (0..3)
+            .map(|index| super::ImportedNode {
+                index,
+                name: None,
+                parent_index: None,
+                children: Vec::new(),
+                local_transform: super::identity_matrix(),
+                mesh_index: None,
+                skin_index: (index == 0).then_some(0),
+            })
+            .collect::<Vec<_>>();
+        let skins = vec![super::ImportedSkin {
+            index: 0,
+            name: None,
+            joints: vec![1, 2],
+            skeleton_root: Some(0),
+            inverse_bind_matrices: vec![super::identity_matrix(); 2],
+        }];
+
+        assert!(super::validate_skin_references(&nodes, &skins).is_ok());
     }
 
     #[test]
