@@ -13,6 +13,25 @@ pub struct ImportedAsset {
     pub meshes: Vec<ImportedMesh>,
     /// Images in source-document order.
     pub images: Vec<ImportedImage>,
+    /// Nodes in source-document order, preserving the source hierarchy.
+    pub nodes: Vec<ImportedNode>,
+}
+
+/// A glTF node with its local transform and source hierarchy references.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ImportedNode {
+    /// Source-document node index.
+    pub index: usize,
+    /// Optional source name.
+    pub name: Option<String>,
+    /// Parent node index, when this node is not a hierarchy root.
+    pub parent_index: Option<usize>,
+    /// Child node indices in source order.
+    pub children: Vec<usize>,
+    /// Local transform matrix in column-major order.
+    pub local_transform: [[f32; 4]; 4],
+    /// Source mesh index attached to this node, if any.
+    pub mesh_index: Option<usize>,
 }
 
 /// A source mesh and its primitive list.
@@ -177,6 +196,13 @@ pub enum ImportError {
     },
     /// Decoded image dimensions or pixel byte count are invalid.
     InvalidImageData { image_index: usize },
+    /// A node has a non-finite local transform.
+    NonFiniteNodeTransform { node_index: usize },
+    /// A node is referenced as a child by more than one parent.
+    InvalidNodeHierarchy {
+        node_index: usize,
+        parent_index: usize,
+    },
 }
 
 impl fmt::Display for ImportError {
@@ -249,6 +275,17 @@ impl fmt::Display for ImportError {
                 formatter,
                 "image {image_index} has invalid dimensions or pixel data"
             ),
+            Self::NonFiniteNodeTransform { node_index } => write!(
+                formatter,
+                "node {node_index} contains a non-finite local transform"
+            ),
+            Self::InvalidNodeHierarchy {
+                node_index,
+                parent_index,
+            } => write!(
+                formatter,
+                "node {node_index} is assigned to multiple parents; conflicting parent {parent_index}"
+            ),
         }
     }
 }
@@ -289,7 +326,49 @@ pub fn import_gltf(path: impl AsRef<Path>) -> Result<ImportedAsset, ImportError>
     Ok(ImportedAsset {
         meshes: import_meshes(&document, &buffers)?,
         images: import_images(&document, images)?,
+        nodes: import_nodes(&document)?,
     })
+}
+
+fn import_nodes(document: &gltf::Document) -> Result<Vec<ImportedNode>, ImportError> {
+    let source_nodes = document.nodes().collect::<Vec<_>>();
+    let mut parents = vec![None; source_nodes.len()];
+
+    for node in &source_nodes {
+        for child in node.children() {
+            let child_index = child.index();
+            if parents[child_index].replace(node.index()).is_some() {
+                return Err(ImportError::InvalidNodeHierarchy {
+                    node_index: child_index,
+                    parent_index: node.index(),
+                });
+            }
+        }
+    }
+
+    source_nodes
+        .into_iter()
+        .map(|node| {
+            let index = node.index();
+            let local_transform = node.transform().matrix();
+            if local_transform
+                .iter()
+                .flatten()
+                .any(|component| !component.is_finite())
+            {
+                return Err(ImportError::NonFiniteNodeTransform { node_index: index });
+            }
+
+            Ok(ImportedNode {
+                index,
+                name: node.name().map(str::to_owned),
+                parent_index: parents[index],
+                children: node.children().map(|child| child.index()).collect(),
+                local_transform,
+                mesh_index: node.mesh().map(|mesh| mesh.index()),
+            })
+        })
+        .collect()
 }
 
 fn import_meshes(
@@ -666,6 +745,37 @@ mod tests {
             (1, 1)
         );
         assert_eq!(imported.images[0].pixels.len(), 4);
+    }
+
+    #[test]
+    fn imports_node_hierarchy_and_local_transforms() {
+        let directory = TestDirectory::new();
+        let document = r#"{
+            "asset": { "version": "2.0" },
+            "nodes": [
+                { "name": "Root", "translation": [1, 2, 3], "children": [1] },
+                { "name": "Joint", "scale": [2, 3, 4] }
+            ],
+            "scenes": [{ "nodes": [0] }],
+            "scene": 0
+        }"#;
+        fs::write(directory.path("nodes.gltf"), document)
+            .expect("node hierarchy fixture should be written");
+
+        let imported = import_gltf(directory.path("nodes.gltf"))
+            .expect("valid node hierarchy should import");
+        assert_eq!(imported.nodes.len(), 2);
+        assert_eq!(imported.nodes[0].index, 0);
+        assert_eq!(imported.nodes[0].name.as_deref(), Some("Root"));
+        assert_eq!(imported.nodes[0].parent_index, None);
+        assert_eq!(imported.nodes[0].children, [1]);
+        assert_eq!(imported.nodes[0].local_transform[3], [1.0, 2.0, 3.0, 1.0]);
+        assert_eq!(imported.nodes[1].name.as_deref(), Some("Joint"));
+        assert_eq!(imported.nodes[1].parent_index, Some(0));
+        assert!(imported.nodes[1].children.is_empty());
+        assert_eq!(imported.nodes[1].local_transform[0][0], 2.0);
+        assert_eq!(imported.nodes[1].local_transform[1][1], 3.0);
+        assert_eq!(imported.nodes[1].local_transform[2][2], 4.0);
     }
 
     #[test]
