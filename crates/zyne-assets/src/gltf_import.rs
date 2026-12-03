@@ -261,6 +261,17 @@ pub enum ImportError {
         node_index: usize,
         skin_index: usize,
     },
+    /// A vertex joint index is outside the skin bound to the node's mesh.
+    JointIndexOutOfBounds {
+        node_index: usize,
+        mesh_index: usize,
+        skin_index: usize,
+        primitive_index: usize,
+        vertex_index: usize,
+        influence_index: usize,
+        joint_index: u16,
+        joint_count: usize,
+    },
     /// `JOINTS_n` and `WEIGHTS_n` are not both present.
     IncompleteJointInfluenceSet {
         mesh_index: usize,
@@ -285,6 +296,9 @@ pub enum ImportError {
 impl fmt::Display for ImportError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         if let Some(result) = self.fmt_skin_error(formatter) {
+            return result;
+        }
+        if let Some(result) = self.fmt_skin_binding_error(formatter) {
             return result;
         }
         if let Some(result) = self.fmt_joint_influence_error(formatter) {
@@ -389,6 +403,25 @@ impl fmt::Display for ImportError {
 }
 
 impl ImportError {
+    fn fmt_skin_binding_error(&self, formatter: &mut fmt::Formatter<'_>) -> Option<fmt::Result> {
+        match self {
+            Self::JointIndexOutOfBounds {
+                node_index,
+                mesh_index,
+                skin_index,
+                primitive_index,
+                vertex_index,
+                influence_index,
+                joint_index,
+                joint_count,
+            } => Some(write!(
+                formatter,
+                "node {node_index} mesh {mesh_index} skin {skin_index} primitive {primitive_index} vertex {vertex_index} influence {influence_index} references joint index {joint_index}, but the skin has {joint_count} joints"
+            )),
+            _ => None,
+        }
+    }
+
     fn fmt_joint_influence_error(&self, formatter: &mut fmt::Formatter<'_>) -> Option<fmt::Result> {
         match self {
             Self::IncompleteJointInfluenceSet {
@@ -494,10 +527,12 @@ pub fn import_gltf(path: impl AsRef<Path>) -> Result<ImportedAsset, ImportError>
 
     let nodes = import_nodes(&document)?;
     let skins = import_skins(&document, &buffers)?;
+    let meshes = import_meshes(&document, &buffers)?;
     validate_skin_references(&nodes, &skins)?;
+    validate_skin_bindings(&nodes, &skins, &meshes)?;
 
     Ok(ImportedAsset {
-        meshes: import_meshes(&document, &buffers)?,
+        meshes,
         images: import_images(&document, images)?,
         nodes,
         skins,
@@ -551,6 +586,52 @@ fn validate_skin_references(
         }
     }
 
+    Ok(())
+}
+
+fn validate_skin_bindings(
+    nodes: &[ImportedNode],
+    skins: &[ImportedSkin],
+    meshes: &[ImportedMesh],
+) -> Result<(), ImportError> {
+    for node in nodes {
+        let (Some(mesh_index), Some(skin_index)) = (node.mesh_index, node.skin_index) else {
+            continue;
+        };
+        let mesh = &meshes[mesh_index];
+        let skin = &skins[skin_index];
+        validate_mesh_joint_indices(node.index, mesh, skin)?;
+    }
+    Ok(())
+}
+
+fn validate_mesh_joint_indices(
+    node_index: usize,
+    mesh: &ImportedMesh,
+    skin: &ImportedSkin,
+) -> Result<(), ImportError> {
+    let joint_count = skin.joints.len();
+    for primitive in &mesh.primitives {
+        let Some(joint_indices) = &primitive.joint_indices else {
+            continue;
+        };
+        for (vertex_index, influences) in joint_indices.iter().enumerate() {
+            for (influence_index, &joint_index) in influences.iter().enumerate() {
+                if usize::from(joint_index) >= joint_count {
+                    return Err(ImportError::JointIndexOutOfBounds {
+                        node_index,
+                        mesh_index: mesh.index,
+                        skin_index: skin.index,
+                        primitive_index: primitive.index,
+                        vertex_index,
+                        influence_index,
+                        joint_index,
+                        joint_count,
+                    });
+                }
+            }
+        }
+    }
     Ok(())
 }
 
@@ -1634,6 +1715,196 @@ mod tests {
             import_gltf(directory.path("broken.gltf")),
             Err(ImportError::Gltf(_))
         ));
+    }
+
+    #[test]
+    fn validates_joint_indices_against_the_skin_bound_to_each_node() {
+        let primitive = super::ImportedPrimitive {
+            index: 2,
+            material_index: None,
+            positions: vec![[0.0, 0.0, 0.0]],
+            normals: None,
+            tex_coords_0: None,
+            joint_indices: Some(vec![[0, 1, 0, 0, 0, 0, 0, 0]]),
+            joint_weights: Some(vec![[1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]]),
+            indices: Vec::new(),
+        };
+        let meshes = vec![super::ImportedMesh {
+            index: 0,
+            name: None,
+            primitives: vec![primitive],
+        }];
+        let nodes = vec![super::ImportedNode {
+            index: 0,
+            name: None,
+            parent_index: None,
+            children: Vec::new(),
+            local_transform: super::identity_matrix(),
+            mesh_index: Some(0),
+            skin_index: Some(0),
+        }];
+        let skins = vec![super::ImportedSkin {
+            index: 0,
+            name: None,
+            joints: vec![1, 2],
+            skeleton_root: None,
+            inverse_bind_matrices: vec![super::identity_matrix(); 2],
+        }];
+
+        assert!(super::validate_skin_bindings(&nodes, &skins, &meshes).is_ok());
+    }
+
+    #[test]
+    fn rejects_joint_indices_outside_the_bound_skin_even_when_weight_is_zero() {
+        let primitive = super::ImportedPrimitive {
+            index: 3,
+            material_index: None,
+            positions: vec![[0.0, 0.0, 0.0]],
+            normals: None,
+            tex_coords_0: None,
+            joint_indices: Some(vec![[0, 1, 2, 0, 0, 0, 0, 0]]),
+            joint_weights: Some(vec![[1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]]),
+            indices: Vec::new(),
+        };
+        let meshes = vec![super::ImportedMesh {
+            index: 0,
+            name: None,
+            primitives: vec![primitive],
+        }];
+        let nodes = vec![super::ImportedNode {
+            index: 4,
+            name: None,
+            parent_index: None,
+            children: Vec::new(),
+            local_transform: super::identity_matrix(),
+            mesh_index: Some(0),
+            skin_index: Some(0),
+        }];
+        let skins = vec![super::ImportedSkin {
+            index: 0,
+            name: None,
+            joints: vec![1, 2],
+            skeleton_root: None,
+            inverse_bind_matrices: vec![super::identity_matrix(); 2],
+        }];
+
+        let error = super::validate_skin_bindings(&nodes, &skins, &meshes)
+            .expect_err("joint index 2 must be outside a two-joint skin");
+        assert!(matches!(
+            error,
+            ImportError::JointIndexOutOfBounds {
+                node_index: 4,
+                mesh_index: 0,
+                skin_index: 0,
+                primitive_index: 3,
+                vertex_index: 0,
+                influence_index: 2,
+                joint_index: 2,
+                joint_count: 2,
+            }
+        ));
+        assert_eq!(
+            error.to_string(),
+            "node 4 mesh 0 skin 0 primitive 3 vertex 0 influence 2 references joint index 2, but the skin has 2 joints"
+        );
+    }
+
+    #[test]
+    fn validates_a_reused_mesh_separately_for_each_node_skin_binding() {
+        let primitive = super::ImportedPrimitive {
+            index: 0,
+            material_index: None,
+            positions: vec![[0.0, 0.0, 0.0]],
+            normals: None,
+            tex_coords_0: None,
+            joint_indices: Some(vec![[1, 0, 0, 0, 0, 0, 0, 0]]),
+            joint_weights: Some(vec![[1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]]),
+            indices: Vec::new(),
+        };
+        let meshes = vec![super::ImportedMesh {
+            index: 0,
+            name: None,
+            primitives: vec![primitive],
+        }];
+        let nodes = vec![
+            super::ImportedNode {
+                index: 0,
+                name: None,
+                parent_index: None,
+                children: Vec::new(),
+                local_transform: super::identity_matrix(),
+                mesh_index: Some(0),
+                skin_index: Some(0),
+            },
+            super::ImportedNode {
+                index: 1,
+                name: None,
+                parent_index: None,
+                children: Vec::new(),
+                local_transform: super::identity_matrix(),
+                mesh_index: Some(0),
+                skin_index: Some(1),
+            },
+        ];
+        let skins = vec![
+            super::ImportedSkin {
+                index: 0,
+                name: None,
+                joints: vec![2, 3],
+                skeleton_root: None,
+                inverse_bind_matrices: vec![super::identity_matrix(); 2],
+            },
+            super::ImportedSkin {
+                index: 1,
+                name: None,
+                joints: vec![2],
+                skeleton_root: None,
+                inverse_bind_matrices: vec![super::identity_matrix()],
+            },
+        ];
+
+        let error = super::validate_skin_bindings(&nodes, &skins, &meshes)
+            .expect_err("the second node binds the shared mesh to a smaller skin");
+        assert!(matches!(
+            error,
+            ImportError::JointIndexOutOfBounds {
+                node_index: 1,
+                mesh_index: 0,
+                skin_index: 1,
+                joint_index: 1,
+                joint_count: 1,
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn skips_joint_validation_for_unskinned_nodes_and_primitives_without_influences() {
+        let primitive = super::ImportedPrimitive {
+            index: 0,
+            material_index: None,
+            positions: vec![[0.0, 0.0, 0.0]],
+            normals: None,
+            tex_coords_0: None,
+            joint_indices: None,
+            joint_weights: None,
+            indices: Vec::new(),
+        };
+        let meshes = vec![super::ImportedMesh {
+            index: 0,
+            name: None,
+            primitives: vec![primitive],
+        }];
+        let nodes = vec![super::ImportedNode {
+            index: 0,
+            name: None,
+            parent_index: None,
+            children: Vec::new(),
+            local_transform: super::identity_matrix(),
+            mesh_index: Some(0),
+            skin_index: None,
+        }];
+        assert!(super::validate_skin_bindings(&nodes, &[], &meshes).is_ok());
     }
 
     fn decode_base64(encoded: &str) -> Vec<u8> {
