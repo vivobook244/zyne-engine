@@ -356,6 +356,8 @@ impl fmt::Display for ImportError {
                 formatter,
                 "skin {skin_index} declares inverse-bind matrices but their data cannot be read"
             ),
+            // All skin-specific variants are formatted by fmt_skin_error above.
+            _ => unreachable!("skin import errors are formatted before the general match"),
         }
     }
 }
