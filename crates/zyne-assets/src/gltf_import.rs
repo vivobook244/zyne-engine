@@ -772,7 +772,7 @@ mod tests {
         assert_eq!(imported.nodes[0].local_transform[3], [1.0, 2.0, 3.0, 1.0]);
         assert_eq!(imported.nodes[1].name.as_deref(), Some("Joint"));
         assert_eq!(imported.nodes[1].parent_index, Some(0));
-        assert!(imported.nodes[1].children.is_empty());
+        assert_eq!(imported.nodes[1].children.len(), 0);
         assert_eq!(imported.nodes[1].local_transform[0][0], 2.0);
         assert_eq!(imported.nodes[1].local_transform[1][1], 3.0);
         assert_eq!(imported.nodes[1].local_transform[2][2], 4.0);
