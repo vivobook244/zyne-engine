@@ -735,10 +735,18 @@ fn import_primitive(
         }
     }
 
-    let joints_0 = reader.read_joints(0).map(|values| values.into_u16().collect());
-    let weights_0 = reader.read_weights(0).map(|values| values.into_f32().collect());
-    let joints_1 = reader.read_joints(1).map(|values| values.into_u16().collect());
-    let weights_1 = reader.read_weights(1).map(|values| values.into_f32().collect());
+    let joints_0 = reader
+        .read_joints(0)
+        .map(|values| values.into_u16().collect());
+    let weights_0 = reader
+        .read_weights(0)
+        .map(|values| values.into_f32().collect());
+    let joints_1 = reader
+        .read_joints(1)
+        .map(|values| values.into_u16().collect());
+    let weights_1 = reader
+        .read_weights(1)
+        .map(|values| values.into_f32().collect());
     let (joint_indices, joint_weights) = import_joint_influences(
         joints_0,
         weights_0,
@@ -840,14 +848,22 @@ fn import_joint_influences(
     let weights_1 = weights_1.unwrap_or_else(|| vec![[0.0_f32; 4]; vertex_count]);
     validate_attribute_count(
         "JOINTS_1",
-        if has_set_1 { Some(joints_1.len()) } else { None },
+        if has_set_1 {
+            Some(joints_1.len())
+        } else {
+            None
+        },
         vertex_count,
         mesh_index,
         primitive_index,
     )?;
     validate_attribute_count(
         "WEIGHTS_1",
-        if has_set_1 { Some(weights_1.len()) } else { None },
+        if has_set_1 {
+            Some(weights_1.len())
+        } else {
+            None
+        },
         vertex_count,
         mesh_index,
         primitive_index,
@@ -1144,7 +1160,10 @@ mod tests {
         )
         .expect("valid joint influences should import");
 
-        assert_eq!(indices.expect("joint indices should exist"), [[3, 2, 1, 0, 7, 6, 5, 4]]);
+        assert_eq!(
+            indices.expect("joint indices should exist"),
+            [[3, 2, 1, 0, 7, 6, 5, 4]]
+        );
         let weights = weights.expect("joint weights should exist");
         assert_eq!(weights.len(), 1);
         assert_eq!(weights[0], [0.2, 0.2, 0.4, 0.0, 0.2, 0.0, 0.0, 0.0]);
@@ -1169,15 +1188,7 @@ mod tests {
     #[test]
     fn rejects_incomplete_joint_influence_pairs() {
         assert!(matches!(
-            super::import_joint_influences(
-                Some(vec![[0; 4]]),
-                None,
-                None,
-                None,
-                1,
-                0,
-                0,
-            ),
+            super::import_joint_influences(Some(vec![[0; 4]]), None, None, None, 1, 0, 0,),
             Err(ImportError::IncompleteJointInfluenceSet { set: 0, .. })
         ));
         assert!(matches!(
@@ -1200,7 +1211,7 @@ mod tests {
             assert!(matches!(
                 super::import_joint_influences(
                     Some(vec![[0; 4]]),
-                    Some([[invalid, 0.0, 0.0, 0.0]] .to_vec()),
+                    Some(vec![[invalid, 0.0, 0.0, 0.0]]),
                     None,
                     None,
                     1,
