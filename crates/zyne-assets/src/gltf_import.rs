@@ -1173,6 +1173,8 @@ mod tests {
             positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
             normals: Some(source_normals.clone()),
             tex_coords_0: None,
+            joint_indices: None,
+            joint_weights: None,
             indices: Vec::new(),
         };
 
