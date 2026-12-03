@@ -309,7 +309,7 @@ impl Scene {
     /// Returns the entity's local-to-world matrix, composing every ancestor
     /// from the root toward the entity.
     ///
-    /// Matrices use the same column-major convention as Transform3d::to_matrix.
+    /// Matrices use the same column-major convention as `Transform3d::to_matrix`.
     /// The result remains a matrix so composed transforms can preserve shear.
     #[must_use]
     pub fn entity_world_transform(&self, id: SceneEntityId) -> Option<[[f32; 4]; 4]> {
@@ -956,7 +956,9 @@ mod tests {
             Transform3d::new([0.0, 0.0, 3.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap();
         let root = scene.spawn_entity("Root", root_transform).unwrap();
         let child = scene.spawn_entity("Child", child_transform).unwrap();
-        let grandchild = scene.spawn_entity("Grandchild", grandchild_transform).unwrap();
+        let grandchild = scene
+            .spawn_entity("Grandchild", grandchild_transform)
+            .unwrap();
         scene.set_entity_parent(child, Some(root)).unwrap();
         scene.set_entity_parent(grandchild, Some(child)).unwrap();
 
@@ -1008,11 +1010,7 @@ mod tests {
     #[test]
     fn world_transform_returns_none_for_missing_entities() {
         let scene = Scene::new("Missing World Transform").unwrap();
-        assert!(
-            scene
-                .entity_world_transform(SceneEntityId::new())
-                .is_none()
-        );
+        assert!(scene.entity_world_transform(SceneEntityId::new()).is_none());
     }
 
     #[test]
