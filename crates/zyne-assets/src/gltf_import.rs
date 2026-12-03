@@ -49,6 +49,8 @@ pub struct ImportedSkin {
     pub joints: Vec<usize>,
     /// Optional skeleton root node index.
     pub skeleton_root: Option<usize>,
+    /// Inverse bind matrices in joint order and column-major layout.
+    pub inverse_bind_matrices: Vec<[[f32; 4]; 4]>,
 }
 
 /// A source mesh and its primitive list.
@@ -220,6 +222,19 @@ pub enum ImportError {
         node_index: usize,
         parent_index: usize,
     },
+    /// An inverse-bind matrix accessor has fewer entries than the skin has joints.
+    InverseBindMatrixCountMismatch {
+        skin_index: usize,
+        expected: usize,
+        actual: usize,
+    },
+    /// An inverse-bind matrix accessor is declared but its data cannot be read.
+    MissingInverseBindMatrixData { skin_index: usize },
+    /// An inverse-bind matrix contains NaN or infinity.
+    NonFiniteInverseBindMatrix {
+        skin_index: usize,
+        matrix_index: usize,
+    },
 }
 
 impl fmt::Display for ImportError {
@@ -303,6 +318,18 @@ impl fmt::Display for ImportError {
                 formatter,
                 "node {node_index} is assigned to multiple parents; conflicting parent {parent_index}"
             ),
+            Self::InverseBindMatrixCountMismatch { skin_index, expected, actual } => write!(
+                formatter,
+                "skin {skin_index} has {actual} inverse-bind matrices, expected at least {expected}"
+            ),
+            Self::MissingInverseBindMatrixData { skin_index } => write!(
+                formatter,
+                "skin {skin_index} declares inverse-bind matrices but their data cannot be read"
+            ),
+            Self::NonFiniteInverseBindMatrix { skin_index, matrix_index } => write!(
+                formatter,
+                "skin {skin_index} inverse-bind matrix {matrix_index} contains a non-finite value"
+            ),
         }
     }
 }
@@ -344,7 +371,7 @@ pub fn import_gltf(path: impl AsRef<Path>) -> Result<ImportedAsset, ImportError>
         meshes: import_meshes(&document, &buffers)?,
         images: import_images(&document, images)?,
         nodes: import_nodes(&document)?,
-        skins: import_skins(&document),
+        skins: import_skins(&document, &buffers)?,
     })
 }
 
@@ -390,16 +417,62 @@ fn import_nodes(document: &gltf::Document) -> Result<Vec<ImportedNode>, ImportEr
         .collect()
 }
 
-fn import_skins(document: &gltf::Document) -> Vec<ImportedSkin> {
+fn import_skins(
+    document: &gltf::Document,
+    buffers: &[gltf::buffer::Data],
+) -> Result<Vec<ImportedSkin>, ImportError> {
     document
         .skins()
-        .map(|skin| ImportedSkin {
-            index: skin.index(),
-            name: skin.name().map(str::to_owned),
-            joints: skin.joints().map(|joint| joint.index()).collect(),
-            skeleton_root: skin.skeleton().map(|node| node.index()),
+        .map(|skin| {
+            let index = skin.index();
+            let joints = skin.joints().map(|joint| joint.index()).collect::<Vec<_>>();
+            let inverse_bind_matrices = if let Some(accessor) = skin.inverse_bind_matrices() {
+                if accessor.count() < joints.len() {
+                    return Err(ImportError::InverseBindMatrixCountMismatch {
+                        skin_index: index,
+                        expected: joints.len(),
+                        actual: accessor.count(),
+                    });
+                }
+                let reader = skin.reader(|buffer| {
+                    buffers.get(buffer.index()).map(|data| data.0.as_slice())
+                });
+                let matrices = reader
+                    .read_inverse_bind_matrices()
+                    .ok_or(ImportError::MissingInverseBindMatrixData { skin_index: index })?
+                    .take(joints.len())
+                    .collect::<Vec<_>>();
+                for (matrix_index, matrix) in matrices.iter().enumerate() {
+                    if matrix.iter().flatten().any(|component| !component.is_finite()) {
+                        return Err(ImportError::NonFiniteInverseBindMatrix {
+                            skin_index: index,
+                            matrix_index,
+                        });
+                    }
+                }
+                matrices
+            } else {
+                vec![identity_matrix(); joints.len()]
+            };
+
+            Ok(ImportedSkin {
+                index,
+                name: skin.name().map(str::to_owned),
+                joints,
+                skeleton_root: skin.skeleton().map(|node| node.index()),
+                inverse_bind_matrices,
+            })
         })
         .collect()
+}
+
+const fn identity_matrix() -> [[f32; 4]; 4] {
+    [
+        [1.0, 0.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0, 0.0],
+        [0.0, 0.0, 1.0, 0.0],
+        [0.0, 0.0, 0.0, 1.0],
+    ]
 }
 
 fn import_meshes(
@@ -836,6 +909,49 @@ mod tests {
         assert_eq!(imported.skins[0].name.as_deref(), Some("Humanoid"));
         assert_eq!(imported.skins[0].joints, [1, 2]);
         assert_eq!(imported.skins[0].skeleton_root, Some(0));
+        assert_eq!(imported.skins[0].inverse_bind_matrices, [
+            super::identity_matrix(),
+            super::identity_matrix(),
+        ]);
+    }
+
+    #[test]
+    fn imports_inverse_bind_matrices_in_joint_order() {
+        let directory = TestDirectory::new();
+        let mut bytes = Vec::new();
+        for value in [2.0_f32, 3.0] {
+            let mut matrix = [0.0_f32; 16];
+            matrix[0] = value;
+            matrix[5] = 1.0;
+            matrix[10] = 1.0;
+            matrix[15] = 1.0;
+            for component in matrix {
+                bytes.extend_from_slice(&component.to_le_bytes());
+            }
+        }
+        fs::write(directory.path("skin.bin"), bytes)
+            .expect("inverse-bind matrix buffer should be written");
+        let document = r#"{
+            "asset": { "version": "2.0" },
+            "buffers": [{ "uri": "skin.bin", "byteLength": 128 }],
+            "bufferViews": [{ "buffer": 0, "byteOffset": 0, "byteLength": 128 }],
+            "accessors": [{ "bufferView": 0, "componentType": 5126, "count": 2, "type": "MAT4" }],
+            "nodes": [{ "name": "Root", "children": [1, 2] }, { "name": "Hip" }, { "name": "Shoulder" }],
+            "skins": [{ "joints": [1, 2], "inverseBindMatrices": 0 }],
+            "scenes": [{ "nodes": [0] }],
+            "scene": 0
+        }"#;
+        fs::write(directory.path("skin.gltf"), document)
+            .expect("inverse-bind matrix fixture should be written");
+
+        let imported = import_gltf(directory.path("skin.gltf"))
+            .expect("valid inverse-bind matrices should import");
+        let matrices = &imported.skins[0].inverse_bind_matrices;
+        assert_eq!(matrices.len(), 2);
+        assert_eq!(matrices[0][0][0], 2.0);
+        assert_eq!(matrices[1][0][0], 3.0);
+        assert_eq!(matrices[0][1][1], 1.0);
+        assert_eq!(matrices[1][3][3], 1.0);
     }
 
     #[test]
