@@ -735,8 +735,19 @@ fn import_primitive(
         }
     }
 
-    let (joint_indices, joint_weights) =
-        import_joint_influences(&reader, positions.len(), mesh_index, primitive_index)?;
+    let joints_0 = reader.read_joints(0).map(|values| values.into_u16().collect());
+    let weights_0 = reader.read_weights(0).map(|values| values.into_f32().collect());
+    let joints_1 = reader.read_joints(1).map(|values| values.into_u16().collect());
+    let weights_1 = reader.read_weights(1).map(|values| values.into_f32().collect());
+    let (joint_indices, joint_weights) = import_joint_influences(
+        joints_0,
+        weights_0,
+        joints_1,
+        weights_1,
+        positions.len(),
+        mesh_index,
+        primitive_index,
+    )?;
 
     let indices = if let Some(source_indices) = reader.read_indices() {
         source_indices.into_u32().collect::<Vec<_>>()
@@ -780,16 +791,14 @@ fn import_primitive(
 }
 
 fn import_joint_influences(
-    reader: &gltf::mesh::Reader<'_, impl FnMut(gltf::Buffer<'_>) -> Option<&'static [u8]>>,
+    joints_0: Option<Vec<[u16; 4]>>,
+    weights_0: Option<Vec<[f32; 4]>>,
+    joints_1: Option<Vec<[u16; 4]>>,
+    weights_1: Option<Vec<[f32; 4]>>,
     vertex_count: usize,
     mesh_index: usize,
     primitive_index: usize,
 ) -> Result<(Option<Vec<[u16; 8]>>, Option<Vec<[f32; 8]>>), ImportError> {
-    let joints_0 = reader.read_joints(0).map(|values| values.into_u16().collect::<Vec<_>>());
-    let weights_0 = reader.read_weights(0).map(|values| values.into_f32().collect::<Vec<_>>());
-    let joints_1 = reader.read_joints(1).map(|values| values.into_u16().collect::<Vec<_>>());
-    let weights_1 = reader.read_weights(1).map(|values| values.into_f32().collect::<Vec<_>>());
-
     let has_set_0 = joints_0.is_some() || weights_0.is_some();
     let has_set_1 = joints_1.is_some() || weights_1.is_some();
     if joints_0.is_some() != weights_0.is_some() {
