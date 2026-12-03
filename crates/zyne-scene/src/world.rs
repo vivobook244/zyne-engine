@@ -844,7 +844,7 @@ mod tests {
         scene.set_entity_parent(nested, Some(first)).unwrap();
         assert_eq!(scene.entity_children(parent), vec![second, first]);
         assert_eq!(scene.entity_children(first), vec![nested]);
-        assert!(scene.entity_children(nested).is_empty());
+        assert_eq!(scene.entity_children(nested), Vec::<SceneEntityId>::new());
     }
 
     #[test]
