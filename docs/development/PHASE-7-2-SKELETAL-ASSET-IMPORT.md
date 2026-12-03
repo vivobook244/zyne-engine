@@ -1,7 +1,7 @@
 # Phase 7.2 — Skeletal Asset Import
 
-Status: **in progress — 7.2.6 next**  
-Current implementation head: `23e3a9bb13881c5e449e86615901f24c2c3fd068`  
+Status: **implementation complete — local validation pending**  
+Current implementation head: `f0e38f7401c0839edec42cf6c405f362b69c94d5`  
 Last updated: 2026-12-03
 
 ## Objective
@@ -84,6 +84,34 @@ Deferred to a later binding/runtime subphase:
 
 The 7.2.5 acceptance gate is closed. CI #864 succeeded on Ubuntu and Windows at `23e3a9bb13881c5e449e86615901f24c2c3fd068`; the user then fast-forward pulled that exact head and confirmed all local validation commands passed with 300 passed, 0 failed, and 2 ignored. The working tree is clean and synchronized with `origin/main`.
 
-## Next acceptance gate — 7.2.6
+### 7.2.6 — Skin Binding & Joint Index Validation
+
+Status: **implementation complete — user local validation pending**
+
+Final implementation/style commit: `f0e38f7401c0839edec42cf6c405f362b69c94d5`.
+
+Implemented:
+- Validates each node's mesh primitives against the joint count of that node's bound skin.
+- Keeps validation at the node/mesh binding level so a mesh reused by nodes with different skins is checked independently for each binding.
+- Checks all eight imported influence slots, including slots whose corresponding weight is zero.
+- Reports node, mesh, skin, primitive, vertex, influence-slot, offending joint index, and bound skin joint count in the validation error.
+- Adds regression coverage for valid bindings, out-of-range indices in zero-weight slots, shared meshes bound to skins with different joint counts, and unskinned nodes.
+
+Validation evidence:
+- CI #870 succeeded on `ubuntu-latest` and `windows-latest` at `f0e38f7401c0839edec42cf6c405f362b69c94d5`.
+- Both runners passed workspace metadata validation, formatting, strict Clippy, workspace tests, workspace check, and headless lifecycle smoke.
+- User local validation has not yet been reported; do not mark the acceptance gate closed until the user confirms the local commands and clean synchronized working tree.
+
+Runtime skinning, joint-palette evaluation, GPU skinning, and animation playback remain out of scope.
+
+## 7.2.6 acceptance gate
+
+Implementation and cross-platform CI are complete. Await user-confirmed local validation before closing the gate.
+
+## Next acceptance gate — 7.2.7
+
+Proceed after local validation. Continue the skeletal asset-import roadmap with the next narrowly scoped subphase; inspect the current roadmap/tracker and repository state before defining its implementation, without expanding into runtime skinning or animation playback.
+
+## Historical next acceptance gate — 7.2.6
 
 Begin **Skin Binding & Joint Index Validation**. Validate joint indices against the joint list of each node's bound skin at the node/mesh binding level, not during primitive import, because one mesh can be instanced by nodes using different skins. Preserve node/mesh/primitive/vertex/influence context in errors and add regression tests for valid bindings, out-of-range indices, and mesh reuse across skins. Runtime skinning and animation playback remain out of scope.
