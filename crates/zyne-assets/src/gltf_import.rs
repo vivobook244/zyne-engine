@@ -1154,6 +1154,8 @@ mod tests {
             ],
             normals: None,
             tex_coords_0: None,
+            joint_indices: None,
+            joint_weights: None,
             indices: vec![0, 1, 2],
         };
 
