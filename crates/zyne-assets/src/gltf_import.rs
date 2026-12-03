@@ -389,10 +389,7 @@ impl fmt::Display for ImportError {
 }
 
 impl ImportError {
-    fn fmt_joint_influence_error(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> Option<fmt::Result> {
+    fn fmt_joint_influence_error(&self, formatter: &mut fmt::Formatter<'_>) -> Option<fmt::Result> {
         match self {
             Self::IncompleteJointInfluenceSet {
                 mesh_index,
@@ -751,8 +748,13 @@ fn import_primitive(
         }
     }
 
-    let (joint_indices, joint_weights) =
-        read_joint_influences(primitive, buffers, positions.len(), mesh_index, primitive_index)?;
+    let (joint_indices, joint_weights) = read_joint_influences(
+        primitive,
+        buffers,
+        positions.len(),
+        mesh_index,
+        primitive_index,
+    )?;
 
     let indices = if let Some(source_indices) = reader.read_indices() {
         source_indices.into_u32().collect::<Vec<_>>()
