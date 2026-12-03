@@ -152,3 +152,17 @@ Never infer completion from code presence alone. A phase is complete only when i
 - Roadmap acceptance — collision and trigger detection work — is satisfied. Phase 6 is therefore **COMPLETED** as scoped by the roadmap.
 - Explicitly deferred: rigid-body dynamics, force/velocity integration, gravity, impulse response, friction/restitution, joints, mesh collision, general dynamic-body CCD, and a full character controller. These are not required for this phase's accepted collision/trigger milestone.
 - Next roadmap phase: Phase 7 — Character & Animation. Do not silently expand Phase 6 into a general-purpose physics solver.
+
+
+## Phase 7.2 skeletal asset import checkpoint — 2026-12-03
+
+Detailed tracker: [Phase 7.2 — Skeletal Asset Import](PHASE-7-2-SKELETAL-ASSET-IMPORT.md).
+
+- Phase 7.2.1 Node Hierarchy Import: complete; CI #844 and user local validation passed.
+- Phase 7.2.2 Skin Definitions: complete; CI #847 and user local validation passed.
+- Phase 7.2.3 Inverse Bind Matrix Import: complete at `e72219297b3da5adc1f721ec6463bd3b8d918583`; CI #849 and user local validation passed.
+- Phase 7.2.4 Skin Data Validation: complete at `821f68c32f22e4f4cc5b056c53bebf17714bcad1`; CI #852 passed Ubuntu and Windows. User local validation passed with 295 tests passed, 0 failed, 0 ignored, plus formatting, strict Clippy, workspace check, and diff check.
+- Phase 7.2.5 Vertex Joint Influences: implementation head `8f1b48a6271ff6dcb49279df2ebdb431bb7ffbca`; CI #862 passed Ubuntu and Windows. Ubuntu reported 300 passed, 0 failed, 2 ignored. Local validation is pending.
+- 7.2.5 imports and combines up to eight glTF joint influences per vertex, validates paired attributes and vertex counts, rejects negative/non-finite weights, normalizes positive totals deterministically, and preserves zero-total weights as zero.
+- Joint-index validation against the bound skin's joint count remains deferred to the node/skin binding stage because a mesh may be instanced with different skins.
+- Next gate: user fast-forward pulls `main`, runs the standard local validation suite, and confirms a clean working tree. Do not mark 7.2.5 complete before that confirmation.
