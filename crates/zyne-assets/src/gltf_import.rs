@@ -15,6 +15,8 @@ pub struct ImportedAsset {
     pub images: Vec<ImportedImage>,
     /// Nodes in source-document order, preserving the source hierarchy.
     pub nodes: Vec<ImportedNode>,
+    /// Skin definitions in source-document order.
+    pub skins: Vec<ImportedSkin>,
 }
 
 /// A glTF node with its local transform and source hierarchy references.
@@ -32,6 +34,21 @@ pub struct ImportedNode {
     pub local_transform: [[f32; 4]; 4],
     /// Source mesh index attached to this node, if any.
     pub mesh_index: Option<usize>,
+    /// Source skin index attached to this node, if any.
+    pub skin_index: Option<usize>,
+}
+
+/// A glTF skin definition referencing source node indices.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ImportedSkin {
+    /// Source-document skin index.
+    pub index: usize,
+    /// Optional source name.
+    pub name: Option<String>,
+    /// Joint node indices in source order.
+    pub joints: Vec<usize>,
+    /// Optional skeleton root node index.
+    pub skeleton_root: Option<usize>,
 }
 
 /// A source mesh and its primitive list.
@@ -327,6 +344,7 @@ pub fn import_gltf(path: impl AsRef<Path>) -> Result<ImportedAsset, ImportError>
         meshes: import_meshes(&document, &buffers)?,
         images: import_images(&document, images)?,
         nodes: import_nodes(&document)?,
+        skins: import_skins(&document),
     })
 }
 
@@ -366,7 +384,20 @@ fn import_nodes(document: &gltf::Document) -> Result<Vec<ImportedNode>, ImportEr
                 children: node.children().map(|child| child.index()).collect(),
                 local_transform,
                 mesh_index: node.mesh().map(|mesh| mesh.index()),
+                skin_index: node.skin().map(|skin| skin.index()),
             })
+        })
+        .collect()
+}
+
+fn import_skins(document: &gltf::Document) -> Vec<ImportedSkin> {
+    document
+        .skins()
+        .map(|skin| ImportedSkin {
+            index: skin.index(),
+            name: skin.name().map(str::to_owned),
+            joints: skin.joints().map(|joint| joint.index()).collect(),
+            skeleton_root: skin.skeleton().map(|node| node.index()),
         })
         .collect()
 }
@@ -776,6 +807,36 @@ mod tests {
         assert_eq!(imported.nodes[1].local_transform[0][0], 2.0);
         assert_eq!(imported.nodes[1].local_transform[1][1], 3.0);
         assert_eq!(imported.nodes[1].local_transform[2][2], 4.0);
+    }
+
+    #[test]
+    fn imports_skin_joint_and_skeleton_node_references() {
+        let directory = TestDirectory::new();
+        let document = r#"{
+            "asset": { "version": "2.0" },
+            "nodes": [
+                { "name": "SkeletonRoot", "children": [1, 2] },
+                { "name": "Hip" },
+                { "name": "Shoulder" }
+            ],
+            "skins": [{
+                "name": "Humanoid",
+                "joints": [1, 2],
+                "skeleton": 0
+            }],
+            "scenes": [{ "nodes": [0] }],
+            "scene": 0
+        }"#;
+        fs::write(directory.path("skin.gltf"), document)
+            .expect("skin fixture should be written");
+
+        let imported =
+            import_gltf(directory.path("skin.gltf")).expect("valid skin definition should import");
+        assert_eq!(imported.skins.len(), 1);
+        assert_eq!(imported.skins[0].index, 0);
+        assert_eq!(imported.skins[0].name.as_deref(), Some("Humanoid"));
+        assert_eq!(imported.skins[0].joints, [1, 2]);
+        assert_eq!(imported.skins[0].skeleton_root, Some(0));
     }
 
     #[test]
