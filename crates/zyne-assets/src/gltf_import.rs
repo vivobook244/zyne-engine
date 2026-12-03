@@ -311,99 +311,99 @@ impl fmt::Display for ImportError {
 impl ImportError {
     fn fmt_general_error(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
             match self {
-                Self::Gltf(error) => write!(formatter, "glTF import failed: {error}"),
-                Self::UnsupportedRequiredExtension(extension) => write!(
-                    formatter,
-                    "required glTF extension is unsupported: {extension}"
-                ),
-                Self::UnsupportedPrimitiveMode {
-                    mesh_index,
-                    primitive_index,
-                    mode,
-                } => write!(
-                    formatter,
-                    "mesh {mesh_index} primitive {primitive_index} uses unsupported topology {mode:?}"
-                ),
-                Self::MissingPositions {
-                    mesh_index,
-                    primitive_index,
-                } => write!(
-                    formatter,
-                    "mesh {mesh_index} primitive {primitive_index} has no POSITION attribute"
-                ),
-                Self::NonFiniteAttribute {
-                    attribute,
-                    mesh_index,
-                    primitive_index,
-                    element_index,
-                } => write!(
-                    formatter,
-                    "mesh {mesh_index} primitive {primitive_index} {attribute} element {element_index} contains a non-finite value"
-                ),
-                Self::AttributeCountMismatch {
-                    attribute,
-                    mesh_index,
-                    primitive_index,
-                    expected,
-                    actual,
-                } => write!(
-                    formatter,
-                    "mesh {mesh_index} primitive {primitive_index} {attribute} count is {actual}, expected {expected}"
-                ),
-                Self::IndexOutOfBounds {
-                    mesh_index,
-                    primitive_index,
-                    index,
-                    vertex_count,
-                } => write!(
-                    formatter,
-                    "mesh {mesh_index} primitive {primitive_index} index {index} exceeds vertex count {vertex_count}"
-                ),
-                Self::InvalidTriangleIndexCount {
-                    mesh_index,
-                    primitive_index,
-                    index_count,
-                } => write!(
-                    formatter,
-                    "mesh {mesh_index} primitive {primitive_index} has {index_count} indices; triangle lists require a multiple of three"
-                ),
-                Self::TooManyVertices {
-                    mesh_index,
-                    primitive_index,
-                } => write!(
-                    formatter,
-                    "mesh {mesh_index} primitive {primitive_index} exceeds the u32 vertex index limit"
-                ),
-                Self::InvalidImageData { image_index } => write!(
-                    formatter,
-                    "image {image_index} has invalid dimensions or pixel data"
-                ),
-                Self::NonFiniteNodeTransform { node_index } => write!(
-                    formatter,
-                    "node {node_index} contains a non-finite local transform"
-                ),
-                Self::InvalidNodeHierarchy {
-                    node_index,
-                    parent_index,
-                } => write!(
-                    formatter,
-                    "node {node_index} is assigned to multiple parents; conflicting parent {parent_index}"
-                ),
-                Self::InverseBindMatrixCountMismatch {
-                    skin_index,
-                    expected,
-                    actual,
-                } => write!(
-                    formatter,
-                    "skin {skin_index} has {actual} inverse-bind matrices, expected at least {expected}"
-                ),
-                Self::MissingInverseBindMatrixData { skin_index } => write!(
-                    formatter,
-                    "skin {skin_index} declares inverse-bind matrices but their data cannot be read"
-                ),
-                // All skin-specific variants are formatted by fmt_skin_error above.
-                _ => unreachable!("skin import errors are formatted before the general match"),
-            }
+            Self::Gltf(error) => write!(formatter, "glTF import failed: {error}"),
+            Self::UnsupportedRequiredExtension(extension) => write!(
+                formatter,
+                "required glTF extension is unsupported: {extension}"
+            ),
+            Self::UnsupportedPrimitiveMode {
+                mesh_index,
+                primitive_index,
+                mode,
+            } => write!(
+                formatter,
+                "mesh {mesh_index} primitive {primitive_index} uses unsupported topology {mode:?}"
+            ),
+            Self::MissingPositions {
+                mesh_index,
+                primitive_index,
+            } => write!(
+                formatter,
+                "mesh {mesh_index} primitive {primitive_index} has no POSITION attribute"
+            ),
+            Self::NonFiniteAttribute {
+                attribute,
+                mesh_index,
+                primitive_index,
+                element_index,
+            } => write!(
+                formatter,
+                "mesh {mesh_index} primitive {primitive_index} {attribute} element {element_index} contains a non-finite value"
+            ),
+            Self::AttributeCountMismatch {
+                attribute,
+                mesh_index,
+                primitive_index,
+                expected,
+                actual,
+            } => write!(
+                formatter,
+                "mesh {mesh_index} primitive {primitive_index} {attribute} count is {actual}, expected {expected}"
+            ),
+            Self::IndexOutOfBounds {
+                mesh_index,
+                primitive_index,
+                index,
+                vertex_count,
+            } => write!(
+                formatter,
+                "mesh {mesh_index} primitive {primitive_index} index {index} exceeds vertex count {vertex_count}"
+            ),
+            Self::InvalidTriangleIndexCount {
+                mesh_index,
+                primitive_index,
+                index_count,
+            } => write!(
+                formatter,
+                "mesh {mesh_index} primitive {primitive_index} has {index_count} indices; triangle lists require a multiple of three"
+            ),
+            Self::TooManyVertices {
+                mesh_index,
+                primitive_index,
+            } => write!(
+                formatter,
+                "mesh {mesh_index} primitive {primitive_index} exceeds the u32 vertex index limit"
+            ),
+            Self::InvalidImageData { image_index } => write!(
+                formatter,
+                "image {image_index} has invalid dimensions or pixel data"
+            ),
+            Self::NonFiniteNodeTransform { node_index } => write!(
+                formatter,
+                "node {node_index} contains a non-finite local transform"
+            ),
+            Self::InvalidNodeHierarchy {
+                node_index,
+                parent_index,
+            } => write!(
+                formatter,
+                "node {node_index} is assigned to multiple parents; conflicting parent {parent_index}"
+            ),
+            Self::InverseBindMatrixCountMismatch {
+                skin_index,
+                expected,
+                actual,
+            } => write!(
+                formatter,
+                "skin {skin_index} has {actual} inverse-bind matrices, expected at least {expected}"
+            ),
+            Self::MissingInverseBindMatrixData { skin_index } => write!(
+                formatter,
+                "skin {skin_index} declares inverse-bind matrices but their data cannot be read"
+            ),
+            // All skin-specific variants are formatted by fmt_skin_error above.
+            _ => unreachable!("skin import errors are formatted before the general match"),
+        }
     }
 
     fn fmt_skin_binding_error(&self, formatter: &mut fmt::Formatter<'_>) -> Option<fmt::Result> {
