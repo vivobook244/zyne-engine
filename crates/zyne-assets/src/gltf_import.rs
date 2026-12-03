@@ -318,7 +318,11 @@ impl fmt::Display for ImportError {
                 formatter,
                 "node {node_index} is assigned to multiple parents; conflicting parent {parent_index}"
             ),
-            Self::InverseBindMatrixCountMismatch { skin_index, expected, actual } => write!(
+            Self::InverseBindMatrixCountMismatch {
+                skin_index,
+                expected,
+                actual,
+            } => write!(
                 formatter,
                 "skin {skin_index} has {actual} inverse-bind matrices, expected at least {expected}"
             ),
@@ -326,7 +330,10 @@ impl fmt::Display for ImportError {
                 formatter,
                 "skin {skin_index} declares inverse-bind matrices but their data cannot be read"
             ),
-            Self::NonFiniteInverseBindMatrix { skin_index, matrix_index } => write!(
+            Self::NonFiniteInverseBindMatrix {
+                skin_index,
+                matrix_index,
+            } => write!(
                 formatter,
                 "skin {skin_index} inverse-bind matrix {matrix_index} contains a non-finite value"
             ),
@@ -434,16 +441,19 @@ fn import_skins(
                         actual: accessor.count(),
                     });
                 }
-                let reader = skin.reader(|buffer| {
-                    buffers.get(buffer.index()).map(|data| data.0.as_slice())
-                });
+                let reader =
+                    skin.reader(|buffer| buffers.get(buffer.index()).map(|data| data.0.as_slice()));
                 let matrices = reader
                     .read_inverse_bind_matrices()
                     .ok_or(ImportError::MissingInverseBindMatrixData { skin_index: index })?
                     .take(joints.len())
                     .collect::<Vec<_>>();
                 for (matrix_index, matrix) in matrices.iter().enumerate() {
-                    if matrix.iter().flatten().any(|component| !component.is_finite()) {
+                    if matrix
+                        .iter()
+                        .flatten()
+                        .any(|component| !component.is_finite())
+                    {
                         return Err(ImportError::NonFiniteInverseBindMatrix {
                             skin_index: index,
                             matrix_index,
@@ -909,10 +919,10 @@ mod tests {
         assert_eq!(imported.skins[0].name.as_deref(), Some("Humanoid"));
         assert_eq!(imported.skins[0].joints, [1, 2]);
         assert_eq!(imported.skins[0].skeleton_root, Some(0));
-        assert_eq!(imported.skins[0].inverse_bind_matrices, [
-            super::identity_matrix(),
-            super::identity_matrix(),
-        ]);
+        assert_eq!(
+            imported.skins[0].inverse_bind_matrices,
+            [super::identity_matrix(), super::identity_matrix(),]
+        );
     }
 
     #[test]
