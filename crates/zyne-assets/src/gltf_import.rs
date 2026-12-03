@@ -762,8 +762,8 @@ mod tests {
         fs::write(directory.path("nodes.gltf"), document)
             .expect("node hierarchy fixture should be written");
 
-        let imported = import_gltf(directory.path("nodes.gltf"))
-            .expect("valid node hierarchy should import");
+        let imported =
+            import_gltf(directory.path("nodes.gltf")).expect("valid node hierarchy should import");
         assert_eq!(imported.nodes.len(), 2);
         assert_eq!(imported.nodes[0].index, 0);
         assert_eq!(imported.nodes[0].name.as_deref(), Some("Root"));
