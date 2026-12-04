@@ -1,12 +1,13 @@
 # Phase 7 — Character & Animation Architecture Audit
 
-**Status:** AUDIT COMPLETE — DESIGN PROPOSED; IMPLEMENTATION NOT STARTED  
-**Date:** 2026-12-02  
+**Status:** ARCHITECTURE AUDIT COMPLETE — SCENE HIERARCHY CORE IMPLEMENTED; PHASE 7 IN PROGRESS  
+**Date:** 2026-12-04  
 **Repository:** `vivobook244/zyne-engine` · **Branch:** `main`  
-**Audited commit:** `1cb2833ac0c528e7fdca7c5810c512333050128d`  
+**Original audit baseline:** `1cb2833ac0c528e7fdca7c5810c512333050128d`  
+**Current validation head:** `91f03ad1e00548fd3e3b801ec1e1e0a7c9df7c1d`  
 **Latest CI:** Rust CI #827 — SUCCESS on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/46837144134)).
 
-This is an architecture checkpoint, not evidence that animation or skeletal skinning is implemented.
+This document preserves the original architecture findings below as historical baseline. The current checkpoint section records subsequent scene-hierarchy and skeletal-import implementation. It is not evidence that animation playback or GPU skinning is implemented.
 
 ## 1. Roadmap acceptance
 
@@ -106,5 +107,29 @@ Each subphase needs its own CI, local validation, and relevant runtime/GPU evide
 - Arbitrary skeleton retargeting, GPU compute animation, crowd optimization.
 - Prefabs, editor hierarchy UI, hot reload, general-purpose physics/character controller.
 
-## 7. Next task
-Start 7.1 with hierarchy contracts and regression tests. Close the narrow Phase 4.5 missing-mesh-reference reporting gap or isolate it behind a tested resource-resolution helper. Stay on `main`; do not create a branch unless requested.
+## 7. Next task (historical audit recommendation)
+The original recommendation to start 7.1 predates the hierarchy implementation recorded in Section 8. The current next task is 7.2.7 Animation Clip Import. The earlier Phase 4.5 missing-reference concern must be checked against current `validate_scene_asset_registry_references` behavior before being reopened. Stay on `main`; do not create a branch unless requested.
+
+
+## 8. Current implementation checkpoint — 2026-12-04
+
+The original audit's hierarchy baseline is stale: scene hierarchy was subsequently implemented on `main`.
+
+### 8.1 Scene hierarchy core (Phase 7.1)
+- Persistent `SceneEntityId` parent links are stored in the scene document. `#[serde(default)]` preserves compatibility with older documents that do not contain a parent field.
+- `Scene::set_entity_parent` supports `KeepLocal`, rejects missing parents and cycles, and preserves local transforms.
+- `entity_parent` and `entity_children` expose parent/child relationships with deterministic child ordering.
+- Despawning an entity removes its subtree without removing unrelated siblings/entities.
+- `entity_world_transform` composes parent-first column-major matrices and preserves shear.
+- Tests cover parent validation, cycle rejection, child ordering, subtree despawn, RON persistence, ancestor transform propagation, shear preservation, and missing entities.
+- Scene hierarchy implementation commits include `7ac097b` and `62caf7f`; final validation head `91f03ad` passed CI #873 on Ubuntu and Windows. User-confirmed Kali validation passed with 304 tests passed, 0 failed, 2 ignored, plus formatting, strict Clippy, workspace check, and diff check.
+
+Scope limitation: runtime scene-renderer extraction still consumes local `Transform3d` values rather than the derived world matrix. This checkpoint closes the scene hierarchy/data contract, not hierarchy-aware visual rendering. Add renderer integration before a hierarchy-dependent visual showcase.
+
+### 8.2 Skeletal asset import status (Phase 7.2)
+- 7.2.1–7.2.6 are implemented and accepted; the detailed tracker records import contracts and validation evidence.
+- 7.2.6 final implementation/style commit: `f0e38f7`; final documentation/validation head `91f03ad` passed CI #873 and user local validation (304 passed, 0 failed, 2 ignored).
+- Next: 7.2.7 Animation Clip Import. Preserve source clip/sampler/channel identity, interpolation, key times/values, target nodes and paths; reject malformed or unsupported data explicitly.
+
+### 8.3 Current next task
+Begin 7.2.7 animation clip import after checking the current glTF crate API and importer structure. Keep playback state, pose evaluation, blending, joint-palette evaluation, GPU skinning, and renderer integration out of this import subphase. Stay on `main`; do not create a branch unless requested.
