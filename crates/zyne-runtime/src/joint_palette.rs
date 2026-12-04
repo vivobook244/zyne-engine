@@ -79,6 +79,8 @@ pub fn evaluate_joint_palette(
     skin: &ImportedSkin,
     mesh_node_index: usize,
 ) -> Result<Vec<[[f32; 4]; 4]>, JointPaletteEvaluationError> {
+    use JointPaletteEvaluationError as Error;
+
     validate_inputs(nodes, local_transforms, skin, mesh_node_index)?;
 
     let mut globals = vec![None; nodes.len()];
