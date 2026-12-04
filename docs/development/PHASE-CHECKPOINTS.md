@@ -1,6 +1,6 @@
 # ZYNE Engine — Phase Checkpoints
 
-**Checkpoint date:** 2026-12-03  
+**Checkpoint date:** 2026-12-04  
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
 **Phase 5 closure record:** `32377d75d2def777a9c64882ce354cb4d317b10d` — Phase 5 visual acceptance and lighting/shadow regression closure.  
@@ -28,7 +28,7 @@ This file is the compact historical index for tracing project progress across ev
 | 4 | Asset & Resource Pipeline | **PARTIAL — 4.1–4.4 complete; 4.5 partial** | [Phase 4 tracker](PHASE-4-ASSETS-RESOURCES.md) | 4.4 validation is recorded complete from user-reported local gates and CI #827. 4.5 persistence and most registry/cache resolution exist; explicit missing-mesh-reference reporting remains open. |
 | 5 | Materials, Lighting & Environment | **COMPLETED — 2026-12-01** | [Phase 5.5.1 HDR](PHASE-5-5-1-HDR-FOUNDATION.md), [5.5.2 tone mapping](PHASE-5-5-2-TONE-MAPPING.md), [5.5.3 exposure](PHASE-5-5-3-EXPOSURE-CONTROL.md), [5.5.4 material textures](PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md), [lighting/shadow closure](PHASE-5-LIGHTING-SHADOW-REGRESSION.md) | No remaining Phase 5 acceptance item reported open. User confirmed physical-GPU visual review passed for lighting balance, shadow placement/quality, HDR/ACES highlights, and resize stability. |
 | 6 | Physics & Collision | **COMPLETED — 2026-12-02** | [Phase 6 tracker](PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](PHASE-6-COLLISION-HARDENING-AUDIT.md) | Roadmap acceptance (collision and trigger detection) passed CI #826 and user-reported local validation/showcase review. Rigid-body dynamics and other documented non-goals remain deferred. |
-| 7 | Character & Animation | **PARTIAL / IN PROGRESS — Phase 7.2 skeletal asset import** | [Phase 7 architecture audit](PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](PHASE-7-2-SKELETAL-ASSET-IMPORT.md) | Skeletal glTF import subphases 7.2.1–7.2.6 are implemented; 7.2.6 awaits user local validation. Runtime skinning and animation playback remain deferred. |
+| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1 hierarchy core and 7.2.1–7.2.6 asset import complete** | [Phase 7 architecture audit](PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](PHASE-7-2-SKELETAL-ASSET-IMPORT.md) | Next: 7.2.7 animation clip import. Runtime pose evaluation, skinning, and animation playback remain deferred. |
 | 8 | Camera & Gameplay Framework | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 9 | Audio & Visual Effects | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 10 | ZYNE Studio | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
@@ -178,3 +178,23 @@ Detailed tracker: [Phase 7.2 — Skeletal Asset Import](PHASE-7-2-SKELETAL-ASSET
 - Regression tests cover valid bindings, out-of-range zero-weight slots, shared meshes with different skin sizes, and unskinned nodes.
 - User local validation remains pending. Do not treat the subphase acceptance gate as closed until local validation and clean synchronized working tree are confirmed.
 - Next: user pulls the CI-green commit and runs the established local validation suite. After confirmation, close 7.2.6 and inspect the roadmap/tracker for 7.2.7.
+
+
+## Phase 7.1 scene hierarchy implementation checkpoint — 2026-12-04
+
+- Implemented on `main` in scene commits `7ac097b` (runtime entity hierarchy management) and `62caf7f` (hierarchical world-transform propagation), followed by formatting/documentation lint corrections.
+- Persistent `SceneEntityId` parent links are stored in scene documents; legacy documents default missing parent fields to `None`.
+- Runtime APIs support parent assignment/removal with `KeepLocal`, missing-parent and cycle rejection, deterministic child enumeration, subtree despawn, RON persistence, and parent-first column-major world-matrix composition.
+- World transforms remain matrices to preserve shear from composed rotation and non-uniform scale.
+- Regression coverage includes missing/self/cyclic parents, stable child ordering, subtree despawn, RON round-trip, ancestor translation propagation, shear preservation, and missing entities.
+- CI #873 succeeded on Ubuntu and Windows at final checkpoint head `91f03ad`.
+- User-confirmed Kali workspace validation at `91f03ad`: 304 passed, 0 failed, 2 ignored; formatting, strict Clippy, workspace check, and diff check passed. Working tree clean and synchronized with `origin/main`.
+- Scope note: this checkpoint records the scene hierarchy/world-matrix API and persistence contract. Runtime scene-renderer extraction still reads local transforms; hierarchy-aware visual rendering is not claimed by this checkpoint and must be addressed before a hierarchy-dependent visual showcase.
+
+## Phase 7.2.6 final acceptance — 2026-12-04
+
+- Implementation/style commit: `f0e38f7401c0839edec42cf6c405f362b69c94d5`.
+- Final documentation/validation head: `91f03ad1e00548fd3e3b801ec1e1e0a7c9df7c1d`; CI #873 succeeded on Ubuntu and Windows.
+- User-confirmed Kali validation: 304 passed, 0 failed, 2 ignored; `cargo fmt --all -- --check`, strict locked workspace Clippy, locked workspace tests, locked workspace check, and `git diff --check` all passed.
+- Working tree clean and synchronized with `origin/main`; 7.2.6 acceptance gate closed.
+- Next skeletal import task: 7.2.7 Animation Clip Import. Runtime playback and skinning remain deferred.
