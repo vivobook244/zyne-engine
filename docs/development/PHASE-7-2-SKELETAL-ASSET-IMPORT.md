@@ -1,7 +1,7 @@
 # Phase 7.2 — Skeletal Asset Import
 
-Status: **7.2.1–7.2.6 complete — 7.2.7 planned**  
-Final accepted head: `91f03ad1e00548fd3e3b801ec1e1e0a7c9df7c1d`  
+Status: **7.2.1–7.2.6 accepted — 7.2.7 implementation in progress**  
+Latest implementation head: `cb60341b7541e7750ef37810497d31c3b4776796`  
 Last updated: 2026-12-04
 
 ## Objective
@@ -107,6 +107,26 @@ Runtime skinning, joint-palette evaluation, GPU skinning, and animation playback
 ## 7.2.6 acceptance gate
 
 Acceptance gate CLOSED on 2026-12-04. CI #873 succeeded on Ubuntu and Windows at `91f03ad`; user-confirmed Kali validation passed all required commands with 304 passed, 0 failed, and 2 ignored. Working tree clean and synchronized with `origin/main`.
+
+
+
+### 7.2.7 — Animation Clip Import
+
+Status: **implementation in progress — CI and user local validation pending**
+
+Current implementation commits: 56012a6 (animation data model and importer), 27dc5fb (import regression tests), ea9d216 (importer insertion correction), c7c9bfd (public exports), fec2d94 (formatting), 7957e82 (API documentation), and cb60341 (scale channel regression).
+
+Implemented so far:
+- Adds immutable, renderer-neutral imported animation clips and ordered channels.
+- Preserves animation index/name, channel index, sampler index, target node index, target path, interpolation, input key times, and typed output values.
+- Imports translation, rotation, and scale channels with LINEAR, STEP, and CUBICSPLINE interpolation.
+- Preserves cubic-spline in/out tangents in source order.
+- Rejects unsupported morph-target weight channels, unreadable accessors, non-finite or non-increasing key times, invalid output counts, and non-finite output values with animation/channel context.
+- Regression tests cover translation, rotation, scale, cubic-spline tangents, invalid key times, output-count mismatch, and non-finite output values.
+
+Not yet accepted: CI has not run for the current implementation head and user local validation has not been reported. Keep the acceptance gate open until both are confirmed.
+
+Deferred: animation playback, pose evaluation, interpolation execution, blending, joint-palette evaluation, skinning, and GPU rendering.
 
 ## Next acceptance gate — 7.2.7 Animation Clip Import
 
