@@ -107,9 +107,12 @@ pub fn evaluate_joint_palette(
         while let Some(node_index) = chain.pop() {
             let local = local_transforms[node_index];
             let global = if let Some(parent_index) = nodes[node_index].parent_index {
-                let parent_global = globals[parent_index]
-                    .as_ref()
-                    .ok_or(Error::GlobalTransformUnavailable { node_index: parent_index })?;
+                let parent_global =
+                    globals[parent_index]
+                        .as_ref()
+                        .ok_or(Error::GlobalTransformUnavailable {
+                            node_index: parent_index,
+                        })?;
                 multiply(parent_global, &local)
             } else {
                 local
@@ -121,18 +124,24 @@ pub fn evaluate_joint_palette(
         }
     }
 
-    let mesh_global = globals[mesh_node_index]
-        .as_ref()
-        .ok_or(Error::GlobalTransformUnavailable { node_index: mesh_node_index })?;
+    let mesh_global =
+        globals[mesh_node_index]
+            .as_ref()
+            .ok_or(Error::GlobalTransformUnavailable {
+                node_index: mesh_node_index,
+            })?;
     let inverse_mesh = inverse(mesh_global).ok_or(Error::SingularMeshTransform)?;
 
     skin.joints
         .iter()
         .zip(&skin.inverse_bind_matrices)
         .map(|(&joint_node_index, inverse_bind)| {
-            let joint_global = globals[joint_node_index]
-                .as_ref()
-                .ok_or(Error::GlobalTransformUnavailable { node_index: joint_node_index })?;
+            let joint_global =
+                globals[joint_node_index]
+                    .as_ref()
+                    .ok_or(Error::GlobalTransformUnavailable {
+                        node_index: joint_node_index,
+                    })?;
             let mesh_local_joint = multiply(&inverse_mesh, joint_global);
             let palette_matrix = multiply(&mesh_local_joint, inverse_bind);
             if matrix_is_finite(&palette_matrix) {
@@ -152,7 +161,6 @@ fn validate_inputs(
 ) -> Result<(), JointPaletteEvaluationError> {
     use JointPaletteEvaluationError as Error;
 
-    
     if local_transforms.len() != nodes.len() {
         return Err(Error::LocalTransformCountMismatch {
             expected: nodes.len(),
