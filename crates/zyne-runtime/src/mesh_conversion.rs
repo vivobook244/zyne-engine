@@ -91,7 +91,10 @@ pub fn imported_primitive_to_mesh_data(
 
     match (&primitive.joint_indices, &primitive.joint_weights) {
         (Some(indices), Some(weights)) => {
-            for (attribute, actual) in [("JOINTS_0/1", indices.len()), ("WEIGHTS_0/1", weights.len())] {
+            for (attribute, actual) in [
+                ("JOINTS_0/1", indices.len()),
+                ("WEIGHTS_0/1", weights.len()),
+            ] {
                 if actual != vertex_count {
                     return Err(PrimitiveMeshError::AttributeCountMismatch {
                         attribute,
@@ -194,8 +197,8 @@ mod tests {
         primitive.joint_indices = Some(vec![[7, 6, 5, 4, 3, 2, 1, 0]; 3]);
         primitive.joint_weights = Some(vec![[0.05, 0.1, 0.15, 0.2, 0.1, 0.1, 0.15, 0.15]; 3]);
 
-        let mesh = imported_primitive_to_mesh_data(&primitive)
-            .expect("skinned primitive should convert");
+        let mesh =
+            imported_primitive_to_mesh_data(&primitive).expect("skinned primitive should convert");
 
         assert_eq!(mesh.vertices()[1].joint_indices, [7, 6, 5, 4, 3, 2, 1, 0]);
         assert_eq!(
