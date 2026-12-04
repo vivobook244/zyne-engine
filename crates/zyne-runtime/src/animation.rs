@@ -83,28 +83,20 @@ pub fn sample_animation_channel(
     validate_channel(channel)?;
 
     match (&channel.target_path, &channel.outputs) {
-        (AnimationTargetPath::Translation, ImportedAnimationOutputs::Vector3(keys)) => {
-            Ok(SampledAnimationValue::Translation(sample_vector3(
-                channel, keys, time_seconds,
-            )?))
-        }
-        (AnimationTargetPath::Scale, ImportedAnimationOutputs::Vector3(keys)) => {
-            Ok(SampledAnimationValue::Scale(sample_vector3(
-                channel, keys, time_seconds,
-            )?))
-        }
-        (AnimationTargetPath::Rotation, ImportedAnimationOutputs::Rotation(keys)) => {
-            Ok(SampledAnimationValue::Rotation(sample_rotation(
-                channel, keys, time_seconds,
-            )?))
-        }
+        (AnimationTargetPath::Translation, ImportedAnimationOutputs::Vector3(keys)) => Ok(
+            SampledAnimationValue::Translation(sample_vector3(channel, keys, time_seconds)?),
+        ),
+        (AnimationTargetPath::Scale, ImportedAnimationOutputs::Vector3(keys)) => Ok(
+            SampledAnimationValue::Scale(sample_vector3(channel, keys, time_seconds)?),
+        ),
+        (AnimationTargetPath::Rotation, ImportedAnimationOutputs::Rotation(keys)) => Ok(
+            SampledAnimationValue::Rotation(sample_rotation(channel, keys, time_seconds)?),
+        )
         _ => Err(AnimationSamplingError::OutputTypeMismatch),
     }
 }
 
-fn validate_channel(
-    channel: &ImportedAnimationChannel,
-) -> Result<(), AnimationSamplingError> {
+fn validate_channel(channel: &ImportedAnimationChannel) -> Result<(), AnimationSamplingError> {
     let output_count = match &channel.outputs {
         ImportedAnimationOutputs::Vector3(keys) => keys.len(),
         ImportedAnimationOutputs::Rotation(keys) => keys.len(),
@@ -198,9 +190,7 @@ fn sample_vector3(
     }
 
     match channel.interpolation {
-        AnimationInterpolation::Linear => {
-            Ok(lerp(keys[left].value, keys[right].value, amount))
-        }
+        AnimationInterpolation::Linear => Ok(lerp(keys[left].value, keys[right].value, amount)),
         AnimationInterpolation::Step => Ok(keys[left].value),
         AnimationInterpolation::CubicSpline => {
             let duration = channel.key_times[right] - channel.key_times[left];
@@ -233,9 +223,7 @@ fn sample_rotation(
     }
 
     match channel.interpolation {
-        AnimationInterpolation::Linear => {
-            slerp(keys[left].value, keys[right].value, amount)
-        }
+        AnimationInterpolation::Linear => slerp(keys[left].value, keys[right].value, amount),
         AnimationInterpolation::Step => normalize_quaternion(keys[left].value),
         AnimationInterpolation::CubicSpline => {
             let duration = channel.key_times[right] - channel.key_times[left];
@@ -284,9 +272,7 @@ fn hermite<const N: usize>(
     })
 }
 
-fn normalize_quaternion(
-    quaternion: [f32; 4],
-) -> Result<[f32; 4], AnimationSamplingError> {
+fn normalize_quaternion(quaternion: [f32; 4]) -> Result<[f32; 4], AnimationSamplingError> {
     let largest = quaternion
         .iter()
         .fold(0.0_f32, |current, component| current.max(component.abs()));
@@ -295,18 +281,18 @@ fn normalize_quaternion(
     }
 
     let scaled = quaternion.map(|component| component / largest);
-    let length = scaled.iter().map(|component| component * component).sum::<f32>().sqrt();
+    let length = scaled
+        .iter()
+        .map(|component| component * component)
+        .sum::<f32>()
+        .sqrt();
     if !length.is_finite() || length == 0.0 {
         return Err(AnimationSamplingError::DegenerateRotation);
     }
     Ok(scaled.map(|component| component / length))
 }
 
-fn slerp(
-    start: [f32; 4],
-    end: [f32; 4],
-    amount: f32,
-) -> Result<[f32; 4], AnimationSamplingError> {
+fn slerp(start: [f32; 4], end: [f32; 4], amount: f32) -> Result<[f32; 4], AnimationSamplingError> {
     let start = normalize_quaternion(start)?;
     let mut end = normalize_quaternion(end)?;
     let mut dot = start
@@ -343,9 +329,7 @@ mod tests {
         ImportedAnimationOutputs, ImportedRotationKeyframe, ImportedVector3Keyframe,
     };
 
-    use super::{
-        AnimationSamplingError, SampledAnimationValue, sample_animation_channel,
-    };
+    use super::{AnimationSamplingError, SampledAnimationValue, sample_animation_channel};
 
     fn vector_channel(
         interpolation: AnimationInterpolation,
@@ -507,7 +491,11 @@ mod tests {
         else {
             panic!("rotation channel should return a rotation");
         };
-        let length = rotation.iter().map(|value| value * value).sum::<f32>().sqrt();
+        let length = rotation
+            .iter()
+            .map(|value| value * value)
+            .sum::<f32>()
+            .sqrt();
         assert!((length - 1.0).abs() < 1.0e-6);
     }
 
