@@ -9,6 +9,9 @@ use crate::lighting::{
 };
 use crate::mesh::MeshBounds;
 use crate::texture::create_texture_bind_group_layout;
+use crate::skinning::{JointPaletteGpu, MAX_JOINT_PALETTE_JOINTS};
+
+const JOINT_PALETTE_BINDING_SIZE: u64 = std::mem::size_of::<JointPaletteGpu>() as u64;
 
 const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const CHECKER_TEXTURE_SIZE: u32 = 64;
@@ -494,8 +497,13 @@ pub(super) struct CubePipeline {
     vertex_buffer: wgpu::Buffer,
     camera_buffer: wgpu::Buffer,
     shadow_camera_buffer: wgpu::Buffer,
+    camera_layout: wgpu::BindGroupLayout,
+    shadow_camera_layout: wgpu::BindGroupLayout,
     camera_bind_group: wgpu::BindGroup,
     shadow_camera_bind_group: wgpu::BindGroup,
+    joint_palette_buffer: wgpu::Buffer,
+    joint_palette_stride: u64,
+    joint_palette_capacity: usize,
     lighting_buffer: wgpu::Buffer,
     lighting_bind_group: wgpu::BindGroup,
     material_layout: wgpu::BindGroupLayout,
@@ -518,6 +526,16 @@ impl CubePipeline {
             source: wgpu::ShaderSource::Wgsl(include_str!("shaders/basic_3d.wgsl").into()),
         });
         let shadow_resources = create_shadow_resources(device);
+        let joint_palette_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("ZYNE Joint Palette Storage"),
+            size: JOINT_PALETTE_BINDING_SIZE,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let joint_palette_stride = align_buffer_offset(
+            JOINT_PALETTE_BINDING_SIZE,
+            u64::from(device.limits().min_storage_buffer_offset_alignment),
+        );
         let camera_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("ZYNE Camera And Shadow Bind Group Layout"),
             entries: &[
@@ -557,6 +575,16 @@ impl CubePipeline {
                     },
                     count: None,
                 },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 4,
+                    visibility: wgpu::ShaderStages::VERTEX,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Storage { read_only: true },
+                        has_dynamic_offset: true,
+                        min_binding_size: std::num::NonZeroU64::new(JOINT_PALETTE_BINDING_SIZE),
+                    },
+                    count: None,
+                },
             ],
         });
         let camera_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -587,6 +615,14 @@ impl CubePipeline {
                     binding: 3,
                     resource: shadow_resources.camera_buffer.as_entire_binding(),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                        buffer: &joint_palette_buffer,
+                        offset: 0,
+                        size: std::num::NonZeroU64::new(JOINT_PALETTE_BINDING_SIZE),
+                    }),
+                },
             ],
         });
 
@@ -602,6 +638,16 @@ impl CubePipeline {
                         min_binding_size: None,
                     },
                     count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 4,
+                    visibility: wgpu::ShaderStages::VERTEX,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Storage { read_only: true },
+                        has_dynamic_offset: true,
+                        min_binding_size: std::num::NonZeroU64::new(JOINT_PALETTE_BINDING_SIZE),
+                    },
+                    count: None,
                 }],
             });
         let shadow_camera_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -610,6 +656,14 @@ impl CubePipeline {
             entries: &[wgpu::BindGroupEntry {
                 binding: 3,
                 resource: shadow_resources.camera_buffer.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 4,
+                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                    buffer: &joint_palette_buffer,
+                    offset: 0,
+                    size: std::num::NonZeroU64::new(JOINT_PALETTE_BINDING_SIZE),
+                }),
             }],
         });
         let lighting_resources = create_lighting_resources(device);
@@ -725,8 +779,13 @@ impl CubePipeline {
             vertex_buffer,
             camera_buffer,
             shadow_camera_buffer: shadow_resources.camera_buffer,
+            camera_layout,
+            shadow_camera_layout,
             camera_bind_group,
             shadow_camera_bind_group,
+            joint_palette_buffer,
+            joint_palette_stride,
+            joint_palette_capacity: 1,
             lighting_buffer: lighting_resources.buffer,
             lighting_bind_group: lighting_resources.bind_group,
             material_layout: material_resources.layout,
@@ -810,6 +869,113 @@ impl CubePipeline {
         };
         let uniform = LightingUniform::from_data(lighting);
         queue.write_buffer(&self.lighting_buffer, 0, bytemuck::bytes_of(&uniform));
+    }
+
+    pub(super) fn update_joint_palettes(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        batches: Option<&[crate::MeshRenderBatch<'_>]>,
+    ) -> Result<Vec<u32>, crate::GraphicsError> {
+        let palette_count = batches.map_or(1, |values| values.len().max(1));
+        if palette_count > self.joint_palette_capacity {
+            let capacity = palette_count
+                .checked_next_power_of_two()
+                .ok_or(crate::GraphicsError::TooManyInstances)?;
+            let buffer_size = self
+                .joint_palette_stride
+                .checked_mul(u64::try_from(capacity).map_err(|_| crate::GraphicsError::TooManyInstances)?)
+                .ok_or(crate::GraphicsError::TooManyInstances)?;
+            let maximum_binding_size = u64::from(device.limits().max_storage_buffer_binding_size);
+            if JOINT_PALETTE_BINDING_SIZE > maximum_binding_size
+                || buffer_size > device.limits().max_buffer_size
+                || self.joint_palette_stride
+                    .checked_mul(u64::try_from(capacity - 1).map_err(|_| crate::GraphicsError::TooManyInstances)?)
+                    .is_none_or(|offset| offset > u64::from(u32::MAX))
+            {
+                return Err(crate::GraphicsError::TooManyInstances);
+            }
+            self.joint_palette_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("ZYNE Joint Palette Storage"),
+                size: buffer_size,
+                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+            self.joint_palette_capacity = capacity;
+            self.camera_bind_group = self.create_camera_bind_group(device);
+            self.shadow_camera_bind_group = self.create_shadow_camera_bind_group(device);
+        }
+
+        let mut offsets = Vec::with_capacity(palette_count);
+        for index in 0..palette_count {
+            let packed = batches
+                .and_then(|values| values.get(index))
+                .and_then(crate::MeshRenderBatch::joint_palette)
+                .map_or_else(JointPaletteGpu::empty, |palette| palette.to_gpu());
+            let offset = self
+                .joint_palette_stride
+                .checked_mul(u64::try_from(index).map_err(|_| crate::GraphicsError::TooManyInstances)?)
+                .ok_or(crate::GraphicsError::TooManyInstances)?;
+            let dynamic_offset =
+                u32::try_from(offset).map_err(|_| crate::GraphicsError::TooManyInstances)?;
+            queue.write_buffer(&self.joint_palette_buffer, offset, bytemuck::bytes_of(&packed));
+            offsets.push(dynamic_offset);
+        }
+        Ok(offsets)
+    }
+
+    fn create_camera_bind_group(&self, device: &wgpu::Device) -> wgpu::BindGroup {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("ZYNE Camera And Shadow Bind Group"),
+            layout: &self.camera_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: self.camera_buffer.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&self.shadow_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::Sampler(&self._shadow_sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: self.shadow_camera_buffer.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                        buffer: &self.joint_palette_buffer,
+                        offset: 0,
+                        size: std::num::NonZeroU64::new(JOINT_PALETTE_BINDING_SIZE),
+                    }),
+                },
+            ],
+        })
+    }
+
+    fn create_shadow_camera_bind_group(&self, device: &wgpu::Device) -> wgpu::BindGroup {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("ZYNE Shadow Camera Bind Group"),
+            layout: &self.shadow_camera_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: self.shadow_camera_buffer.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                        buffer: &self.joint_palette_buffer,
+                        offset: 0,
+                        size: std::num::NonZeroU64::new(JOINT_PALETTE_BINDING_SIZE),
+                    }),
+                },
+            ],
+        })
     }
 
     pub(super) fn update_instances(
@@ -1256,6 +1422,13 @@ fn checker_texture_pixels() -> Vec<u8> {
     }
 
     pixels
+}
+
+fn align_buffer_offset(value: u64, alignment: u64) -> u64 {
+    if alignment <= 1 {
+        return value;
+    }
+    value.div_ceil(alignment) * alignment
 }
 
 fn identity_matrix() -> [[f32; 4]; 4] {
