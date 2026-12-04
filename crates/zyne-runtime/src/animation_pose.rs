@@ -45,7 +45,9 @@ impl fmt::Display for LocalPoseEvaluationError {
                 formatter,
                 "multiple animation channels target node {node_index} {target_path:?}"
             ),
-            Self::Sampling(error) => write!(formatter, "animation channel sampling failed: {error}"),
+            Self::Sampling(error) => {
+                write!(formatter, "animation channel sampling failed: {error}")
+            }
             Self::InvalidTransform => {
                 formatter.write_str("evaluated animation values do not form a valid transform")
             }
