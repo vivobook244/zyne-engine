@@ -112,7 +112,10 @@ impl fmt::Display for JointPaletteError {
                 "joint palette contains {actual} joints; maximum supported is {maximum}"
             ),
             Self::NonFiniteMatrix { joint_index } => {
-                write!(formatter, "joint {joint_index} matrix contains a non-finite value")
+                write!(
+                    formatter,
+                    "joint {joint_index} matrix contains a non-finite value"
+                )
             }
             Self::SingularNormalTransform { joint_index } => write!(
                 formatter,
