@@ -8,10 +8,7 @@ use zyne_assets::{ImportedNode, ImportedSkin};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum JointPaletteEvaluationError {
     /// The supplied local-transform array does not match the node count.
-    LocalTransformCountMismatch {
-        expected: usize,
-        actual: usize,
-    },
+    LocalTransformCountMismatch { expected: usize, actual: usize },
     /// A node's stored source index does not match its position in the array.
     NodeIndexMismatch {
         array_index: usize,
@@ -32,10 +29,7 @@ pub enum JointPaletteEvaluationError {
     /// A skin contains no joints.
     EmptySkin,
     /// The skin has a different number of inverse-bind matrices than joints.
-    InverseBindMatrixCountMismatch {
-        joints: usize,
-        matrices: usize,
-    },
+    InverseBindMatrixCountMismatch { joints: usize, matrices: usize },
     /// A skin joint references a node outside the node array.
     JointNodeOutOfRange {
         joint_index: usize,
@@ -172,7 +166,9 @@ pub fn evaluate_joint_palette(
             let local = local_transforms[node_index];
             let global = if let Some(parent_index) = nodes[node_index].parent_index {
                 multiply(
-                    globals[parent_index].as_ref().expect("parent resolved before child"),
+                    globals[parent_index]
+                        .as_ref()
+                        .expect("parent resolved before child"),
                     &local,
                 )
             } else {
@@ -333,13 +329,9 @@ mod tests {
             matrix([0.0, 3.0, 0.0]),
             matrix([0.0, 0.0, 4.0]),
         ];
-        let result = evaluate_joint_palette(
-            &nodes,
-            &locals,
-            &skin(vec![2], vec![matrix([0.0; 3])]),
-            0,
-        )
-        .expect("hierarchy palette should evaluate");
+        let result =
+            evaluate_joint_palette(&nodes, &locals, &skin(vec![2], vec![matrix([0.0; 3])]), 0)
+                .expect("hierarchy palette should evaluate");
         assert_eq!(result[0][3], [2.0, 3.0, 4.0, 1.0]);
     }
 
@@ -347,13 +339,9 @@ mod tests {
     fn converts_joint_global_transform_into_mesh_local_space() {
         let nodes = [node(0, None), node(1, None)];
         let locals = [matrix([5.0, 0.0, 0.0]), matrix([8.0, 2.0, 0.0])];
-        let result = evaluate_joint_palette(
-            &nodes,
-            &locals,
-            &skin(vec![1], vec![matrix([0.0; 3])]),
-            0,
-        )
-        .expect("mesh-local palette should evaluate");
+        let result =
+            evaluate_joint_palette(&nodes, &locals, &skin(vec![1], vec![matrix([0.0; 3])]), 0)
+                .expect("mesh-local palette should evaluate");
         assert_eq!(result[0][3], [3.0, 2.0, 0.0, 1.0]);
     }
 
@@ -389,12 +377,7 @@ mod tests {
     fn rejects_malformed_node_skin_and_matrix_inputs() {
         let nodes = [node(0, None)];
         assert_eq!(
-            evaluate_joint_palette(
-                &nodes,
-                &[],
-                &skin(vec![0], vec![matrix([0.0; 3])]),
-                0
-            ),
+            evaluate_joint_palette(&nodes, &[], &skin(vec![0], vec![matrix([0.0; 3])]), 0),
             Err(Error::LocalTransformCountMismatch {
                 expected: 1,
                 actual: 0
@@ -451,7 +434,12 @@ mod tests {
 
         cycle[0].parent_index = Some(3);
         assert_eq!(
-            evaluate_joint_palette(&cycle, &[matrix([0.0; 3]); 2], &skin(vec![1], vec![matrix([0.0; 3])]), 0),
+            evaluate_joint_palette(
+                &cycle,
+                &[matrix([0.0; 3]); 2],
+                &skin(vec![1], vec![matrix([0.0; 3])]),
+                0
+            ),
             Err(Error::ParentOutOfRange {
                 node_index: 0,
                 parent_index: 3
