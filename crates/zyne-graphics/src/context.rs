@@ -976,13 +976,9 @@ mod tests {
             ];
             let palette = crate::JointPalette::new(&[translated_joint])
                 .expect("headless skinning palette should be valid");
-            let batch = MeshRenderBatch::with_material_and_texture(
-                &mesh,
-                &transforms,
-                &material,
-                &texture,
-            )
-            .with_joint_palette(&palette);
+            let batch =
+                MeshRenderBatch::with_material_and_texture(&mesh, &transforms, &material, &texture)
+                    .with_joint_palette(&palette);
             let camera = Camera3d::new(
                 [0.0, 0.0, 3.0],
                 [0.0, 0.0, 0.0],
