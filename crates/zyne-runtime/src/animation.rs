@@ -2,7 +2,9 @@
 
 use std::fmt;
 
-use zyne_assets::{AnimationInterpolation, AnimationTargetPath, ImportedAnimationChannel, ImportedAnimationOutputs};
+use zyne_assets::{
+    AnimationInterpolation, AnimationTargetPath, ImportedAnimationChannel, ImportedAnimationOutputs,
+};
 
 /// A sampled value for one animated node property.
 #[derive(Clone, Copy, Debug, PartialEq)]
