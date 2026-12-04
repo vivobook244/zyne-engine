@@ -1,8 +1,8 @@
 # Phase 7.2 — Skeletal Asset Import
 
-Status: **implementation complete — local validation pending**  
-Current implementation head: `f0e38f7401c0839edec42cf6c405f362b69c94d5`  
-Last updated: 2026-12-03
+Status: **7.2.1–7.2.6 complete — 7.2.7 planned**  
+Final accepted head: `91f03ad1e00548fd3e3b801ec1e1e0a7c9df7c1d`  
+Last updated: 2026-12-04
 
 ## Objective
 
@@ -86,7 +86,7 @@ The 7.2.5 acceptance gate is closed. CI #864 succeeded on Ubuntu and Windows at 
 
 ### 7.2.6 — Skin Binding & Joint Index Validation
 
-Status: **implementation complete — user local validation pending**
+Status: **complete — CI and user local validation passed**
 
 Final implementation/style commit: `f0e38f7401c0839edec42cf6c405f362b69c94d5`.
 
@@ -100,17 +100,17 @@ Implemented:
 Validation evidence:
 - CI #870 succeeded on `ubuntu-latest` and `windows-latest` at `f0e38f7401c0839edec42cf6c405f362b69c94d5`.
 - Both runners passed workspace metadata validation, formatting, strict Clippy, workspace tests, workspace check, and headless lifecycle smoke.
-- User local validation has not yet been reported; do not mark the acceptance gate closed until the user confirms the local commands and clean synchronized working tree.
+- User-confirmed Kali validation at `91f03ad`: formatting, strict locked workspace Clippy, locked workspace tests (304 passed, 0 failed, 2 ignored), locked workspace check, and `git diff --check` all passed. Local `main` is clean and synchronized with `origin/main`.
 
 Runtime skinning, joint-palette evaluation, GPU skinning, and animation playback remain out of scope.
 
 ## 7.2.6 acceptance gate
 
-Implementation and cross-platform CI are complete. Await user-confirmed local validation before closing the gate.
+Acceptance gate CLOSED on 2026-12-04. CI #873 succeeded on Ubuntu and Windows at `91f03ad`; user-confirmed Kali validation passed all required commands with 304 passed, 0 failed, and 2 ignored. Working tree clean and synchronized with `origin/main`.
 
-## Next acceptance gate — 7.2.7
+## Next acceptance gate — 7.2.7 Animation Clip Import
 
-Proceed after local validation. Continue the skeletal asset-import roadmap with the next narrowly scoped subphase; inspect the current roadmap/tracker and repository state before defining its implementation, without expanding into runtime skinning or animation playback.
+Import glTF animation clip data as immutable, renderer-neutral asset data. Preserve source animation order/name, sampler interpolation, input key times, output values, target source-node indices, and channel target paths. Validate accessor counts, finite values, valid target node references, and supported interpolation/output shapes. Unsupported interpolation or malformed animation data must fail explicitly rather than being silently dropped. Keep playback state, pose evaluation, blending, joint-palette evaluation, and GPU skinning out of this import subphase.
 
 ## Historical next acceptance gate — 7.2.6
 
