@@ -663,6 +663,7 @@ fn encode_scene_passes(
 ) -> Result<(), GraphicsError> {
     cube_pipeline.update_camera(queue, width, height, camera);
     cube_pipeline.update_lighting(queue, lighting);
+    let joint_palette_offsets = cube_pipeline.update_joint_palettes(device, queue, mesh_batches)?;
 
     let batch_transforms = mesh_batches.map(|batches| {
         batches
@@ -697,17 +698,21 @@ fn encode_scene_passes(
     let mut batch_ranges = Vec::new();
     if let Some(batches) = mesh_batches {
         let mut first_instance = 0_u32;
-        for batch in batches {
+        for (batch_index, batch) in batches.iter().enumerate() {
             let count = u32::try_from(batch.transforms().len())
                 .map_err(|_| GraphicsError::TooManyInstances)?;
             let end_instance = first_instance
                 .checked_add(count)
                 .ok_or(GraphicsError::TooManyInstances)?;
             if count > 0 {
+                let joint_palette_offset = *joint_palette_offsets
+                    .get(batch_index)
+                    .ok_or(GraphicsError::TooManyInstances)?;
                 batch_ranges.push((
                     batch.mesh(),
                     batch.material(),
                     batch.texture(),
+                    joint_palette_offset,
                     first_instance..end_instance,
                 ));
             }
@@ -734,10 +739,15 @@ fn encode_scene_passes(
             occlusion_query_set: None,
         });
         shadow_pass.set_pipeline(cube_pipeline.shadow_pipeline());
-        shadow_pass.set_bind_group(0, cube_pipeline.shadow_camera_bind_group(), &[]);
+        shadow_pass.set_bind_group(0, cube_pipeline.shadow_camera_bind_group(), &[0]);
         shadow_pass.set_vertex_buffer(1, cube_pipeline.instance_buffer().slice(..));
         if !batch_ranges.is_empty() {
-            for (mesh, _, _, instances) in &batch_ranges {
+            for (mesh, _, _, joint_palette_offset, instances) in &batch_ranges {
+                shadow_pass.set_bind_group(
+                    0,
+                    cube_pipeline.shadow_camera_bind_group(),
+                    &[*joint_palette_offset],
+                );
                 shadow_pass.set_vertex_buffer(0, mesh.vertex_buffer().slice(..));
                 shadow_pass
                     .set_index_buffer(mesh.index_buffer().slice(..), wgpu::IndexFormat::Uint32);
@@ -779,12 +789,17 @@ fn encode_scene_passes(
             occlusion_query_set: None,
         });
         render_pass.set_pipeline(cube_pipeline.pipeline());
-        render_pass.set_bind_group(0, cube_pipeline.camera_bind_group(), &[]);
+        render_pass.set_bind_group(0, cube_pipeline.camera_bind_group(), &[0]);
         render_pass.set_bind_group(1, cube_pipeline.texture_bind_group(), &[]);
         render_pass.set_bind_group(2, cube_pipeline.lighting_bind_group(), &[]);
         render_pass.set_vertex_buffer(1, cube_pipeline.instance_buffer().slice(..));
         if !batch_ranges.is_empty() {
-            for (mesh, material, texture, instances) in &batch_ranges {
+            for (mesh, material, texture, joint_palette_offset, instances) in &batch_ranges {
+                render_pass.set_bind_group(
+                    0,
+                    cube_pipeline.camera_bind_group(),
+                    &[*joint_palette_offset],
+                );
                 render_pass.set_bind_group(
                     1,
                     select_texture_binding(
