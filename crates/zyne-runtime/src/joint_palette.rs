@@ -8,23 +8,45 @@ use zyne_assets::{ImportedNode, ImportedSkin};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum JointPaletteEvaluationError {
     /// The supplied local-transform array does not match the node count.
-    LocalTransformCountMismatch { expected: usize, actual: usize },
+    LocalTransformCountMismatch {
+        expected: usize,
+        actual: usize,
+    },
     /// A node's stored source index does not match its position in the array.
-    NodeIndexMismatch { array_index: usize, node_index: usize },
+    NodeIndexMismatch {
+        array_index: usize,
+        node_index: usize,
+    },
     /// A node references a parent outside the node array.
-    ParentOutOfRange { node_index: usize, parent_index: usize },
+    ParentOutOfRange {
+        node_index: usize,
+        parent_index: usize,
+    },
     /// The node hierarchy contains a cycle.
     HierarchyCycle { node_index: usize },
     /// The mesh node is outside the node array.
-    MeshNodeOutOfRange { node_index: usize, node_count: usize },
+    MeshNodeOutOfRange {
+        node_index: usize,
+        node_count: usize,
+    },
     /// A skin contains no joints.
     EmptySkin,
     /// The skin has a different number of inverse-bind matrices than joints.
-    InverseBindMatrixCountMismatch { joints: usize, matrices: usize },
+    InverseBindMatrixCountMismatch {
+        joints: usize,
+        matrices: usize,
+    },
     /// A skin joint references a node outside the node array.
-    JointNodeOutOfRange { joint_index: usize, node_index: usize, node_count: usize },
+    JointNodeOutOfRange {
+        joint_index: usize,
+        node_index: usize,
+        node_count: usize,
+    },
     /// A local transform or inverse-bind matrix contains a non-finite component.
-    NonFiniteInputMatrix { node_index: Option<usize>, matrix_index: Option<usize> },
+    NonFiniteInputMatrix {
+        node_index: Option<usize>,
+        matrix_index: Option<usize>,
+    },
     /// The mesh node's global transform cannot be inverted.
     SingularMeshTransform,
     /// Matrix arithmetic produced a non-finite result.
@@ -306,7 +328,11 @@ mod tests {
     #[test]
     fn combines_parent_local_transforms_in_source_hierarchy_order() {
         let nodes = [node(0, None), node(1, Some(0)), node(2, Some(1))];
-        let locals = [matrix([2.0, 0.0, 0.0]), matrix([0.0, 3.0, 0.0]), matrix([0.0, 0.0, 4.0])];
+        let locals = [
+            matrix([2.0, 0.0, 0.0]),
+            matrix([0.0, 3.0, 0.0]),
+            matrix([0.0, 0.0, 4.0]),
+        ];
         let result = evaluate_joint_palette(
             &nodes,
             &locals,
@@ -341,7 +367,7 @@ mod tests {
             0,
         )
         .expect("bind matrix should evaluate");
-        assert_eq!(result[0][3], [ -3.0, 0.0, 0.0, 1.0 ]);
+        assert_eq!(result[0][3], [-3.0, 0.0, 0.0, 1.0]);
     }
 
     #[test]
@@ -363,22 +389,50 @@ mod tests {
     fn rejects_malformed_node_skin_and_matrix_inputs() {
         let nodes = [node(0, None)];
         assert_eq!(
-            evaluate_joint_palette(&nodes, &[], &skin(vec![0], vec![matrix([0.0; 3])]), 0),
-            Err(Error::LocalTransformCountMismatch { expected: 1, actual: 0 })
+            evaluate_joint_palette(
+                &nodes,
+                &[],
+                &skin(vec![0], vec![matrix([0.0; 3])]),
+                0
+            ),
+            Err(Error::LocalTransformCountMismatch {
+                expected: 1,
+                actual: 0
+            })
         );
         assert_eq!(
-            evaluate_joint_palette(&nodes, &[matrix([0.0; 3])], &skin(vec![1], vec![matrix([0.0; 3])]), 0),
-            Err(Error::JointNodeOutOfRange { joint_index: 0, node_index: 1, node_count: 1 })
+            evaluate_joint_palette(
+                &nodes,
+                &[matrix([0.0; 3])],
+                &skin(vec![1], vec![matrix([0.0; 3])]),
+                0
+            ),
+            Err(Error::JointNodeOutOfRange {
+                joint_index: 0,
+                node_index: 1,
+                node_count: 1
+            })
         );
         assert_eq!(
             evaluate_joint_palette(&nodes, &[matrix([0.0; 3])], &skin(vec![0], vec![]), 0),
-            Err(Error::InverseBindMatrixCountMismatch { joints: 1, matrices: 0 })
+            Err(Error::InverseBindMatrixCountMismatch {
+                joints: 1,
+                matrices: 0
+            })
         );
         let mut invalid = matrix([0.0; 3]);
         invalid[0][0] = f32::NAN;
         assert_eq!(
-            evaluate_joint_palette(&nodes, &[invalid], &skin(vec![0], vec![matrix([0.0; 3])]), 0),
-            Err(Error::NonFiniteInputMatrix { node_index: Some(0), matrix_index: None })
+            evaluate_joint_palette(
+                &nodes,
+                &[invalid],
+                &skin(vec![0], vec![matrix([0.0; 3])]),
+                0
+            ),
+            Err(Error::NonFiniteInputMatrix {
+                node_index: Some(0),
+                matrix_index: None
+            })
         );
     }
 
@@ -386,20 +440,33 @@ mod tests {
     fn rejects_cycles_invalid_parents_and_singular_mesh_transforms() {
         let mut cycle = [node(0, Some(1)), node(1, Some(0))];
         assert_eq!(
-            evaluate_joint_palette(&cycle, &[matrix([0.0; 3]); 2], &skin(vec![1], vec![matrix([0.0; 3])]), 0),
+            evaluate_joint_palette(
+                &cycle,
+                &[matrix([0.0; 3]); 2],
+                &skin(vec![1], vec![matrix([0.0; 3])]),
+                0
+            ),
             Err(Error::HierarchyCycle { node_index: 0 })
         );
 
         cycle[0].parent_index = Some(3);
         assert_eq!(
             evaluate_joint_palette(&cycle, &[matrix([0.0; 3]); 2], &skin(vec![1], vec![matrix([0.0; 3])]), 0),
-            Err(Error::ParentOutOfRange { node_index: 0, parent_index: 3 })
+            Err(Error::ParentOutOfRange {
+                node_index: 0,
+                parent_index: 3
+            })
         );
 
         let mut singular = matrix([0.0; 3]);
         singular[2][2] = 0.0;
         assert_eq!(
-            evaluate_joint_palette(&[node(0, None)], &[singular], &skin(vec![0], vec![matrix([0.0; 3])]), 0),
+            evaluate_joint_palette(
+                &[node(0, None)],
+                &[singular],
+                &skin(vec![0], vec![matrix([0.0; 3])]),
+                0
+            ),
             Err(Error::SingularMeshTransform)
         );
     }
