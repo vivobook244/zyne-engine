@@ -1,7 +1,7 @@
 # Phase 7.2 — Skeletal Asset Import
 
-Status: **7.2.1–7.2.6 accepted — 7.2.7 implementation in progress**  
-Latest implementation head: `cb60341b7541e7750ef37810497d31c3b4776796`  
+Status: **7.2.1–7.2.7 accepted — animation clip import complete**  
+Latest validation head: `9c7378a46cd85e82b426c8a6d3458b8a5e869b0d`  
 Last updated: 2026-12-04
 
 ## Objective
@@ -112,9 +112,9 @@ Acceptance gate CLOSED on 2026-12-04. CI #873 succeeded on Ubuntu and Windows at
 
 ### 7.2.7 — Animation Clip Import
 
-Status: **implementation in progress — CI and user local validation pending**
+Status: **complete — CI and user local validation passed**
 
-Current implementation commits: 56012a6 (animation data model and importer), 27dc5fb (import regression tests), ea9d216 (importer insertion correction), c7c9bfd (public exports), fec2d94 (formatting), 7957e82 (API documentation), and cb60341 (scale channel regression).
+Implementation history includes `56012a6` (animation data model and importer), `27dc5fb` (import regression tests), `ea9d216` (importer insertion correction), `c7c9bfd` (public exports), `fec2d94` (formatting), `7957e82` (API documentation), `cb60341` (scale channel regression), and `9c7378a` (strict-Clippy refactor and final implementation head).
 
 Implemented so far:
 - Adds immutable, renderer-neutral imported animation clips and ordered channels.
@@ -124,14 +124,23 @@ Implemented so far:
 - Rejects unsupported morph-target weight channels, unreadable accessors, non-finite or non-increasing key times, invalid output counts, and non-finite output values with animation/channel context.
 - Regression tests cover translation, rotation, scale, cubic-spline tangents, invalid key times, output-count mismatch, and non-finite output values.
 
-Not yet accepted: CI has not run for the current implementation head and user local validation has not been reported. Keep the acceptance gate open until both are confirmed.
+Validation evidence:
+- CI #894 succeeded on `ubuntu-latest` and `windows-latest` at `9c7378a46cd85e82b426c8a6d3458b8a5e869b0d` ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47245721271)). Both platform jobs passed.
+- User-confirmed Kali validation at `9c7378a`: `cargo fmt --all -- --check`, `cargo clippy --locked --workspace --all-targets -- -D warnings`, `cargo test --locked --workspace`, `cargo check --locked --workspace`, and `git diff --check` all passed.
+- User local workspace test total: **307 passed, 0 failed, 2 ignored**. The two ignored tests require a headless GPU adapter. Working tree was clean and synchronized with `origin/main`.
+- Cargo emitted only the existing workspace metadata warnings for unused `authors` and `repository` fields; strict Clippy and all validation commands succeeded.
 
 Deferred: animation playback, pose evaluation, interpolation execution, blending, joint-palette evaluation, skinning, and GPU rendering.
 
-## Next acceptance gate — 7.2.7 Animation Clip Import
+## 7.2.7 acceptance gate — CLOSED
 
-Import glTF animation clip data as immutable, renderer-neutral asset data. Preserve source animation order/name, sampler interpolation, input key times, output values, target source-node indices, and channel target paths. Validate accessor counts, finite values, valid target node references, and supported interpolation/output shapes. Unsupported interpolation or malformed animation data must fail explicitly rather than being silently dropped. Keep playback state, pose evaluation, blending, joint-palette evaluation, and GPU skinning out of this import subphase.
+Acceptance gate closed on 2026-12-04. CI #894 and user-confirmed Kali validation both passed at `9c7378a46cd85e82b426c8a6d3458b8a5e869b0d`; local tests reported 307 passed, 0 failed, and 2 ignored. The implementation imports glTF animation clip data as immutable, renderer-neutral asset data. Preserve source animation order/name, sampler interpolation, input key times, output values, target source-node indices, and channel target paths. Validate accessor counts, finite values, valid target node references, and supported interpolation/output shapes. Unsupported interpolation or malformed animation data must fail explicitly rather than being silently dropped. Keep playback state, pose evaluation, blending, joint-palette evaluation, and GPU skinning out of this import subphase.
 
 ## Historical next acceptance gate — 7.2.6
 
 Begin **Skin Binding & Joint Index Validation**. Validate joint indices against the joint list of each node's bound skin at the node/mesh binding level, not during primitive import, because one mesh can be instanced by nodes using different skins. Preserve node/mesh/primitive/vertex/influence context in errors and add regression tests for valid bindings, out-of-range indices, and mesh reuse across skins. Runtime skinning and animation playback remain out of scope.
+
+
+## Next task
+
+Proceed to the Phase 7.3 Animation Runtime design/implementation work: deterministic clip sampling and pose evaluation on the CPU, with explicit boundary, looping, quaternion interpolation, and invalid-data policies. Keep playback state and pose evaluation separate from immutable imported clip data. GPU skinning remains a later phase; do not claim animated rendering until runtime evaluation and renderer integration are implemented and validated.
