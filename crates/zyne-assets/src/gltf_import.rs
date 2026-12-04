@@ -1567,6 +1567,13 @@ mod tests {
         }
     }
 
+
+    fn append_f32s(buffer: &mut Vec<u8>, values: &[f32]) {
+        for value in values {
+            buffer.extend_from_slice(&value.to_le_bytes());
+        }
+    }
+
     impl Drop for TestDirectory {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
@@ -1829,6 +1836,199 @@ mod tests {
         assert_eq!(imported.nodes[1].local_transform[0][0], 2.0);
         assert_eq!(imported.nodes[1].local_transform[1][1], 3.0);
         assert_eq!(imported.nodes[1].local_transform[2][2], 4.0);
+    }
+
+
+    #[test]
+    fn imports_animation_channels_and_preserves_source_sampler_identity() {
+        let directory = TestDirectory::new();
+        let mut bytes = Vec::new();
+        append_f32s(
+            &mut bytes,
+            &[
+                0.0, 1.0, // key times
+                1.0, 2.0, 3.0, 4.0, 5.0, 6.0, // translations
+                0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, // rotations
+            ],
+        );
+        fs::write(directory.path("animation.bin"), bytes)
+            .expect("animation buffer should be written");
+        let document = r#"{
+            "asset": { "version": "2.0" },
+            "buffers": [{ "uri": "animation.bin", "byteLength": 64 }],
+            "bufferViews": [
+                { "buffer": 0, "byteOffset": 0, "byteLength": 8 },
+                { "buffer": 0, "byteOffset": 8, "byteLength": 24 },
+                { "buffer": 0, "byteOffset": 32, "byteLength": 32 }
+            ],
+            "accessors": [
+                { "bufferView": 0, "componentType": 5126, "count": 2, "type": "SCALAR", "min": [0], "max": [1] },
+                { "bufferView": 1, "componentType": 5126, "count": 2, "type": "VEC3" },
+                { "bufferView": 2, "componentType": 5126, "count": 2, "type": "VEC4" }
+            ],
+            "nodes": [{ "name": "Root" }, { "name": "Joint" }],
+            "animations": [{
+                "name": "Walk",
+                "samplers": [
+                    { "input": 0, "output": 1, "interpolation": "LINEAR" },
+                    { "input": 0, "output": 2, "interpolation": "STEP" }
+                ],
+                "channels": [
+                    { "sampler": 0, "target": { "node": 0, "path": "translation" } },
+                    { "sampler": 1, "target": { "node": 1, "path": "rotation" } }
+                ]
+            }]
+        }"#;
+        fs::write(directory.path("animation.gltf"), document)
+            .expect("animation document should be written");
+
+        let imported = import_gltf(directory.path("animation.gltf"))
+            .expect("valid translation and rotation channels should import");
+        assert_eq!(imported.animations.len(), 1);
+        let animation = &imported.animations[0];
+        assert_eq!(animation.index, 0);
+        assert_eq!(animation.name.as_deref(), Some("Walk"));
+        assert_eq!(animation.channels.len(), 2);
+
+        let translation = &animation.channels[0];
+        assert_eq!(translation.index, 0);
+        assert_eq!(translation.sampler_index, 0);
+        assert_eq!(translation.target_node_index, 0);
+        assert_eq!(translation.target_path, super::AnimationTargetPath::Translation);
+        assert_eq!(translation.interpolation, super::AnimationInterpolation::Linear);
+        assert_eq!(translation.key_times, [0.0, 1.0]);
+        assert_eq!(
+            translation.outputs,
+            super::ImportedAnimationOutputs::Vector3(vec![
+                super::ImportedVector3Keyframe {
+                    in_tangent: None,
+                    value: [1.0, 2.0, 3.0],
+                    out_tangent: None,
+                },
+                super::ImportedVector3Keyframe {
+                    in_tangent: None,
+                    value: [4.0, 5.0, 6.0],
+                    out_tangent: None,
+                },
+            ])
+        );
+
+        let rotation = &animation.channels[1];
+        assert_eq!(rotation.sampler_index, 1);
+        assert_eq!(rotation.target_node_index, 1);
+        assert_eq!(rotation.target_path, super::AnimationTargetPath::Rotation);
+        assert_eq!(rotation.interpolation, super::AnimationInterpolation::Step);
+        assert_eq!(
+            rotation.outputs,
+            super::ImportedAnimationOutputs::Rotation(vec![
+                super::ImportedRotationKeyframe {
+                    in_tangent: None,
+                    value: [0.0, 0.0, 0.0, 1.0],
+                    out_tangent: None,
+                },
+                super::ImportedRotationKeyframe {
+                    in_tangent: None,
+                    value: [0.0, 0.0, 1.0, 0.0],
+                    out_tangent: None,
+                },
+            ])
+        );
+    }
+
+    #[test]
+    fn imports_cubic_spline_animation_tangents_in_source_order() {
+        let directory = TestDirectory::new();
+        let mut bytes = Vec::new();
+        append_f32s(
+            &mut bytes,
+            &[
+                0.0, 1.0,
+                0.0, 0.0, 0.0, 1.0, 2.0, 3.0, 0.5, 0.0, 0.0,
+                0.0, 0.5, 0.0, 4.0, 5.0, 6.0, 0.0, 0.0, 0.5,
+            ],
+        );
+        fs::write(directory.path("cubic.bin"), bytes)
+            .expect("cubic animation buffer should be written");
+        let document = r#"{
+            "asset": { "version": "2.0" },
+            "buffers": [{ "uri": "cubic.bin", "byteLength": 80 }],
+            "bufferViews": [
+                { "buffer": 0, "byteOffset": 0, "byteLength": 8 },
+                { "buffer": 0, "byteOffset": 8, "byteLength": 72 }
+            ],
+            "accessors": [
+                { "bufferView": 0, "componentType": 5126, "count": 2, "type": "SCALAR", "min": [0], "max": [1] },
+                { "bufferView": 1, "componentType": 5126, "count": 6, "type": "VEC3" }
+            ],
+            "nodes": [{ "name": "Root" }],
+            "animations": [{
+                "samplers": [{ "input": 0, "output": 1, "interpolation": "CUBICSPLINE" }],
+                "channels": [{ "sampler": 0, "target": { "node": 0, "path": "translation" } }]
+            }]
+        }"#;
+        fs::write(directory.path("cubic.gltf"), document)
+            .expect("cubic animation document should be written");
+
+        let imported = import_gltf(directory.path("cubic.gltf"))
+            .expect("valid cubic spline animation should import");
+        let channel = &imported.animations[0].channels[0];
+        assert_eq!(channel.interpolation, super::AnimationInterpolation::CubicSpline);
+        let super::ImportedAnimationOutputs::Vector3(keys) = &channel.outputs else {
+            panic!("translation channel should contain vector keyframes");
+        };
+        assert_eq!(keys.len(), 2);
+        assert_eq!(keys[0].in_tangent, Some([0.0, 0.0, 0.0]));
+        assert_eq!(keys[0].value, [1.0, 2.0, 3.0]);
+        assert_eq!(keys[0].out_tangent, Some([0.5, 0.0, 0.0]));
+        assert_eq!(keys[1].in_tangent, Some([0.0, 0.5, 0.0]));
+        assert_eq!(keys[1].value, [4.0, 5.0, 6.0]);
+        assert_eq!(keys[1].out_tangent, Some([0.0, 0.0, 0.5]));
+    }
+
+    #[test]
+    fn rejects_invalid_animation_key_times_and_output_counts() {
+        assert!(matches!(
+            super::validate_animation_times(
+                &[0.0, 0.0],
+                super::AnimationInterpolation::Linear,
+                2,
+                3
+            ),
+            Err(ImportError::InvalidAnimationData {
+                animation_index: 2,
+                channel_index: Some(3),
+                ..
+            })
+        ));
+        assert!(matches!(
+            super::validate_animation_times(
+                &[0.0, f32::NAN],
+                super::AnimationInterpolation::Step,
+                2,
+                4
+            ),
+            Err(ImportError::InvalidAnimationData { .. })
+        ));
+        assert!(matches!(
+            super::import_vector3_keyframes(
+                vec![[0.0; 3]],
+                super::AnimationInterpolation::Linear,
+                2,
+                2,
+                5
+            ),
+            Err(ImportError::InvalidAnimationData { .. })
+        ));
+        assert!(matches!(
+            super::import_vector3_keyframes(
+                vec![[f32::INFINITY, 0.0, 0.0]],
+                super::AnimationInterpolation::Linear,
+                1,
+                2,
+                6
+            ),
+            Err(ImportError::InvalidAnimationData { .. })
+        ));
     }
 
     #[test]
