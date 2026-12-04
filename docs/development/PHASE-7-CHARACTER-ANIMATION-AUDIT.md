@@ -131,5 +131,5 @@ Scope limitation: runtime scene-renderer extraction still consumes local `Transf
 - 7.2.6 final implementation/style commit: `f0e38f7`; final documentation/validation head `91f03ad` passed CI #873 and user local validation (304 passed, 0 failed, 2 ignored).
 - Next: 7.2.7 Animation Clip Import. Preserve source clip/sampler/channel identity, interpolation, key times/values, target nodes and paths; reject malformed or unsupported data explicitly.
 
-### 8.3 Current next task
-Begin 7.2.7 animation clip import after checking the current glTF crate API and importer structure. Keep playback state, pose evaluation, blending, joint-palette evaluation, GPU skinning, and renderer integration out of this import subphase. Stay on `main`; do not create a branch unless requested.
+### 8.3 Current task — 7.2.7 Animation Clip Import
+Implementation is underway at code commit `cb60341`. The importer now models immutable animation clips/channels and reads translation, rotation, and scale tracks with LINEAR, STEP, and CUBICSPLINE interpolation. Regression coverage is present for the supported paths and malformed keyframe data. CI and user local validation remain pending. Keep playback state, pose evaluation, blending, joint-palette evaluation, GPU skinning, and renderer integration out of this import subphase. Stay on `main`; do not create a branch unless requested.
