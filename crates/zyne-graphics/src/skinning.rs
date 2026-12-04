@@ -6,7 +6,7 @@ use bytemuck::{Pod, Zeroable};
 pub const MAX_JOINT_PALETTE_JOINTS: usize = 128;
 
 #[repr(C)]
-#[derive(Debug, Clone, Copy, Pod, Zeroable)]
+#[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]
 pub(crate) struct JointGpuTransform {
     pub(crate) position: [[f32; 4]; 4],
     pub(crate) normal: [[f32; 4]; 3],
@@ -167,13 +167,8 @@ fn inverse_transpose_3x3(matrix: [[f32; 4]; 4]) -> Option<[[f32; 4]; 3]> {
     let columns = [cross(b, c), cross(c, a), cross(a, b)];
     let mut result = [[0.0_f32; 4]; 3];
     for (column_index, values) in columns.into_iter().enumerate() {
-        for row in 0..3 {
-            let value = values[row] / divisor;
-            let value = value as f32;
-            if !value.is_finite() {
-                return None;
-            }
-            result[column_index][row] = value;
+        for (output, value) in result[column_index].iter_mut().zip(values) {
+            *output = f32::try_from(value / divisor).ok()?;
         }
     }
     Some(result)
@@ -190,6 +185,15 @@ mod tests {
             [0.0, 0.0, 1.0, 0.0],
             [0.0, 0.0, 0.0, 1.0],
         ]
+    }
+
+    #[test]
+    fn gpu_palette_layout_matches_wgsl_storage_contract() {
+        use std::mem::size_of;
+        use super::{JointGpuTransform, JointPaletteGpu};
+
+        assert_eq!(size_of::<JointGpuTransform>(), 112);
+        assert_eq!(size_of::<JointPaletteGpu>(), 16 + 112 * MAX_JOINT_PALETTE_JOINTS);
     }
 
     #[test]
