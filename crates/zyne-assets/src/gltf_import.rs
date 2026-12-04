@@ -492,22 +492,29 @@ impl ImportError {
                 formatter,
                 "skin {skin_index} declares inverse-bind matrices but their data cannot be read"
             ),
-            Self::InvalidAnimationData {
-                animation_index,
-                channel_index,
-                reason,
-            } => {
-                if let Some(channel_index) = channel_index {
-                    write!(
-                        formatter,
-                        "animation {animation_index} channel {channel_index}: {reason}"
-                    )
-                } else {
-                    write!(formatter, "animation {animation_index}: {reason}")
-                }
-            }
+            Self::InvalidAnimationData { .. } => self.fmt_animation_error(formatter),
             // All skin-specific variants are formatted by fmt_skin_error above.
             _ => unreachable!("skin import errors are formatted before the general match"),
+        }
+    }
+
+    fn fmt_animation_error(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self::InvalidAnimationData {
+            animation_index,
+            channel_index,
+            reason,
+        } = self
+        else {
+            unreachable!("only animation errors use this formatter");
+        };
+
+        if let Some(channel_index) = channel_index {
+            write!(
+                formatter,
+                "animation {animation_index} channel {channel_index}: {reason}"
+            )
+        } else {
+            write!(formatter, "animation {animation_index}: {reason}")
         }
     }
 
@@ -1901,21 +1908,20 @@ mod tests {
         assert_eq!(animation.name.as_deref(), Some("Walk"));
         assert_eq!(animation.channels.len(), 3);
 
-        let translation = &animation.channels[0];
-        assert_eq!(translation.index, 0);
-        assert_eq!(translation.sampler_index, 0);
-        assert_eq!(translation.target_node_index, 0);
+        assert_translation_channel(&animation.channels[0]);
+        assert_rotation_channel(&animation.channels[1]);
+        assert_scale_channel(&animation.channels[2]);
+    }
+
+    fn assert_translation_channel(channel: &super::ImportedAnimationChannel) {
+        assert_eq!(channel.index, 0);
+        assert_eq!(channel.sampler_index, 0);
+        assert_eq!(channel.target_node_index, 0);
+        assert_eq!(channel.target_path, super::AnimationTargetPath::Translation);
+        assert_eq!(channel.interpolation, super::AnimationInterpolation::Linear);
+        assert_eq!(channel.key_times, [0.0, 1.0]);
         assert_eq!(
-            translation.target_path,
-            super::AnimationTargetPath::Translation
-        );
-        assert_eq!(
-            translation.interpolation,
-            super::AnimationInterpolation::Linear
-        );
-        assert_eq!(translation.key_times, [0.0, 1.0]);
-        assert_eq!(
-            translation.outputs,
+            channel.outputs,
             super::ImportedAnimationOutputs::Vector3(vec![
                 super::ImportedVector3Keyframe {
                     in_tangent: None,
@@ -1929,14 +1935,15 @@ mod tests {
                 },
             ])
         );
+    }
 
-        let rotation = &animation.channels[1];
-        assert_eq!(rotation.sampler_index, 1);
-        assert_eq!(rotation.target_node_index, 1);
-        assert_eq!(rotation.target_path, super::AnimationTargetPath::Rotation);
-        assert_eq!(rotation.interpolation, super::AnimationInterpolation::Step);
+    fn assert_rotation_channel(channel: &super::ImportedAnimationChannel) {
+        assert_eq!(channel.sampler_index, 1);
+        assert_eq!(channel.target_node_index, 1);
+        assert_eq!(channel.target_path, super::AnimationTargetPath::Rotation);
+        assert_eq!(channel.interpolation, super::AnimationInterpolation::Step);
         assert_eq!(
-            rotation.outputs,
+            channel.outputs,
             super::ImportedAnimationOutputs::Rotation(vec![
                 super::ImportedRotationKeyframe {
                     in_tangent: None,
@@ -1950,13 +1957,14 @@ mod tests {
                 },
             ])
         );
+    }
 
-        let scale = &animation.channels[2];
-        assert_eq!(scale.sampler_index, 2);
-        assert_eq!(scale.target_node_index, 1);
-        assert_eq!(scale.target_path, super::AnimationTargetPath::Scale);
+    fn assert_scale_channel(channel: &super::ImportedAnimationChannel) {
+        assert_eq!(channel.sampler_index, 2);
+        assert_eq!(channel.target_node_index, 1);
+        assert_eq!(channel.target_path, super::AnimationTargetPath::Scale);
         assert_eq!(
-            scale.outputs,
+            channel.outputs,
             super::ImportedAnimationOutputs::Vector3(vec![
                 super::ImportedVector3Keyframe {
                     in_tangent: None,
