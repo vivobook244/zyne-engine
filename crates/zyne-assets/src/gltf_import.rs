@@ -1889,11 +1889,13 @@ mod tests {
                 "name": "Walk",
                 "samplers": [
                     { "input": 0, "output": 1, "interpolation": "LINEAR" },
-                    { "input": 0, "output": 2, "interpolation": "STEP" }
+                    { "input": 0, "output": 2, "interpolation": "STEP" },
+                    { "input": 0, "output": 1, "interpolation": "LINEAR" }
                 ],
                 "channels": [
                     { "sampler": 0, "target": { "node": 0, "path": "translation" } },
-                    { "sampler": 1, "target": { "node": 1, "path": "rotation" } }
+                    { "sampler": 1, "target": { "node": 1, "path": "rotation" } },
+                    { "sampler": 2, "target": { "node": 1, "path": "scale" } }
                 ]
             }]
         }"#;
@@ -1906,7 +1908,7 @@ mod tests {
         let animation = &imported.animations[0];
         assert_eq!(animation.index, 0);
         assert_eq!(animation.name.as_deref(), Some("Walk"));
-        assert_eq!(animation.channels.len(), 2);
+        assert_eq!(animation.channels.len(), 3);
 
         let translation = &animation.channels[0];
         assert_eq!(translation.index, 0);
@@ -1953,6 +1955,26 @@ mod tests {
                 super::ImportedRotationKeyframe {
                     in_tangent: None,
                     value: [0.0, 0.0, 1.0, 0.0],
+                    out_tangent: None,
+                },
+            ])
+        );
+
+        let scale = &animation.channels[2];
+        assert_eq!(scale.sampler_index, 2);
+        assert_eq!(scale.target_node_index, 1);
+        assert_eq!(scale.target_path, super::AnimationTargetPath::Scale);
+        assert_eq!(
+            scale.outputs,
+            super::ImportedAnimationOutputs::Vector3(vec![
+                super::ImportedVector3Keyframe {
+                    in_tangent: None,
+                    value: [1.0, 2.0, 3.0],
+                    out_tangent: None,
+                },
+                super::ImportedVector3Keyframe {
+                    in_tangent: None,
+                    value: [4.0, 5.0, 6.0],
                     out_tangent: None,
                 },
             ])
