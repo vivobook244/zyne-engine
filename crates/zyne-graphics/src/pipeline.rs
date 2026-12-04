@@ -59,14 +59,14 @@ impl Vertex {
         },
         wgpu::VertexAttribute {
             format: wgpu::VertexFormat::Uint16x4,
-            offset: (std::mem::offset_of!(Self, joint_indices)
-                + 4 * std::mem::size_of::<u16>()) as wgpu::BufferAddress,
+            offset: (std::mem::offset_of!(Self, joint_indices) + 4 * std::mem::size_of::<u16>())
+                as wgpu::BufferAddress,
             shader_location: 13,
         },
         wgpu::VertexAttribute {
             format: wgpu::VertexFormat::Float32x4,
-            offset: (std::mem::offset_of!(Self, joint_weights)
-                + 4 * std::mem::size_of::<f32>()) as wgpu::BufferAddress,
+            offset: (std::mem::offset_of!(Self, joint_weights) + 4 * std::mem::size_of::<f32>())
+                as wgpu::BufferAddress,
             shader_location: 14,
         },
     ];
