@@ -91,7 +91,7 @@ pub fn sample_animation_channel(
         ),
         (AnimationTargetPath::Rotation, ImportedAnimationOutputs::Rotation(keys)) => Ok(
             SampledAnimationValue::Rotation(sample_rotation(channel, keys, time_seconds)?),
-        )
+        ),
         _ => Err(AnimationSamplingError::OutputTypeMismatch),
     }
 }
