@@ -175,7 +175,11 @@ mod tests {
             base_pose([1.0, 2.0, 3.0], [2.0, 2.0, 2.0]),
             base_pose([4.0, 5.0, 6.0], [1.0, 1.0, 1.0]),
         ];
-        let channels = [translation_channel(0, 0, vec![[0.0, 0.0, 0.0], [10.0, 0.0, 0.0]])];
+        let channels = [translation_channel(
+            0,
+            0,
+            vec![[0.0, 0.0, 0.0], [10.0, 0.0, 0.0]],
+        )];
 
         let pose = evaluate_local_pose(&base, &channels, 0.5).expect("pose should evaluate");
 
