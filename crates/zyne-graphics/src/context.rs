@@ -857,7 +857,7 @@ mod tests {
     #[test]
     #[ignore = "requires a headless GPU adapter; run explicitly on a GPU host"]
     #[allow(clippy::too_many_lines)]
-    fn headless_scene_pass_applies_directional_lighting_to_pixel_output() {
+    fn headless_scene_pass_applies_joint_skinning_to_pixel_output() {
         use std::sync::mpsc;
         use wgpu::util::DeviceExt;
         use wgpu::{DeviceDescriptor, Instance, MapMode, PollType, RequestAdapterOptions};
@@ -929,9 +929,12 @@ mod tests {
 
             let mut pipeline = CubePipeline::new(&device, &queue, target_format);
             let vertices = [
-                MeshVertex::new([-0.9, -0.9, 0.0], [1.0; 3], [0.0, 1.0], [0.0, 0.0, 1.0]),
-                MeshVertex::new([0.9, -0.9, 0.0], [1.0; 3], [1.0, 1.0], [0.0, 0.0, 1.0]),
-                MeshVertex::new([0.0, 0.9, 0.0], [1.0; 3], [0.5, 0.0], [0.0, 0.0, 1.0]),
+                MeshVertex::new([-0.9, -0.9, 0.0], [1.0; 3], [0.0, 1.0], [0.0, 0.0, 1.0])
+                    .with_joint_influences([0; 8], [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
+                MeshVertex::new([0.9, -0.9, 0.0], [1.0; 3], [1.0, 1.0], [0.0, 0.0, 1.0])
+                    .with_joint_influences([0; 8], [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
+                MeshVertex::new([0.0, 0.9, 0.0], [1.0; 3], [0.5, 0.0], [0.0, 0.0, 1.0])
+                    .with_joint_influences([0; 8], [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
             ];
             let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("ZYNE Headless Triangle Vertices"),
@@ -965,8 +968,22 @@ mod tests {
             )
             .expect("solid red test texture should upload");
             let transforms = [Transform3d::identity()];
-            let batch =
-                MeshRenderBatch::with_material_and_texture(&mesh, &transforms, &material, &texture);
+            let mut translated_joint = [
+                [1.0, 0.0, 0.0, 0.0],
+                [0.0, 1.0, 0.0, 0.0],
+                [0.0, 0.0, 1.0, 0.0],
+                [0.5, 0.0, 0.0, 1.0],
+            ];
+            translated_joint[3][0] = 0.5;
+            let palette = crate::JointPalette::new(&[translated_joint])
+                .expect("headless skinning palette should be valid");
+            let batch = MeshRenderBatch::with_material_and_texture(
+                &mesh,
+                &transforms,
+                &material,
+                &texture,
+            )
+            .with_joint_palette(&palette);
             let camera = Camera3d::new(
                 [0.0, 0.0, 3.0],
                 [0.0, 0.0, 0.0],
@@ -1055,22 +1072,33 @@ mod tests {
                 .recv()
                 .expect("headless scene map callback should run")
                 .expect("headless scene readback should map");
-            let center_pixel = {
+            let (unskinned_center_pixel, translated_joint_pixel) = {
                 let mapped = slice.get_mapped_range();
-                let offset =
-                    (HEIGHT as usize / 2) * bytes_per_row as usize + (WIDTH as usize / 2) * 4;
-                [
-                    mapped[offset],
-                    mapped[offset + 1],
-                    mapped[offset + 2],
-                    mapped[offset + 3],
-                ]
+                let pixel_at = |x: usize, y: usize| {
+                    let offset = y * bytes_per_row as usize + x * 4;
+                    [
+                        mapped[offset],
+                        mapped[offset + 1],
+                        mapped[offset + 2],
+                        mapped[offset + 3],
+                    ]
+                };
+                (
+                    pixel_at(WIDTH as usize / 2, HEIGHT as usize / 2),
+                    pixel_at(WIDTH as usize / 2 + 13, HEIGHT as usize / 2),
+                )
             };
             readback.unmap();
 
             assert!(
-                center_pixel[0] > 80 && center_pixel[1] < 32 && center_pixel[2] < 32,
-                "directional lighting should illuminate the selected red diffuse texture, got {center_pixel:?}"
+                unskinned_center_pixel[0] < 32,
+                "joint translation should move the triangle away from its original center, got {unskinned_center_pixel:?}"
+            );
+            assert!(
+                translated_joint_pixel[0] > 80
+                    && translated_joint_pixel[1] < 32
+                    && translated_joint_pixel[2] < 32,
+                "GPU skinning should move the illuminated red triangle to the translated pixel, got {translated_joint_pixel:?}"
             );
         });
     }
