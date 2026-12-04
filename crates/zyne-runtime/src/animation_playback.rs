@@ -146,11 +146,7 @@ impl AnimationPlayback {
         if !time_seconds.is_finite() {
             return Err(AnimationPlaybackError::NonFiniteSeekTime);
         }
-        let normalized = normalize_time_checked(
-            time_seconds,
-            self.duration_seconds,
-            self.looping,
-        )?;
+        let normalized = normalize_time_checked(time_seconds, self.duration_seconds, self.looping)?;
         self.time_seconds = normalized;
         Ok(normalized)
     }
