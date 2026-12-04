@@ -350,14 +350,20 @@ mod tests {
 
     #[test]
     fn combines_parent_local_transforms_in_source_hierarchy_order() {
-        let nodes = [node(0, None), node(1, Some(0)), node(2, Some(1))];
+        let nodes = [
+            node(0, None),
+            node(1, Some(0)),
+            node(2, Some(1)),
+            node(3, None),
+        ];
         let locals = [
             matrix([2.0, 0.0, 0.0]),
             matrix([0.0, 3.0, 0.0]),
             matrix([0.0, 0.0, 4.0]),
+            matrix([0.0; 3]),
         ];
         let result =
-            evaluate_joint_palette(&nodes, &locals, &skin(vec![2], vec![matrix([0.0; 3])]), 0)
+            evaluate_joint_palette(&nodes, &locals, &skin(vec![2], vec![matrix([0.0; 3])]), 3)
                 .expect("hierarchy palette should evaluate");
         assert_eq!(result[0][3], [2.0, 3.0, 4.0, 1.0]);
     }
