@@ -165,10 +165,7 @@ impl AnimationPlayback {
     ///
     /// Returns an error for negative/non-finite delta time or non-finite
     /// arithmetic results.
-    pub fn advance(
-        &mut self,
-        delta_seconds: f32,
-    ) -> Result<f32, AnimationPlaybackError> {
+    pub fn advance(&mut self, delta_seconds: f32) -> Result<f32, AnimationPlaybackError> {
         if !delta_seconds.is_finite() {
             return Err(AnimationPlaybackError::NonFiniteDelta);
         }
