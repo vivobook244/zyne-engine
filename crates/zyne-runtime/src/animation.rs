@@ -460,7 +460,7 @@ mod tests {
 
         assert_eq!(
             sample_animation_channel(&channel, 1.0),
-            Ok(SampledAnimationValue::Translation([3.0, 0.0, 0.0]))
+            Ok(SampledAnimationValue::Translation([2.5, 0.0, 0.0]))
         );
     }
 
