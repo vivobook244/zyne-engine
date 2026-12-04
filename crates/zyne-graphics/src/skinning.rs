@@ -192,11 +192,14 @@ mod tests {
 
     #[test]
     fn gpu_palette_layout_matches_wgsl_storage_contract() {
-        use std::mem::size_of;
         use super::{JointGpuTransform, JointPaletteGpu};
+        use std::mem::size_of;
 
         assert_eq!(size_of::<JointGpuTransform>(), 112);
-        assert_eq!(size_of::<JointPaletteGpu>(), 16 + 112 * MAX_JOINT_PALETTE_JOINTS);
+        assert_eq!(
+            size_of::<JointPaletteGpu>(),
+            16 + 112 * MAX_JOINT_PALETTE_JOINTS
+        );
     }
 
     #[test]
