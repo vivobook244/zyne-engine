@@ -493,7 +493,7 @@ pub(super) struct CubePipeline {
     shadow_pipeline: wgpu::RenderPipeline,
     shadow_view: wgpu::TextureView,
     _shadow_texture: wgpu::Texture,
-    _shadow_sampler: wgpu::Sampler,
+    shadow_sampler: wgpu::Sampler,
     vertex_buffer: wgpu::Buffer,
     camera_buffer: wgpu::Buffer,
     shadow_camera_buffer: wgpu::Buffer,
@@ -779,7 +779,7 @@ impl CubePipeline {
             shadow_pipeline,
             shadow_view: shadow_resources.view,
             _shadow_texture: shadow_resources.texture,
-            _shadow_sampler: shadow_resources.sampler,
+            shadow_sampler: shadow_resources.sampler,
             vertex_buffer,
             camera_buffer,
             shadow_camera_buffer: shadow_resources.camera_buffer,
@@ -921,7 +921,10 @@ impl CubePipeline {
             let packed = batches
                 .and_then(|values| values.get(index))
                 .and_then(crate::MeshRenderBatch::joint_palette)
-                .map_or_else(JointPaletteGpu::empty, |palette| palette.to_gpu());
+                .map_or_else(
+                    JointPaletteGpu::empty,
+                    crate::skinning::JointPalette::to_gpu,
+                );
             let offset = self
                 .joint_palette_stride
                 .checked_mul(
@@ -955,7 +958,7 @@ impl CubePipeline {
                 },
                 wgpu::BindGroupEntry {
                     binding: 2,
-                    resource: wgpu::BindingResource::Sampler(&self._shadow_sampler),
+                    resource: wgpu::BindingResource::Sampler(&self.shadow_sampler),
                 },
                 wgpu::BindGroupEntry {
                     binding: 3,
