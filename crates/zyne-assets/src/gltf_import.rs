@@ -822,7 +822,6 @@ fn import_skins(
         .collect()
 }
 
-const 
 fn import_animations(
     document: &gltf::Document,
     buffers: &[gltf::buffer::Data],
@@ -1120,7 +1119,7 @@ fn import_rotation_keyframes(
     }
 }
 
-fn identity_matrix() -> [[f32; 4]; 4] {
+const fn identity_matrix() -> [[f32; 4]; 4] {
     [
         [1.0, 0.0, 0.0, 0.0],
         [0.0, 1.0, 0.0, 0.0],
