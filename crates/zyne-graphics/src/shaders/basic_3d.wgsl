@@ -38,6 +38,16 @@ struct ShadowCamera {
     view_projection: mat4x4<f32>,
 };
 
+struct JointTransform {
+    position: mat4x4<f32>,
+    normal: mat3x3<f32>,
+};
+
+struct JointPalette {
+    joint_count: vec4<u32>,
+    joints: array<JointTransform, 128>,
+};
+
 @group(0) @binding(0)
 var<uniform> camera: Camera;
 
@@ -62,6 +72,9 @@ var shadow_sampler: sampler_comparison;
 @group(0) @binding(3)
 var<uniform> shadow_camera: ShadowCamera;
 
+@group(0) @binding(4)
+var<storage, read> joint_palette: JointPalette;
+
 struct VertexInput {
     @location(0) position: vec3<f32>,
     @location(1) color: vec3<f32>,
@@ -74,6 +87,10 @@ struct VertexInput {
     @location(8) normal_0: vec4<f32>,
     @location(9) normal_1: vec4<f32>,
     @location(10) normal_2: vec4<f32>,
+    @location(11) joint_indices_0: vec4<u32>,
+    @location(12) joint_weights_0: vec4<f32>,
+    @location(13) joint_indices_1: vec4<u32>,
+    @location(14) joint_weights_1: vec4<f32>,
 };
 
 struct VertexOutput {
@@ -85,16 +102,71 @@ struct VertexOutput {
     @location(4) shadow_position: vec4<f32>,
 };
 
+struct SkinOutput {
+    position: vec3<f32>,
+    normal: vec3<f32>,
+    weight: f32,
+};
+
+fn accumulate_joint_influence(
+    result: ptr<function, SkinOutput>,
+    position: vec3<f32>,
+    normal: vec3<f32>,
+    joint_index: u32,
+    weight: f32,
+) {
+    if weight > 0.0 && joint_index < joint_palette.joint_count.x {
+        let joint = joint_palette.joints[joint_index];
+        (*result).position += (joint.position * vec4<f32>(position, 1.0)).xyz * weight;
+        (*result).normal += (joint.normal * normal) * weight;
+        (*result).weight += weight;
+    }
+}
+
+fn skin_vertex(input: VertexInput) -> SkinOutput {
+    var result = SkinOutput(
+        vec3<f32>(0.0),
+        vec3<f32>(0.0),
+        0.0,
+    );
+
+    for (var i = 0u; i < 4u; i = i + 1u) {
+        accumulate_joint_influence(
+            &result,
+            input.position,
+            input.normal,
+            input.joint_indices_0[i],
+            input.joint_weights_0[i],
+        );
+        accumulate_joint_influence(
+            &result,
+            input.position,
+            input.normal,
+            input.joint_indices_1[i],
+            input.joint_weights_1[i],
+        );
+    }
+
+    if result.weight > 1.0e-6 {
+        result.position = result.position / result.weight;
+        result.normal = safe_normalize(result.normal / result.weight, input.normal);
+        return result;
+    }
+
+    return SkinOutput(input.position, input.normal, 0.0);
+}
+
 @vertex
 fn vs_main(input: VertexInput) -> VertexOutput {
     var output: VertexOutput;
     let model = mat4x4<f32>(input.model_0, input.model_1, input.model_2, input.model_3);
-    let world_position = model * vec4<f32>(input.position, 1.0);
+    let skinned = skin_vertex(input);
+    let world_position = model * vec4<f32>(skinned.position, 1.0);
     output.clip_position = camera.view_projection * world_position;
     let normal_matrix = mat3x3<f32>(input.normal_0.xyz, input.normal_1.xyz, input.normal_2.xyz);
     output.color = input.color;
     output.uv = input.uv;
-    output.world_normal = normalize(normal_matrix * input.normal);
+    output.world_normal = safe_normalize(normal_matrix * skinned.normal, vec3<f32>(0.0, 1.0, 0.0));
     output.world_position = world_position.xyz;
     output.shadow_position = shadow_camera.view_projection * world_position;
     return output;
@@ -103,7 +175,8 @@ fn vs_main(input: VertexInput) -> VertexOutput {
 @vertex
 fn vs_shadow(input: VertexInput) -> @builtin(position) vec4<f32> {
     let model = mat4x4<f32>(input.model_0, input.model_1, input.model_2, input.model_3);
-    let world_position = model * vec4<f32>(input.position, 1.0);
+    let skinned = skin_vertex(input);
+    let world_position = model * vec4<f32>(skinned.position, 1.0);
     return shadow_camera.view_projection * world_position;
 }
 
