@@ -629,42 +629,46 @@ impl CubePipeline {
         let shadow_camera_layout =
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("ZYNE Shadow Camera Bind Group Layout"),
-                entries: &[wgpu::BindGroupLayoutEntry {
-                    binding: 3,
-                    visibility: wgpu::ShaderStages::VERTEX,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
+                entries: &[
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 3,
+                        visibility: wgpu::ShaderStages::VERTEX,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Uniform,
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
                     },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 4,
-                    visibility: wgpu::ShaderStages::VERTEX,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Storage { read_only: true },
-                        has_dynamic_offset: true,
-                        min_binding_size: std::num::NonZeroU64::new(JOINT_PALETTE_BINDING_SIZE),
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 4,
+                        visibility: wgpu::ShaderStages::VERTEX,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Storage { read_only: true },
+                            has_dynamic_offset: true,
+                            min_binding_size: std::num::NonZeroU64::new(JOINT_PALETTE_BINDING_SIZE),
+                        },
+                        count: None,
                     },
-                    count: None,
-                }],
+                ],
             });
         let shadow_camera_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("ZYNE Shadow Camera Bind Group"),
             layout: &shadow_camera_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 3,
-                resource: shadow_resources.camera_buffer.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 4,
-                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                    buffer: &joint_palette_buffer,
-                    offset: 0,
-                    size: std::num::NonZeroU64::new(JOINT_PALETTE_BINDING_SIZE),
-                }),
-            }],
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: shadow_resources.camera_buffer.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                        buffer: &joint_palette_buffer,
+                        offset: 0,
+                        size: std::num::NonZeroU64::new(JOINT_PALETTE_BINDING_SIZE),
+                    }),
+                },
+            ],
         });
         let lighting_resources = create_lighting_resources(device);
         let material_resources = create_material_resources(device, &MaterialData::default());
@@ -884,13 +888,19 @@ impl CubePipeline {
                 .ok_or(crate::GraphicsError::TooManyInstances)?;
             let buffer_size = self
                 .joint_palette_stride
-                .checked_mul(u64::try_from(capacity).map_err(|_| crate::GraphicsError::TooManyInstances)?)
+                .checked_mul(
+                    u64::try_from(capacity).map_err(|_| crate::GraphicsError::TooManyInstances)?,
+                )
                 .ok_or(crate::GraphicsError::TooManyInstances)?;
             let maximum_binding_size = u64::from(device.limits().max_storage_buffer_binding_size);
             if JOINT_PALETTE_BINDING_SIZE > maximum_binding_size
                 || buffer_size > device.limits().max_buffer_size
-                || self.joint_palette_stride
-                    .checked_mul(u64::try_from(capacity - 1).map_err(|_| crate::GraphicsError::TooManyInstances)?)
+                || self
+                    .joint_palette_stride
+                    .checked_mul(
+                        u64::try_from(capacity - 1)
+                            .map_err(|_| crate::GraphicsError::TooManyInstances)?,
+                    )
                     .is_none_or(|offset| offset > u64::from(u32::MAX))
             {
                 return Err(crate::GraphicsError::TooManyInstances);
@@ -914,11 +924,17 @@ impl CubePipeline {
                 .map_or_else(JointPaletteGpu::empty, |palette| palette.to_gpu());
             let offset = self
                 .joint_palette_stride
-                .checked_mul(u64::try_from(index).map_err(|_| crate::GraphicsError::TooManyInstances)?)
+                .checked_mul(
+                    u64::try_from(index).map_err(|_| crate::GraphicsError::TooManyInstances)?,
+                )
                 .ok_or(crate::GraphicsError::TooManyInstances)?;
             let dynamic_offset =
                 u32::try_from(offset).map_err(|_| crate::GraphicsError::TooManyInstances)?;
-            queue.write_buffer(&self.joint_palette_buffer, offset, bytemuck::bytes_of(&packed));
+            queue.write_buffer(
+                &self.joint_palette_buffer,
+                offset,
+                bytemuck::bytes_of(&packed),
+            );
             offsets.push(dynamic_offset);
         }
         Ok(offsets)
