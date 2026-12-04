@@ -240,7 +240,7 @@ pub struct MeshVertex {
     pub color: [f32; 3],
     pub uv: [f32; 2],
     pub normal: [f32; 3],
-    /// Eight source joint indices, preserving glTF JOINTS_0 and JOINTS_1 order.
+    /// Eight source joint indices, preserving glTF `JOINTS_0` and `JOINTS_1` order.
     pub joint_indices: [u16; 8],
     /// Eight corresponding normalized influence weights.
     pub joint_weights: [f32; 8],
