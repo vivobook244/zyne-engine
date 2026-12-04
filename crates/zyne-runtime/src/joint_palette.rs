@@ -41,6 +41,8 @@ pub enum JointPaletteEvaluationError {
         node_index: Option<usize>,
         matrix_index: Option<usize>,
     },
+    /// A previously validated node global transform was not available.
+    GlobalTransformUnavailable { node_index: usize },
     /// The mesh node's global transform cannot be inverted.
     SingularMeshTransform,
     /// Matrix arithmetic produced a non-finite result.
@@ -77,8 +79,78 @@ pub fn evaluate_joint_palette(
     skin: &ImportedSkin,
     mesh_node_index: usize,
 ) -> Result<Vec<[[f32; 4]; 4]>, JointPaletteEvaluationError> {
+    validate_inputs(nodes, local_transforms, skin, mesh_node_index)?;
+
+    let mut globals = vec![None; nodes.len()];
+    for start in 0..nodes.len() {
+        if globals[start].is_some() {
+            continue;
+        }
+
+        let mut chain = Vec::new();
+        let mut current = start;
+        while globals[current].is_none() {
+            chain.push(current);
+            match nodes[current].parent_index {
+                Some(parent) => {
+                    if chain.contains(&parent) {
+                        return Err(Error::HierarchyCycle { node_index: parent });
+                    }
+                    current = parent;
+                }
+                None => break,
+            }
+        }
+
+        while let Some(node_index) = chain.pop() {
+            let local = local_transforms[node_index];
+            let global = if let Some(parent_index) = nodes[node_index].parent_index {
+                let parent_global = globals[parent_index]
+                    .as_ref()
+                    .ok_or(Error::GlobalTransformUnavailable { node_index: parent_index })?;
+                multiply(parent_global, &local)
+            } else {
+                local
+            };
+            if !matrix_is_finite(&global) {
+                return Err(Error::NonFiniteResult);
+            }
+            globals[node_index] = Some(global);
+        }
+    }
+
+    let mesh_global = globals[mesh_node_index]
+        .as_ref()
+        .ok_or(Error::GlobalTransformUnavailable { node_index: mesh_node_index })?;
+    let inverse_mesh = inverse(mesh_global).ok_or(Error::SingularMeshTransform)?;
+
+    skin.joints
+        .iter()
+        .zip(&skin.inverse_bind_matrices)
+        .map(|(&joint_node_index, inverse_bind)| {
+            let joint_global = globals[joint_node_index]
+                .as_ref()
+                .ok_or(Error::GlobalTransformUnavailable { node_index: joint_node_index })?;
+            let mesh_local_joint = multiply(&inverse_mesh, joint_global);
+            let palette_matrix = multiply(&mesh_local_joint, inverse_bind);
+            if matrix_is_finite(&palette_matrix) {
+                Ok(palette_matrix)
+            } else {
+                Err(Error::NonFiniteResult)
+            }
+        })
+        .collect()
+}
+
+fn validate_inputs(
+    nodes: &[ImportedNode],
+    local_transforms: &[[[f32; 4]; 4]],
+    skin: &ImportedSkin,
+    mesh_node_index: usize,
+) -> Result<(), JointPaletteEvaluationError> {
     use JointPaletteEvaluationError as Error;
 
+    
     if local_transforms.len() != nodes.len() {
         return Err(Error::LocalTransformCountMismatch {
             expected: nodes.len(),
@@ -140,68 +212,7 @@ pub fn evaluate_joint_palette(
             });
         }
     }
-
-    let mut globals = vec![None; nodes.len()];
-    for start in 0..nodes.len() {
-        if globals[start].is_some() {
-            continue;
-        }
-
-        let mut chain = Vec::new();
-        let mut current = start;
-        while globals[current].is_none() {
-            chain.push(current);
-            match nodes[current].parent_index {
-                Some(parent) => {
-                    if chain.contains(&parent) {
-                        return Err(Error::HierarchyCycle { node_index: parent });
-                    }
-                    current = parent;
-                }
-                None => break,
-            }
-        }
-
-        while let Some(node_index) = chain.pop() {
-            let local = local_transforms[node_index];
-            let global = if let Some(parent_index) = nodes[node_index].parent_index {
-                multiply(
-                    globals[parent_index]
-                        .as_ref()
-                        .expect("parent resolved before child"),
-                    &local,
-                )
-            } else {
-                local
-            };
-            if !matrix_is_finite(&global) {
-                return Err(Error::NonFiniteResult);
-            }
-            globals[node_index] = Some(global);
-        }
-    }
-
-    let mesh_global = globals[mesh_node_index]
-        .as_ref()
-        .expect("all node globals are resolved");
-    let inverse_mesh = inverse(mesh_global).ok_or(Error::SingularMeshTransform)?;
-
-    skin.joints
-        .iter()
-        .zip(&skin.inverse_bind_matrices)
-        .map(|(&joint_node_index, inverse_bind)| {
-            let joint_global = globals[joint_node_index]
-                .as_ref()
-                .expect("all node globals are resolved");
-            let mesh_local_joint = multiply(&inverse_mesh, joint_global);
-            let palette_matrix = multiply(&mesh_local_joint, inverse_bind);
-            if matrix_is_finite(&palette_matrix) {
-                Ok(palette_matrix)
-            } else {
-                Err(Error::NonFiniteResult)
-            }
-        })
-        .collect()
+    Ok(())
 }
 
 fn matrix_is_finite(matrix: &[[f32; 4]; 4]) -> bool {
@@ -261,7 +272,13 @@ fn inverse(matrix: &[[f32; 4]; 4]) -> Option<[[f32; 4]; 4]> {
     let mut result = [[0.0_f32; 4]; 4];
     for row in 0..4 {
         for column in 0..4 {
-            let value = augmented[row][column + 4] as f32;
+            let wide_value = augmented[row][column + 4];
+            if !wide_value.is_finite() || wide_value.abs() > f64::from(f32::MAX) {
+                return None;
+            }
+            // The explicit range check above makes this narrowing conversion safe.
+            #[allow(clippy::cast_possible_truncation)]
+            let value = wide_value as f32;
             if !value.is_finite() {
                 return None;
             }
