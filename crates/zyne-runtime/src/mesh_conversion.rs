@@ -14,6 +14,8 @@ pub enum PrimitiveMeshError {
         expected: usize,
         actual: usize,
     },
+    /// Joint indices and weights must either both be present or both be absent.
+    MissingJointInfluencePair,
     /// The resulting renderer-facing mesh failed validation.
     Mesh(MeshError),
 }
@@ -29,6 +31,9 @@ impl fmt::Display for PrimitiveMeshError {
                 formatter,
                 "glTF primitive {attribute} count is {actual}, expected {expected}"
             ),
+            Self::MissingJointInfluencePair => {
+                formatter.write_str("glTF primitive joint indices and weights must be paired")
+            }
             Self::Mesh(error) => write!(formatter, "invalid render mesh: {error}"),
         }
     }
@@ -37,7 +42,7 @@ impl fmt::Display for PrimitiveMeshError {
 impl std::error::Error for PrimitiveMeshError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::AttributeCountMismatch { .. } => None,
+            Self::AttributeCountMismatch { .. } | Self::MissingJointInfluencePair => None,
             Self::Mesh(error) => Some(error),
         }
     }
@@ -84,6 +89,22 @@ pub fn imported_primitive_to_mesh_data(
         }
     }
 
+    match (&primitive.joint_indices, &primitive.joint_weights) {
+        (Some(indices), Some(weights)) => {
+            for (attribute, actual) in [("JOINTS_0/1", indices.len()), ("WEIGHTS_0/1", weights.len())] {
+                if actual != vertex_count {
+                    return Err(PrimitiveMeshError::AttributeCountMismatch {
+                        attribute,
+                        expected: vertex_count,
+                        actual,
+                    });
+                }
+            }
+        }
+        (None, None) => {}
+        _ => return Err(PrimitiveMeshError::MissingJointInfluencePair),
+    }
+
     let normals = primitive.resolved_normals();
     let vertices = primitive
         .positions
@@ -95,7 +116,16 @@ pub fn imported_primitive_to_mesh_data(
                 .tex_coords_0
                 .as_ref()
                 .map_or([0.0, 0.0], |coordinates| coordinates[index]);
+            let joint_indices = primitive
+                .joint_indices
+                .as_ref()
+                .map_or([0; 8], |values| values[index]);
+            let joint_weights = primitive
+                .joint_weights
+                .as_ref()
+                .map_or([0.0; 8], |values| values[index]);
             MeshVertex::new(position, [1.0; 3], uv, normals[index])
+                .with_joint_influences(joint_indices, joint_weights)
         })
         .collect();
 
@@ -155,6 +185,49 @@ mod tests {
             mesh.vertices()
                 .iter()
                 .all(|vertex| { vertex.uv.iter().all(|coordinate| coordinate.abs() < 1.0e-6) })
+        );
+    }
+
+    #[test]
+    fn preserves_all_eight_joint_influences_during_mesh_conversion() {
+        let mut primitive = triangle();
+        primitive.joint_indices = Some(vec![[7, 6, 5, 4, 3, 2, 1, 0]; 3]);
+        primitive.joint_weights = Some(vec![[0.05, 0.1, 0.15, 0.2, 0.1, 0.1, 0.15, 0.15]; 3]);
+
+        let mesh = imported_primitive_to_mesh_data(&primitive)
+            .expect("skinned primitive should convert");
+
+        assert_eq!(mesh.vertices()[1].joint_indices, [7, 6, 5, 4, 3, 2, 1, 0]);
+        assert_eq!(
+            mesh.vertices()[1].joint_weights,
+            [0.05, 0.1, 0.15, 0.2, 0.1, 0.1, 0.15, 0.15]
+        );
+    }
+
+    #[test]
+    fn rejects_incomplete_joint_influence_pairs() {
+        let mut primitive = triangle();
+        primitive.joint_indices = Some(vec![[0; 8]; 3]);
+
+        assert_eq!(
+            imported_primitive_to_mesh_data(&primitive),
+            Err(PrimitiveMeshError::MissingJointInfluencePair)
+        );
+    }
+
+    #[test]
+    fn rejects_mismatched_joint_influence_counts() {
+        let mut primitive = triangle();
+        primitive.joint_indices = Some(vec![[0; 8]; 2]);
+        primitive.joint_weights = Some(vec![[1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]; 3]);
+
+        assert_eq!(
+            imported_primitive_to_mesh_data(&primitive),
+            Err(PrimitiveMeshError::AttributeCountMismatch {
+                attribute: "JOINTS_0/1",
+                expected: 3,
+                actual: 2,
+            })
         );
     }
 
