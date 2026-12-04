@@ -127,6 +127,7 @@ impl fmt::Display for JointPaletteError {
 
 impl Error for JointPaletteError {}
 
+#[allow(clippy::cast_possible_truncation)]
 fn inverse_transpose_3x3(matrix: [[f32; 4]; 4]) -> Option<[[f32; 4]; 3]> {
     let column = |index: usize| {
         [
@@ -171,7 +172,14 @@ fn inverse_transpose_3x3(matrix: [[f32; 4]; 4]) -> Option<[[f32; 4]; 3]> {
     let mut result = [[0.0_f32; 4]; 3];
     for (column_index, values) in columns.into_iter().enumerate() {
         for (output, value) in result[column_index].iter_mut().zip(values) {
-            *output = f32::try_from(value / divisor).ok()?;
+            let value = value / divisor;
+            if value.abs() > f64::from(f32::MAX) {
+                return None;
+            }
+            *output = value as f32;
+            if !output.is_finite() {
+                return None;
+            }
         }
     }
     Some(result)
