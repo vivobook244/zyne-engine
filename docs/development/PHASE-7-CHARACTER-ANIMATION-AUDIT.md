@@ -4,8 +4,8 @@
 **Date:** 2026-12-04  
 **Repository:** `vivobook244/zyne-engine` · **Branch:** `main`  
 **Original audit baseline:** `1cb2833ac0c528e7fdca7c5810c512333050128d`  
-**Current validation head:** `91f03ad1e00548fd3e3b801ec1e1e0a7c9df7c1d`  
-**Latest CI:** Rust CI #827 — SUCCESS on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/46837144134)).
+**Current validation head:** `9c7378a46cd85e82b426c8a6d3458b8a5e869b0d`  
+**Latest CI:** Rust CI #894 — SUCCESS on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47245721271)).
 
 This document preserves the original architecture findings below as historical baseline. The current checkpoint section records subsequent scene-hierarchy and skeletal-import implementation. It is not evidence that animation playback or GPU skinning is implemented.
 
@@ -131,5 +131,15 @@ Scope limitation: runtime scene-renderer extraction still consumes local `Transf
 - 7.2.6 final implementation/style commit: `f0e38f7`; final documentation/validation head `91f03ad` passed CI #873 and user local validation (304 passed, 0 failed, 2 ignored).
 - Next: 7.2.7 Animation Clip Import. Preserve source clip/sampler/channel identity, interpolation, key times/values, target nodes and paths; reject malformed or unsupported data explicitly.
 
-### 8.3 Current task — 7.2.7 Animation Clip Import
-Implementation is underway at code commit `cb60341`. The importer now models immutable animation clips/channels and reads translation, rotation, and scale tracks with LINEAR, STEP, and CUBICSPLINE interpolation. Regression coverage is present for the supported paths and malformed keyframe data. CI and user local validation remain pending. Keep playback state, pose evaluation, blending, joint-palette evaluation, GPU skinning, and renderer integration out of this import subphase. Stay on `main`; do not create a branch unless requested.
+### 8.3 Accepted task — 7.2.7 Animation Clip Import
+Phase 7.2.7 is accepted at validation head `9c7378a46cd85e82b426c8a6d3458b8a5e869b0d`.
+
+- CI #894 passed on Ubuntu and Windows.
+- User-confirmed Kali validation passed formatting, strict locked workspace Clippy, locked workspace tests (**307 passed, 0 failed, 2 ignored**), locked workspace check, and `git diff --check`; the working tree was clean and synchronized with `origin/main`.
+- The importer provides immutable, renderer-neutral animation clips/channels for translation, rotation, and scale with LINEAR, STEP, and CUBICSPLINE interpolation, preserving source identities and cubic tangents.
+- Unsupported morph-weight channels and malformed keyframe/accessor data fail explicitly.
+
+Deferred: runtime playback, pose evaluation, blending, joint-palette evaluation, skinning, GPU rendering, and hierarchy-aware scene-renderer extraction.
+
+### 8.4 Next task — Phase 7.3 Animation Runtime
+Design deterministic CPU-side clip sampling and pose evaluation. Define boundary sampling, looping, playback speed/state, shortest-path quaternion interpolation and normalization, and behavior for invalid or unsupported tracks. Produce renderer-neutral local poses first and cover sampling/evaluation without a window or GPU. Keep joint-palette evaluation and GPU skinning as later integration steps. Stay on `main`; do not create a branch unless requested.
