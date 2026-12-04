@@ -240,10 +240,14 @@ pub struct MeshVertex {
     pub color: [f32; 3],
     pub uv: [f32; 2],
     pub normal: [f32; 3],
+    /// Eight source joint indices, preserving glTF JOINTS_0 and JOINTS_1 order.
+    pub joint_indices: [u16; 8],
+    /// Eight corresponding normalized influence weights.
+    pub joint_weights: [f32; 8],
 }
 
 impl MeshVertex {
-    /// Creates a vertex. Attribute validation is performed by `MeshData::new`.
+    /// Creates an unskinned vertex. Attribute validation is performed by `MeshData::new`.
     #[must_use]
     pub const fn new(position: [f32; 3], color: [f32; 3], uv: [f32; 2], normal: [f32; 3]) -> Self {
         Self {
@@ -251,7 +255,21 @@ impl MeshVertex {
             color,
             uv,
             normal,
+            joint_indices: [0; 8],
+            joint_weights: [0.0; 8],
         }
+    }
+
+    /// Attaches eight joint influences while preserving their source order.
+    #[must_use]
+    pub const fn with_joint_influences(
+        mut self,
+        joint_indices: [u16; 8],
+        joint_weights: [f32; 8],
+    ) -> Self {
+        self.joint_indices = joint_indices;
+        self.joint_weights = joint_weights;
+        self
     }
 }
 
@@ -288,6 +306,14 @@ impl MeshData {
             validate_attribute(vertex.color, vertex_index, "color")?;
             validate_attribute(vertex.uv, vertex_index, "uv")?;
             validate_attribute(vertex.normal, vertex_index, "normal")?;
+            for (influence_index, weight) in vertex.joint_weights.iter().enumerate() {
+                if !weight.is_finite() || *weight < 0.0 {
+                    return Err(MeshError::InvalidJointWeight {
+                        vertex_index,
+                        influence_index,
+                    });
+                }
+            }
 
             let length_squared = vertex
                 .normal
@@ -366,6 +392,10 @@ pub enum MeshError {
         attribute: &'static str,
     },
     ZeroLengthNormal(usize),
+    InvalidJointWeight {
+        vertex_index: usize,
+        influence_index: usize,
+    },
 }
 
 impl fmt::Display for MeshError {
@@ -395,6 +425,13 @@ impl fmt::Display for MeshError {
                 formatter,
                 "mesh vertex {vertex_index} has a zero-length normal"
             ),
+            Self::InvalidJointWeight {
+                vertex_index,
+                influence_index,
+            } => write!(
+                formatter,
+                "mesh vertex {vertex_index} has an invalid joint weight at influence {influence_index}"
+            ),
         }
     }
 }
@@ -414,6 +451,45 @@ mod tests {
             ],
             vec![0, 1, 2],
         )
+    }
+
+    #[test]
+    fn preserves_eight_joint_influences_and_defaults_unskinned_vertices() {
+        let vertex = MeshVertex::new([0.0; 3], [1.0; 3], [0.0; 2], [0.0, 0.0, 1.0])
+            .with_joint_influences(
+                [3, 2, 1, 0, 7, 6, 5, 4],
+                [0.1, 0.2, 0.3, 0.4, 0.0, 0.0, 0.0, 0.0],
+            );
+
+        assert_eq!(vertex.joint_indices, [3, 2, 1, 0, 7, 6, 5, 4]);
+        assert_eq!(vertex.joint_weights, [0.1, 0.2, 0.3, 0.4, 0.0, 0.0, 0.0, 0.0]);
+
+        let unskinned = MeshVertex::new([0.0; 3], [1.0; 3], [0.0; 2], [0.0, 0.0, 1.0]);
+        assert_eq!(unskinned.joint_indices, [0; 8]);
+        assert_eq!(unskinned.joint_weights, [0.0; 8]);
+    }
+
+    #[test]
+    fn rejects_non_finite_and_negative_joint_weights() {
+        let (mut vertices, indices) = triangle();
+        vertices[1].joint_weights[3] = f32::NAN;
+        assert_eq!(
+            MeshData::new(vertices, indices),
+            Err(MeshError::InvalidJointWeight {
+                vertex_index: 1,
+                influence_index: 3,
+            })
+        );
+
+        let (mut vertices, indices) = triangle();
+        vertices[2].joint_weights[7] = -0.1;
+        assert_eq!(
+            MeshData::new(vertices, indices),
+            Err(MeshError::InvalidJointWeight {
+                vertex_index: 2,
+                influence_index: 7,
+            })
+        );
     }
 
     #[test]
