@@ -930,7 +930,7 @@ mod tests {
             let mut pipeline = CubePipeline::new(&device, &queue, target_format);
             let vertices = [
                 MeshVertex::new([-0.9, -0.9, 0.0], [1.0; 3], [0.0, 1.0], [0.0, 0.0, 1.0])
-                    .with_joint_influences([0; 8], [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
+                    .with_joint_influences([0, 0, 0, 0, 1, 0, 0, 0], [0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0]),
                 MeshVertex::new([0.9, -0.9, 0.0], [1.0; 3], [1.0, 1.0], [0.0, 0.0, 1.0])
                     .with_joint_influences([0; 8], [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
                 MeshVertex::new([0.0, 0.9, 0.0], [1.0; 3], [0.5, 0.0], [0.0, 0.0, 1.0])
@@ -968,13 +968,19 @@ mod tests {
             )
             .expect("solid red test texture should upload");
             let transforms = [Transform3d::identity()];
+            let identity_joint = [
+                [1.0, 0.0, 0.0, 0.0],
+                [0.0, 1.0, 0.0, 0.0],
+                [0.0, 0.0, 1.0, 0.0],
+                [0.0, 0.0, 0.0, 1.0],
+            ];
             let translated_joint = [
                 [1.0, 0.0, 0.0, 0.0],
                 [0.0, 1.0, 0.0, 0.0],
                 [0.0, 0.0, 1.0, 0.0],
-                [0.5, 0.0, 0.0, 1.0],
+                [1.0, 0.0, 0.0, 1.0],
             ];
-            let palette = crate::JointPalette::new(&[translated_joint])
+            let palette = crate::JointPalette::new(&[identity_joint, translated_joint])
                 .expect("headless skinning palette should be valid");
             let batch =
                 MeshRenderBatch::with_material_and_texture(&mesh, &transforms, &material, &texture)
