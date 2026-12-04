@@ -2,6 +2,7 @@
 //! Game projects should depend on this crate rather than renderer internals.
 
 mod animation;
+mod animation_playback;
 mod application;
 mod application_config;
 mod camera_controller;
@@ -15,6 +16,7 @@ mod scene_physics;
 mod scene_renderer;
 
 pub use animation::{AnimationSamplingError, SampledAnimationValue, sample_animation_channel};
+pub use animation_playback::{AnimationPlayback, AnimationPlaybackError};
 pub use application::Application;
 pub use application_config::ApplicationConfig;
 pub use camera_controller::OrbitCameraController;
