@@ -12,8 +12,10 @@ mod texture;
 
 pub use cache::{AssetCache, AssetCacheError, AssetCacheStatus, AssetState};
 pub use gltf_import::{
-    ImportError, ImportedAsset, ImportedImage, ImportedMesh, ImportedNode, ImportedPrimitive,
-    ImportedSkin, import_gltf,
+    AnimationInterpolation, AnimationTargetPath, ImportError, ImportedAnimation,
+    ImportedAnimationChannel, ImportedAnimationOutputs, ImportedAsset, ImportedImage,
+    ImportedMesh, ImportedNode, ImportedPrimitive, ImportedRotationKeyframe, ImportedSkin,
+    ImportedVector3Keyframe, import_gltf,
 };
 pub use material::{BlinnPhongMaterial, MaterialError};
 pub use texture::{TextureColorSpace, TextureData, TextureDataError};
