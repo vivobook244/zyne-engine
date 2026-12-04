@@ -940,7 +940,10 @@ mod tests {
                         [0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0],
                     ),
                 MeshVertex::new([0.0, 0.9, 0.0], [1.0; 3], [0.5, 0.0], [0.0, 0.0, 1.0])
-                    .with_joint_influences([0; 8], [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
+                    .with_joint_influences(
+                        [0, 0, 0, 0, 1, 0, 0, 0],
+                        [0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0],
+                    ),
             ];
             let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("ZYNE Headless Triangle Vertices"),
