@@ -1,6 +1,6 @@
 # Phase 7.4 — GPU Skeletal Skinning
 
-**Status:** 7.4.1 and 7.4.2 accepted; 7.4.3 next; 7.4.4 open  
+**Status:** 7.4.1 and 7.4.2 accepted; 7.4.3 implemented pending local/GPU validation; 7.4.4 open  
 **Checkpoint date:** 2026-12-04  
 **Branch:** `main`
 
@@ -14,7 +14,7 @@ Connect the imported glTF skin data and evaluated CPU animation pose to the rend
 |---|---|---|
 | 7.4.1 | CPU joint-palette evaluation | **ACCEPTED** |
 | 7.4.2 | Preserve joint influences through mesh conversion and GPU vertex layout | **ACCEPTED** |
-| 7.4.3 | GPU vertex skinning | **NEXT — NOT STARTED** |
+| 7.4.3 | GPU vertex skinning | **IMPLEMENTED — PENDING ACCEPTANCE** |
 | 7.4.4 | Hierarchy-aware animated renderer integration and visual validation | **OPEN** |
 
 ## 7.4.1 — CPU Joint-Palette Evaluation
@@ -61,27 +61,36 @@ Explicit scope limits:
 
 ## 7.4.3 — GPU Vertex Skinning
 
-**Status: NEXT — NOT STARTED**
+**Status: IMPLEMENTED — PENDING ACCEPTANCE (2026-12-04)**
 
-Design and implementation requirements:
-1. Inspect device limits and existing bind-group/pipeline layout conventions before choosing a palette transport.
-2. Define an explicit, bounded joint-palette capacity and deterministic behavior for out-of-range joint indices; do not silently read invalid palette entries.
-3. Upload per-skinned-instance palette data without breaking existing unskinned draw paths or material/lighting bindings.
-4. Apply weighted skin matrices to vertex positions and correctly transform normals. Define and test behavior for zero total weights, zero influences, and malformed/non-finite palette data.
-5. Keep the shadow vertex path consistent with the deformed position so animated characters cast matching shadows.
-6. Add CPU-side packing/layout tests and WGSL validation. Add headless GPU pixel/readback tests where the existing test harness supports them.
-7. Preserve all existing non-skinned rendering behavior and keep GPU resource ownership/lifetimes explicit.
+Implemented:
+- Added public JointPalette / JointPaletteError in crates/zyne-graphics/src/skinning.rs.
+- Palette capacity is explicitly bounded to **128 joints**. Construction rejects empty/oversized palettes, non-finite matrices, and singular linear transforms.
+- Precomputes inverse-transpose normal matrices per joint so non-uniform joint scale does not distort lighting.
+- Added a fixed WGSL-compatible storage layout (16-byte count header; 112 bytes per joint) and per-batch storage-buffer slots. Dynamic offsets honor the device's min_storage_buffer_offset_alignment; buffer growth checks device buffer/binding limits.
+- Added MeshRenderBatch::with_joint_palette. A palette is shared by all transforms in that batch; batches requiring different poses must be submitted separately.
+- basic_3d.wgsl consumes both four-wide influence sets (locations 11–14). It skips non-positive weights and out-of-range joint indices, renormalizes valid weights, and falls back to the original vertex when no valid influence remains.
+- Lit and shadow vertex entry points call the same skinning function, so their deformed positions follow the same palette.
+- Added CPU palette validation/layout tests and changed the ignored headless pixel-readback regression to verify a known translation using influences from both four-wide groups.
 
-Acceptance:
-- Shader consumes both four-wide influence sets (up to eight influences).
-- Joint palette upload and binding are validated against the declared capacity.
-- A deterministic known-pose fixture proves expected vertex deformation; malformed/out-of-range data cannot cause undefined indexing.
-- Main and shadow passes use equivalent skinned positions.
-- Existing unskinned renderer tests and showcases remain unchanged.
-- CI passes on Ubuntu and Windows; user runs the full Kali validation suite.
-- Physical-GPU visual review is required before claiming this alone completes animated rendering.
+Validation:
+- CI #961 succeeded on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47310285326)).
+- Both CI platforms passed formatting, strict Clippy, workspace tests (**347 passed, 0 failed, 2 ignored**), workspace check, and headless lifecycle smoke.
+- The GPU pixel-readback regression remains ignored by default because it requires a headless GPU adapter; CI success does not mean this GPU test executed.
+- User-confirmed Kali validation and explicit GPU readback are still pending.
 
-Do not add animation blending, state machines, IK, retargeting, or editor UI to this subphase.
+Acceptance still required:
+- Pull the current main and run the complete local validation suite.
+- Run the GPU regression explicitly on a GPU-capable host:
+  cargo test -p zyne-graphics headless_scene_pass_applies_joint_skinning_to_pixel_output -- --ignored --nocapture
+- Confirm the translated pixel appears at the expected readback location and the original center is no longer covered.
+- Keep the unskinned path and existing renderer regressions passing.
+
+Explicit scope limits:
+- Runtime scene extraction does not yet supply a distinct evaluated palette for each entity/skin instance.
+- All transforms inside one MeshRenderBatch share its palette.
+- No hierarchy-aware animated scene rendering or physical-GPU character showcase is claimed. Those remain 7.4.4 work.
+- Do not add animation blending, state machines, IK, retargeting, or editor UI to this subphase.
 
 ## 7.4.4 — Hierarchy-aware Animated Renderer Integration
 
@@ -95,4 +104,4 @@ Do not add animation blending, state machines, IK, retargeting, or editor UI to 
 
 ## Next action
 
-Begin 7.4.3 with a focused audit of the current render pipeline, bind-group layouts, draw batching, and shadow pass. Make the palette transport/capacity decision before changing shader interfaces.
+After 7.4.3 CI and local/GPU validation are accepted, begin 7.4.4 by connecting hierarchy-aware scene transforms and evaluated per-instance palettes to renderer submission.

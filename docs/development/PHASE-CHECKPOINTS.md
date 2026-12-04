@@ -240,35 +240,35 @@ Detailed tracker: [Phase 7.4 — GPU Skeletal Skinning](PHASE-7-4-GPU-SKELETAL-S
 
 ### 7.4.1 — CPU Joint-Palette Evaluation: ACCEPTED
 
-- Implemented `evaluate_joint_palette` in `crates/zyne-runtime/src/joint_palette.rs`.
-- Builds hierarchy-aware global transforms from the evaluated source-node-ordered local pose and returns mesh-local joint matrices in skin order: `inverse(global_mesh) * global_joint * inverse_bind`.
+- Implemented evaluate_joint_palette in crates/zyne-runtime/src/joint_palette.rs.
+- Builds hierarchy-aware global transforms from the evaluated source-node-ordered local pose and returns mesh-local joint matrices in skin order: inverse(global_mesh) * global_joint * inverse_bind.
 - Preserves affine matrices/shear and validates node hierarchy, skin references, inverse-bind counts, finite matrices/results, and singular mesh transforms.
 - CI #929 succeeded on Ubuntu and Windows.
-- User-confirmed Kali validation passed formatting, strict locked Clippy, workspace tests (**337 passed, 0 failed, 2 ignored**), workspace check, and diff check.
+- User-confirmed Kali validation passed with 337 tests passed, 0 failed, 2 ignored, plus formatting, strict Clippy, workspace check, and diff check.
 
 ### 7.4.2 — Preserve Joint Influences Through Mesh Conversion and GPU Vertex Layout: ACCEPTED
 
-- Final code validation head: `e60511da19ad219d2b2be5bdeb66a18d19d8d215`.
+- Final code validation head: e60511da19ad219d2b2be5bdeb66a18d19d8d215.
 - CI #938 succeeded on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47293510049)).
-- User-confirmed Kali validation passed `cargo fmt --all -- --check`, strict locked workspace Clippy, locked workspace tests (**343 passed, 0 failed, 2 ignored**), locked workspace check, and `git diff --check`.
-- Final local status was `## main...origin/main`; no uncommitted changes.
-- `MeshVertex` carries eight joint indices and weights; runtime mesh conversion preserves all influences and validates paired attributes/counts.
-- GPU vertex layout exposes joint indices/weights as two four-wide groups at locations 11–14. Existing mesh locations 0–3 and instance locations 4–10 remain stable. Unskinned vertices use zero influences.
-- Non-fatal Cargo workspace metadata warnings for `authors` and `repository` remain; strict Clippy passed.
-- The two ignored graphics tests require a headless GPU adapter; they are not failures.
-- Scope limit: the shader does not yet consume these attributes; no GPU palette upload/bind group or vertex deformation is claimed.
+- User-confirmed Kali validation passed with 343 tests passed, 0 failed, 2 ignored, plus formatting, strict locked workspace Clippy, workspace check, and diff check.
+- Eight joint influences survive runtime mesh conversion and are represented in the GPU vertex layout at locations 11–14; existing mesh and instance locations remain stable.
+- Explicitly not implemented in 7.4.2: GPU palette upload/binding, shader vertex deformation, hierarchy-aware animated renderer extraction, and animated visual acceptance.
 
-### 7.4.3 — GPU Vertex Skinning: NEXT
+### 7.4.3 — GPU Vertex Skinning: IMPLEMENTED — PENDING LOCAL/GPU ACCEPTANCE
 
-- Not started as of this checkpoint.
-- Audit render pipeline bind groups, draw batching, device limits, and shadow pass before selecting palette transport.
-- Define explicit palette capacity and safe invalid-index/zero-weight behavior.
-- Implement weighted position and normal skinning, with equivalent deformed positions in the shadow pass.
-- Preserve unskinned rendering and add deterministic CPU/layout/WGSL tests plus GPU readback coverage where supported.
-- CI and user local validation remain mandatory; physical-GPU visual acceptance is required before claiming animated rendering.
+- Implementation is on main; current code validation head before this documentation update: c6a51d98f5df7f027aca7bebf220120462d84c25.
+- Added public JointPalette and JointPaletteError; capacity is bounded to 128 joints. Empty, oversized, non-finite, and singular-normal-transform palettes are rejected.
+- Each joint stores its position matrix and inverse-transpose normal matrix. WGSL storage layout is covered by a CPU size-contract test.
+- Added aligned per-batch storage-buffer slots with device-limit checks and dynamic offsets. MeshRenderBatch::with_joint_palette attaches a palette shared by all transforms in that batch.
+- The vertex shader consumes both four-wide influence groups, skips invalid indices/non-positive weights, normalizes valid weights, and falls back to the original vertex if no valid influence remains.
+- Both vs_main and vs_shadow call the same skinning function.
+- Headless pixel-readback regression uses two joints and influences from both four-wide groups to verify a known translation. It remains ignored by default because a headless GPU adapter is required.
+- CI #961 succeeded on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47310285326)); both passed formatting, strict Clippy, workspace tests (**347 passed, 0 failed, 2 ignored**), workspace check, and headless lifecycle smoke.
+- User-confirmed Kali validation and explicit GPU readback remain pending. Do not mark 7.4.3 accepted until both pass.
 
 ### 7.4.4 — Hierarchy-aware Animated Renderer Integration: OPEN
 
 - Connect scene world transforms, evaluated pose, joint palette, mesh-node transform, and per-instance skin binding to renderer submission.
-- Validate multiple mesh instances/skin bindings and a physical-GPU animated-character showcase.
+- Ensure different animated instances do not accidentally share a palette; current 7.4.3 batch API shares one palette across that batch's transforms.
+- Validate animated geometry and matching shadows in a physical-GPU showcase.
 - Do not claim the complete animated rendering milestone until this integration is accepted.
