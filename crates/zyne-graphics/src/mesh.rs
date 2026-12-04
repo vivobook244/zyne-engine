@@ -2,6 +2,8 @@ use bytemuck::{Pod, Zeroable};
 use std::{error::Error, fmt};
 use zyne_math::Transform3d;
 
+use crate::skinning::JointPalette;
+
 /// An axis-aligned mesh bound in local or world space.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct MeshBounds {
@@ -144,6 +146,7 @@ pub struct MeshRenderBatch<'a> {
     transforms: &'a [Transform3d],
     material: Option<&'a GpuMaterial>,
     texture: Option<&'a super::texture::GpuTexture>,
+    joint_palette: Option<&'a JointPalette>,
 }
 
 impl<'a> MeshRenderBatch<'a> {
@@ -155,6 +158,7 @@ impl<'a> MeshRenderBatch<'a> {
             transforms,
             material: None,
             texture: None,
+            joint_palette: None,
         }
     }
 
@@ -170,6 +174,7 @@ impl<'a> MeshRenderBatch<'a> {
             transforms,
             material: Some(material),
             texture: None,
+            joint_palette: None,
         }
     }
 
@@ -185,6 +190,7 @@ impl<'a> MeshRenderBatch<'a> {
             transforms,
             material: None,
             texture: Some(texture),
+            joint_palette: None,
         }
     }
 
@@ -201,7 +207,24 @@ impl<'a> MeshRenderBatch<'a> {
             transforms,
             material: Some(material),
             texture: Some(texture),
+            joint_palette: None,
         }
+    }
+
+    /// Attaches a validated joint palette shared by every instance in this batch.
+    ///
+    /// A batch with multiple transforms uses the same pose for all of them.
+    /// Submit separate batches when instances require different poses.
+    #[must_use]
+    pub const fn with_joint_palette(mut self, palette: &'a JointPalette) -> Self {
+        self.joint_palette = Some(palette);
+        self
+    }
+
+    /// Returns the joint palette assigned to this batch, if any.
+    #[must_use]
+    pub const fn joint_palette(&self) -> Option<&'a JointPalette> {
+        self.joint_palette
     }
 
     /// Returns the GPU material assigned to this batch, if any.
