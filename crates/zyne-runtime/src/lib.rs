@@ -1,6 +1,7 @@
 //! Public runtime facade used by games built with ZYNE.
 //! Game projects should depend on this crate rather than renderer internals.
 
+mod animation;
 mod application;
 mod application_config;
 mod camera_controller;
@@ -13,6 +14,9 @@ mod scene_materials;
 mod scene_physics;
 mod scene_renderer;
 
+pub use animation::{
+    AnimationSamplingError, SampledAnimationValue, sample_animation_channel,
+};
 pub use application::Application;
 pub use application_config::ApplicationConfig;
 pub use camera_controller::OrbitCameraController;
