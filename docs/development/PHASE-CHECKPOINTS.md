@@ -28,7 +28,7 @@ This file is the compact historical index for tracing project progress across ev
 | 4 | Asset & Resource Pipeline | **PARTIAL — 4.1–4.4 complete; 4.5 partial** | [Phase 4 tracker](PHASE-4-ASSETS-RESOURCES.md) | 4.4 validation is recorded complete from user-reported local gates and CI #827. 4.5 persistence and most registry/cache resolution exist; explicit missing-mesh-reference reporting remains open. |
 | 5 | Materials, Lighting & Environment | **COMPLETED — 2026-12-01** | [Phase 5.5.1 HDR](PHASE-5-5-1-HDR-FOUNDATION.md), [5.5.2 tone mapping](PHASE-5-5-2-TONE-MAPPING.md), [5.5.3 exposure](PHASE-5-5-3-EXPOSURE-CONTROL.md), [5.5.4 material textures](PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md), [lighting/shadow closure](PHASE-5-LIGHTING-SHADOW-REGRESSION.md) | No remaining Phase 5 acceptance item reported open. User confirmed physical-GPU visual review passed for lighting balance, shadow placement/quality, HDR/ACES highlights, and resize stability. |
 | 6 | Physics & Collision | **COMPLETED — 2026-12-02** | [Phase 6 tracker](PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](PHASE-6-COLLISION-HARDENING-AUDIT.md) | Roadmap acceptance (collision and trigger detection) passed CI #826 and user-reported local validation/showcase review. Rigid-body dynamics and other documented non-goals remain deferred. |
-| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1 hierarchy core; 7.2.1–7.2.6 accepted; 7.2.7 in progress** | [Phase 7 architecture audit](PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](PHASE-7-2-SKELETAL-ASSET-IMPORT.md) | 7.2.7 animation clip import is underway; CI and local validation pending. Runtime pose evaluation, skinning, and animation playback remain deferred. |
+| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1 hierarchy core; 7.2.1–7.2.7 accepted** | [Phase 7 architecture audit](PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](PHASE-7-2-SKELETAL-ASSET-IMPORT.md) | Next: Phase 7.3 animation runtime. Runtime pose evaluation, skinning, hierarchy-aware renderer extraction, and animated visual acceptance remain open. |
 | 8 | Camera & Gameplay Framework | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 9 | Audio & Visual Effects | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 10 | ZYNE Studio | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
@@ -209,3 +209,15 @@ Detailed tracker: [Phase 7.2 — Skeletal Asset Import](PHASE-7-2-SKELETAL-ASSET
 - Regression coverage added for translation, rotation, scale, cubic tangents, invalid times, output count, and non-finite values.
 - CI has not run on this head and user local validation is pending. Do not close or ask the user to treat this as accepted until the workflow and local checks pass.
 - Deferred: playback, pose evaluation, blending, joint palettes, skinning, and GPU rendering.
+
+
+## Phase 7.2.7 final acceptance — 2026-12-04
+
+- Animation clip import is accepted at validation head `9c7378a46cd85e82b426c8a6d3458b8a5e869b0d`.
+- CI #894 succeeded on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47245721271)).
+- User-confirmed Kali validation passed formatting, strict locked workspace Clippy, locked workspace tests (**307 passed, 0 failed, 2 ignored**), locked workspace check, and `git diff --check`.
+- Local `main` was synchronized with `origin/main`; final working tree was clean.
+- Scope accepted: renderer-neutral glTF animation clip/channel import for translation, rotation, and scale with LINEAR, STEP, and CUBICSPLINE data, preserving source identity and cubic tangents; malformed data and unsupported morph-weight channels fail explicitly.
+- Deferred: runtime clip sampling/playback, pose evaluation, blending, joint-palette evaluation, skinning, GPU rendering, and hierarchy-aware scene-renderer extraction.
+
+Next: design and implement Phase 7.3 Animation Runtime as a separate CPU-side capability, with deterministic sampling and pose-evaluation tests.
