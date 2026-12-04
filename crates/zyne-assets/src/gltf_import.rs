@@ -484,7 +484,10 @@ impl ImportError {
                 reason,
             } => {
                 if let Some(channel_index) = channel_index {
-                    write!(formatter, "animation {animation_index} channel {channel_index}: {reason}")
+                    write!(
+                        formatter,
+                        "animation {animation_index} channel {channel_index}: {reason}"
+                    )
                 } else {
                     write!(formatter, "animation {animation_index}: {reason}")
                 }
@@ -1038,8 +1041,12 @@ fn import_vector3_keyframes(
     animation_index: usize,
     channel_index: usize,
 ) -> Result<Vec<ImportedVector3Keyframe>, ImportError> {
-    let expected =
-        expected_animation_output_count(interpolation, key_count, animation_index, channel_index)?;
+    let expected = expected_animation_output_count(
+        interpolation,
+        key_count,
+        animation_index,
+        channel_index,
+    )?;
     if values.len() != expected {
         return Err(animation_error(
             animation_index,
@@ -1566,7 +1573,6 @@ mod tests {
         }
     }
 
-
     fn append_f32s(buffer: &mut Vec<u8>, values: &[f32]) {
         for value in values {
             buffer.extend_from_slice(&value.to_le_bytes());
@@ -1837,7 +1843,6 @@ mod tests {
         assert_eq!(imported.nodes[1].local_transform[2][2], 4.0);
     }
 
-
     #[test]
     fn imports_animation_channels_and_preserves_source_sampler_identity() {
         let directory = TestDirectory::new();
@@ -1893,7 +1898,10 @@ mod tests {
         assert_eq!(translation.index, 0);
         assert_eq!(translation.sampler_index, 0);
         assert_eq!(translation.target_node_index, 0);
-        assert_eq!(translation.target_path, super::AnimationTargetPath::Translation);
+        assert_eq!(
+            translation.target_path,
+            super::AnimationTargetPath::Translation
+        );
         assert_eq!(translation.interpolation, super::AnimationInterpolation::Linear);
         assert_eq!(translation.key_times, [0.0, 1.0]);
         assert_eq!(
@@ -1915,7 +1923,10 @@ mod tests {
         let rotation = &animation.channels[1];
         assert_eq!(rotation.sampler_index, 1);
         assert_eq!(rotation.target_node_index, 1);
-        assert_eq!(rotation.target_path, super::AnimationTargetPath::Rotation);
+        assert_eq!(
+            rotation.target_path,
+            super::AnimationTargetPath::Rotation
+        );
         assert_eq!(rotation.interpolation, super::AnimationInterpolation::Step);
         assert_eq!(
             rotation.outputs,
