@@ -21,11 +21,55 @@ struct Vertex {
     color: [f32; 3],
     uv: [f32; 2],
     normal: [f32; 3],
+    joint_indices: [u16; 8],
+    joint_weights: [f32; 8],
 }
 
 impl Vertex {
-    const ATTRIBUTES: [wgpu::VertexAttribute; 4] =
-        wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Float32x3];
+    const ATTRIBUTES: [wgpu::VertexAttribute; 8] = [
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x3,
+            offset: std::mem::offset_of!(Self, position) as wgpu::BufferAddress,
+            shader_location: 0,
+        },
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x3,
+            offset: std::mem::offset_of!(Self, color) as wgpu::BufferAddress,
+            shader_location: 1,
+        },
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x2,
+            offset: std::mem::offset_of!(Self, uv) as wgpu::BufferAddress,
+            shader_location: 2,
+        },
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x3,
+            offset: std::mem::offset_of!(Self, normal) as wgpu::BufferAddress,
+            shader_location: 3,
+        },
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Uint16x4,
+            offset: std::mem::offset_of!(Self, joint_indices) as wgpu::BufferAddress,
+            shader_location: 11,
+        },
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x4,
+            offset: std::mem::offset_of!(Self, joint_weights) as wgpu::BufferAddress,
+            shader_location: 12,
+        },
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Uint16x4,
+            offset: (std::mem::offset_of!(Self, joint_indices)
+                + 4 * std::mem::size_of::<u16>()) as wgpu::BufferAddress,
+            shader_location: 13,
+        },
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x4,
+            offset: (std::mem::offset_of!(Self, joint_weights)
+                + 4 * std::mem::size_of::<f32>()) as wgpu::BufferAddress,
+            shader_location: 14,
+        },
+    ];
 
     const fn layout() -> wgpu::VertexBufferLayout<'static> {
         wgpu::VertexBufferLayout {
@@ -418,6 +462,8 @@ fn cube_vertices() -> [Vertex; 36] {
         color: [0.0; 3],
         uv: [0.0; 2],
         normal: [0.0, 0.0, 1.0],
+        joint_indices: [0; 8],
+        joint_weights: [0.0; 8],
     }; 36];
     let face_uvs = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
     let triangles = [0, 1, 2, 0, 2, 3];
@@ -429,6 +475,8 @@ fn cube_vertices() -> [Vertex; 36] {
                 color: *color,
                 uv: face_uvs[*triangle_corner],
                 normal: *normal,
+                joint_indices: [0; 8],
+                joint_weights: [0.0; 8],
             };
         }
     }
@@ -1800,6 +1848,36 @@ mod tests {
             vertices
                 .iter()
                 .all(|vertex| vertex.color.iter().all(|n| (0.0..=1.0).contains(n)))
+        );
+    }
+
+    #[test]
+    fn mesh_vertex_layout_preserves_two_joint_attribute_sets() {
+        use std::mem::{offset_of, size_of};
+
+        assert_eq!(size_of::<Vertex>(), size_of::<crate::MeshVertex>());
+        assert_eq!(Vertex::ATTRIBUTES.len(), 8);
+        assert_eq!(
+            Vertex::ATTRIBUTES.map(|attribute| attribute.shader_location),
+            [0, 1, 2, 3, 11, 12, 13, 14]
+        );
+        assert_eq!(
+            Vertex::ATTRIBUTES[4].offset,
+            u64::try_from(offset_of!(Vertex, joint_indices)).expect("offset fits")
+        );
+        assert_eq!(
+            Vertex::ATTRIBUTES[5].offset,
+            u64::try_from(offset_of!(Vertex, joint_weights)).expect("offset fits")
+        );
+        assert_eq!(
+            Vertex::ATTRIBUTES[6].offset,
+            u64::try_from(offset_of!(Vertex, joint_indices) + 4 * size_of::<u16>())
+                .expect("offset fits")
+        );
+        assert_eq!(
+            Vertex::ATTRIBUTES[7].offset,
+            u64::try_from(offset_of!(Vertex, joint_weights) + 4 * size_of::<f32>())
+                .expect("offset fits")
         );
     }
 
