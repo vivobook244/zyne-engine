@@ -191,8 +191,12 @@ mod tests {
         let mut scale = translation_channel(1, 0, vec![[2.0; 3]]);
         scale.target_path = AnimationTargetPath::Scale;
 
-        let pose = evaluate_local_pose(&base, &[translation_channel(0, 0, vec![[3.0; 3]]), scale], 0.0)
-            .expect("different properties should compose");
+        let pose = evaluate_local_pose(
+            &base,
+            &[translation_channel(0, 0, vec![[3.0; 3]]), scale],
+            0.0,
+        )
+        .expect("different properties should compose");
 
         assert_eq!(pose[0].translation(), [3.0; 3]);
         assert_eq!(pose[0].scale(), [2.0; 3]);
