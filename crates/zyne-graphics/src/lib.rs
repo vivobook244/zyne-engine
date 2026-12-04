@@ -8,6 +8,7 @@ mod material;
 mod mesh;
 mod pipeline;
 mod presentation;
+mod skinning;
 mod texture;
 
 pub use context::GraphicsContext;
@@ -18,6 +19,7 @@ pub use lighting::{
 };
 pub use material::MaterialData;
 pub use mesh::{GpuMaterial, GpuMesh, MeshData, MeshError, MeshRenderBatch, MeshVertex};
+pub use skinning::{JointPalette, JointPaletteError, MAX_JOINT_PALETTE_JOINTS};
 pub use texture::{GpuTexture, TextureColorSpace};
 
 /// Result of attempting to render one window frame.
