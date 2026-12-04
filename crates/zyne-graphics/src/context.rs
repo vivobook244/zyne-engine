@@ -930,9 +930,15 @@ mod tests {
             let mut pipeline = CubePipeline::new(&device, &queue, target_format);
             let vertices = [
                 MeshVertex::new([-0.9, -0.9, 0.0], [1.0; 3], [0.0, 1.0], [0.0, 0.0, 1.0])
-                    .with_joint_influences([0, 0, 0, 0, 1, 0, 0, 0], [0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0]),
+                    .with_joint_influences(
+                        [0, 0, 0, 0, 1, 0, 0, 0],
+                        [0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0],
+                    ),
                 MeshVertex::new([0.9, -0.9, 0.0], [1.0; 3], [1.0, 1.0], [0.0, 0.0, 1.0])
-                    .with_joint_influences([0; 8], [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
+                    .with_joint_influences(
+                        [0, 0, 0, 0, 1, 0, 0, 0],
+                        [0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0],
+                    ),
                 MeshVertex::new([0.0, 0.9, 0.0], [1.0; 3], [0.5, 0.0], [0.0, 0.0, 1.0])
                     .with_joint_influences([0; 8], [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
             ];
