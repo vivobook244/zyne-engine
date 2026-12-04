@@ -152,9 +152,7 @@ mod tests {
             target_path: AnimationTargetPath::Translation,
             interpolation: AnimationInterpolation::Linear,
             key_times: (0..values.len())
-                .map(|value| {
-                    f32::from(u16::try_from(value).expect("test key count fits in u16"))
-                })
+                .map(|value| f32::from(u16::try_from(value).expect("test key count fits in u16")))
                 .collect(),
             outputs: ImportedAnimationOutputs::Vector3(
                 values
