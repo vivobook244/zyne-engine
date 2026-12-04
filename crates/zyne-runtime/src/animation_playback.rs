@@ -185,8 +185,7 @@ impl AnimationPlayback {
             return Err(AnimationPlaybackError::NonFiniteResult);
         }
 
-        let normalized =
-            normalize_time_checked(candidate, self.duration_seconds, self.looping)?;
+        let normalized = normalize_time_checked(candidate, self.duration_seconds, self.looping)?;
         self.time_seconds = normalized;
         Ok(normalized)
     }
