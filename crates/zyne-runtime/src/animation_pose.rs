@@ -151,7 +151,11 @@ mod tests {
             target_node_index: node_index,
             target_path: AnimationTargetPath::Translation,
             interpolation: AnimationInterpolation::Linear,
-            key_times: (0..values.len()).map(|value| value as f32).collect(),
+            key_times: (0..values.len())
+                .map(|value| {
+                    f32::from(u16::try_from(value).expect("test key count fits in u16"))
+                })
+                .collect(),
             outputs: ImportedAnimationOutputs::Vector3(
                 values
                     .into_iter()
@@ -249,7 +253,7 @@ mod tests {
         let channel = translation_channel(0, 0, vec![[0.0; 3]]);
 
         assert!(matches!(
-            evaluate_local_pose(&base, &[channel.clone()], f32::NAN),
+            evaluate_local_pose(&base, std::slice::from_ref(&channel), f32::NAN),
             Err(LocalPoseEvaluationError::Sampling(
                 crate::AnimationSamplingError::NonFiniteSampleTime
             ))
