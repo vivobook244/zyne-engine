@@ -908,11 +908,7 @@ fn import_animation_channel(
         gltf::animation::Interpolation::Step => AnimationInterpolation::Step,
         gltf::animation::Interpolation::CubicSpline => AnimationInterpolation::CubicSpline,
     };
-    let reader = channel.reader(|buffer| {
-        buffers
-            .get(buffer.index())
-            .map(|data| data.0.as_slice())
-    });
+    let reader = channel.reader(|buffer| buffers.get(buffer.index()).map(|data| data.0.as_slice()));
     let key_times = reader
         .read_inputs()
         .ok_or_else(|| {
@@ -1009,17 +1005,16 @@ fn import_animation_outputs(
             channel_index,
         )
         .map(ImportedAnimationOutputs::Vector3),
-        (
-            AnimationTargetPath::Rotation,
-            gltf::animation::util::ReadOutputs::Rotations(values),
-        ) => import_rotation_keyframes(
-            values.into_f32().collect(),
-            interpolation,
-            key_count,
-            animation_index,
-            channel_index,
-        )
-        .map(ImportedAnimationOutputs::Rotation),
+        (AnimationTargetPath::Rotation, gltf::animation::util::ReadOutputs::Rotations(values)) => {
+            import_rotation_keyframes(
+                values.into_f32().collect(),
+                interpolation,
+                key_count,
+                animation_index,
+                channel_index,
+            )
+            .map(ImportedAnimationOutputs::Rotation)
+        }
         _ => Err(animation_error(
             animation_index,
             channel_index,
@@ -1055,12 +1050,8 @@ fn import_vector3_keyframes(
     animation_index: usize,
     channel_index: usize,
 ) -> Result<Vec<ImportedVector3Keyframe>, ImportError> {
-    let expected = expected_animation_output_count(
-        interpolation,
-        key_count,
-        animation_index,
-        channel_index,
-    )?;
+    let expected =
+        expected_animation_output_count(interpolation, key_count, animation_index, channel_index)?;
     if values.len() != expected {
         return Err(animation_error(
             animation_index,
@@ -1918,7 +1909,10 @@ mod tests {
             translation.target_path,
             super::AnimationTargetPath::Translation
         );
-        assert_eq!(translation.interpolation, super::AnimationInterpolation::Linear);
+        assert_eq!(
+            translation.interpolation,
+            super::AnimationInterpolation::Linear
+        );
         assert_eq!(translation.key_times, [0.0, 1.0]);
         assert_eq!(
             translation.outputs,
@@ -1939,10 +1933,7 @@ mod tests {
         let rotation = &animation.channels[1];
         assert_eq!(rotation.sampler_index, 1);
         assert_eq!(rotation.target_node_index, 1);
-        assert_eq!(
-            rotation.target_path,
-            super::AnimationTargetPath::Rotation
-        );
+        assert_eq!(rotation.target_path, super::AnimationTargetPath::Rotation);
         assert_eq!(rotation.interpolation, super::AnimationInterpolation::Step);
         assert_eq!(
             rotation.outputs,
@@ -1988,9 +1979,8 @@ mod tests {
         append_f32s(
             &mut bytes,
             &[
-                0.0, 1.0,
-                0.0, 0.0, 0.0, 1.0, 2.0, 3.0, 0.5, 0.0, 0.0,
-                0.0, 0.5, 0.0, 4.0, 5.0, 6.0, 0.0, 0.0, 0.5,
+                0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 2.0, 3.0, 0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 4.0, 5.0,
+                6.0, 0.0, 0.0, 0.5,
             ],
         );
         fs::write(directory.path("cubic.bin"), bytes)
@@ -2018,7 +2008,10 @@ mod tests {
         let imported = import_gltf(directory.path("cubic.gltf"))
             .expect("valid cubic spline animation should import");
         let channel = &imported.animations[0].channels[0];
-        assert_eq!(channel.interpolation, super::AnimationInterpolation::CubicSpline);
+        assert_eq!(
+            channel.interpolation,
+            super::AnimationInterpolation::CubicSpline
+        );
         let super::ImportedAnimationOutputs::Vector3(keys) = &channel.outputs else {
             panic!("translation channel should contain vector keyframes");
         };
