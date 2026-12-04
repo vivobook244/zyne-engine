@@ -8,8 +8,8 @@ use crate::lighting::{
     PointLightData, SpotLightData,
 };
 use crate::mesh::MeshBounds;
-use crate::texture::create_texture_bind_group_layout;
 use crate::skinning::JointPaletteGpu;
+use crate::texture::create_texture_bind_group_layout;
 
 const JOINT_PALETTE_BINDING_SIZE: u64 = std::mem::size_of::<JointPaletteGpu>() as u64;
 
