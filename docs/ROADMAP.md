@@ -36,7 +36,7 @@ The initial architecture audit and first collision/trigger slice are recorded in
 | 4 | Asset & Resource Pipeline | PARTIAL — 4.1–4.4 complete; 4.5 partial | [Phase 4 tracker](development/PHASE-4-ASSETS-RESOURCES.md); explicit missing-mesh-reference reporting remains open |
 | 5 | Materials, Lighting & Environment | **COMPLETED — 2026-12-01** | [Phase 5.5.4 tracker](development/PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md); [Phase 5 lighting/shadow closure](development/PHASE-5-LIGHTING-SHADOW-REGRESSION.md) |
 | 6 | Physics & Collision | **COMPLETED — 2026-12-02** | [Phase 6 tracker](development/PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](development/PHASE-6-COLLISION-HARDENING-AUDIT.md); CI #826 and user-reported Kali validation/showcase acceptance |
-| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1 hierarchy core and 7.2.1–7.2.6 import complete** | [Phase 7 architecture audit](development/PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](development/PHASE-7-2-SKELETAL-ASSET-IMPORT.md) |
+| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1 hierarchy core and 7.2.1–7.2.7 skeletal import complete** | [Phase 7 architecture audit](development/PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](development/PHASE-7-2-SKELETAL-ASSET-IMPORT.md) |
 | 8 | Camera & Gameplay Framework | PLANNED | Not started |
 | 9 | Audio & Visual Effects | PLANNED | Not started |
 | 10 | ZYNE Studio | PLANNED | Not started |
@@ -122,4 +122,6 @@ Scope note: renderer extraction still consumes local transforms. Hierarchy-aware
 
 Subphases 7.2.1–7.2.6 are complete. Phase 7.2.6 Skin Binding & Joint Index Validation passed CI #870 and final-head CI #873; user-confirmed local validation at `91f03ad` passed with 304 tests passed, 0 failed, 2 ignored. See [Phase 7.2 tracker](development/PHASE-7-2-SKELETAL-ASSET-IMPORT.md).
 
-**Current:** 7.2.7 — Animation Clip Import is in progress at code commit cb60341. The importer models and reads translation, rotation, and scale channels with LINEAR, STEP, and CUBICSPLINE interpolation, preserving cubic tangents and source indices. Regression tests are added; CI and user local validation are pending. Playback, pose evaluation, blending, skinning, and GPU work remain deferred.
+**Accepted checkpoint (2026-12-04):** Phase 7.2.7 — Animation Clip Import is complete at validation head `9c7378a46cd85e82b426c8a6d3458b8a5e869b0d`. CI #894 passed on Ubuntu and Windows; user-confirmed Kali validation passed with 307 tests passed, 0 failed, and 2 ignored, alongside formatting, strict Clippy, workspace check, and diff check. The importer preserves renderer-neutral translation, rotation, and scale channels with LINEAR, STEP, and CUBICSPLINE interpolation, including cubic tangents and source identities. Runtime playback, pose evaluation, blending, skinning, and GPU work remain deferred.
+
+**Next:** Phase 7.3 — Animation Runtime. Establish deterministic CPU-side clip sampling and pose evaluation before joint-palette generation or renderer/GPU integration.
