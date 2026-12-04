@@ -28,7 +28,7 @@ This file is the compact historical index for tracing project progress across ev
 | 4 | Asset & Resource Pipeline | **PARTIAL — 4.1–4.4 complete; 4.5 partial** | [Phase 4 tracker](PHASE-4-ASSETS-RESOURCES.md) | 4.4 validation is recorded complete from user-reported local gates and CI #827. 4.5 persistence and most registry/cache resolution exist; explicit missing-mesh-reference reporting remains open. |
 | 5 | Materials, Lighting & Environment | **COMPLETED — 2026-12-01** | [Phase 5.5.1 HDR](PHASE-5-5-1-HDR-FOUNDATION.md), [5.5.2 tone mapping](PHASE-5-5-2-TONE-MAPPING.md), [5.5.3 exposure](PHASE-5-5-3-EXPOSURE-CONTROL.md), [5.5.4 material textures](PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md), [lighting/shadow closure](PHASE-5-LIGHTING-SHADOW-REGRESSION.md) | No remaining Phase 5 acceptance item reported open. User confirmed physical-GPU visual review passed for lighting balance, shadow placement/quality, HDR/ACES highlights, and resize stability. |
 | 6 | Physics & Collision | **COMPLETED — 2026-12-02** | [Phase 6 tracker](PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](PHASE-6-COLLISION-HARDENING-AUDIT.md) | Roadmap acceptance (collision and trigger detection) passed CI #826 and user-reported local validation/showcase review. Rigid-body dynamics and other documented non-goals remain deferred. |
-| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1 hierarchy core; 7.2.1–7.2.7 accepted** | [Phase 7 architecture audit](PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](PHASE-7-2-SKELETAL-ASSET-IMPORT.md) | Next: Phase 7.3 animation runtime. Runtime pose evaluation, skinning, hierarchy-aware renderer extraction, and animated visual acceptance remain open. |
+| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1 hierarchy core; 7.2.1–7.2.7 and 7.3.1–7.3.3 accepted** | [Phase 7 architecture audit](PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](PHASE-7-2-SKELETAL-ASSET-IMPORT.md); [Phase 7.3 tracker](PHASE-7-3-ANIMATION-RUNTIME.md) | Next: Phase 7.4 joint-palette evaluation and GPU skeletal skinning. Hierarchy-aware renderer extraction, skinning, and animated visual acceptance remain open. |
 | 8 | Camera & Gameplay Framework | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 9 | Audio & Visual Effects | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 10 | ZYNE Studio | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
@@ -221,3 +221,14 @@ Detailed tracker: [Phase 7.2 — Skeletal Asset Import](PHASE-7-2-SKELETAL-ASSET
 - Deferred: runtime clip sampling/playback, pose evaluation, blending, joint-palette evaluation, skinning, GPU rendering, and hierarchy-aware scene-renderer extraction.
 
 Next: design and implement Phase 7.3 Animation Runtime as a separate CPU-side capability, with deterministic sampling and pose-evaluation tests.
+
+
+## Phase 7.3 Animation Runtime — final acceptance (2026-12-04)
+
+- Detailed tracker: [Phase 7.3 — Animation Runtime](PHASE-7-3-ANIMATION-RUNTIME.md).
+- Final validation head: `6b5b71a56bd555d07f2c7ffb9307e8a3f4a1ee14`.
+- CI #918 succeeded on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47277305793)).
+- User-confirmed Kali validation passed formatting, strict locked workspace Clippy, locked workspace tests (**330 passed, 0 failed, 2 ignored**), locked workspace check, and `git diff --check`; working tree clean and synchronized with `origin/main`.
+- Accepted scope: 7.3.1 deterministic channel sampling (STEP/LINEAR/CUBICSPLINE), 7.3.2 independent playback state, and 7.3.3 sparse local pose evaluation over source-node-ordered base poses.
+- Explicitly deferred: hierarchy-aware renderer extraction, joint-palette evaluation, CPU/GPU skinning, animation blending/state machine, and animated visual showcase.
+- Next: Phase 7.4 — begin with joint-palette design/evaluation and audit renderer transform extraction/vertex layout before GPU shader integration. Preserve unskinned rendering and require physical-GPU visual validation before claiming animated rendering.
