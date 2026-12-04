@@ -17,6 +17,8 @@ pub struct ImportedAsset {
     pub nodes: Vec<ImportedNode>,
     /// Skin definitions in source-document order.
     pub skins: Vec<ImportedSkin>,
+    /// Animation clips in source-document order.
+    pub animations: Vec<ImportedAnimation>,
 }
 
 /// A glTF node with its local transform and source hierarchy references.
@@ -51,6 +53,75 @@ pub struct ImportedSkin {
     pub skeleton_root: Option<usize>,
     /// Inverse bind matrices in joint order and column-major layout.
     pub inverse_bind_matrices: Vec<[[f32; 4]; 4]>,
+}
+
+/// An immutable glTF animation clip with source identity and channel order.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ImportedAnimation {
+    /// Source-document animation index.
+    pub index: usize,
+    /// Optional source name.
+    pub name: Option<String>,
+    /// Animated channels in source order.
+    pub channels: Vec<ImportedAnimationChannel>,
+}
+
+/// A channel targeting one node property through a source sampler.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ImportedAnimationChannel {
+    /// Source channel index within the animation.
+    pub index: usize,
+    /// Source sampler index within the animation.
+    pub sampler_index: usize,
+    /// Source node index targeted by this channel.
+    pub target_node_index: usize,
+    /// Node property targeted by this channel.
+    pub target_path: AnimationTargetPath,
+    /// Interpolation mode from the source sampler.
+    pub interpolation: AnimationInterpolation,
+    /// Input key times in seconds, in source order.
+    pub key_times: Vec<f32>,
+    /// Typed output values in key-time order.
+    pub outputs: ImportedAnimationOutputs,
+}
+
+/// A supported node property animation target.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AnimationTargetPath {
+    Translation,
+    Rotation,
+    Scale,
+}
+
+/// A glTF sampler interpolation mode.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AnimationInterpolation {
+    Linear,
+    Step,
+    CubicSpline,
+}
+
+/// Typed animation output values. Translation and scale share the same vector shape.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ImportedAnimationOutputs {
+    Vector3(Vec<ImportedVector3Keyframe>),
+    Rotation(Vec<ImportedRotationKeyframe>),
+}
+
+/// A vector keyframe. Cubic spline channels retain both source tangents.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ImportedVector3Keyframe {
+    pub in_tangent: Option<[f32; 3]>,
+    pub value: [f32; 3],
+    pub out_tangent: Option<[f32; 3]>,
+}
+
+/// A quaternion keyframe. Cubic spline channels retain both source tangents.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ImportedRotationKeyframe {
+    pub in_tangent: Option<[f32; 4]>,
+    pub value: [f32; 4],
+    pub out_tangent: Option<[f32; 4]>,
 }
 
 /// A source mesh and its primitive list.
@@ -286,6 +357,12 @@ pub enum ImportError {
         element_index: usize,
         component_index: usize,
     },
+    /// Animation channel data is malformed or uses an unsupported target.
+    InvalidAnimationData {
+        animation_index: usize,
+        channel_index: Option<usize>,
+        reason: &'static str,
+    },
     /// An inverse-bind matrix contains NaN or infinity.
     NonFiniteInverseBindMatrix {
         skin_index: usize,
@@ -401,6 +478,17 @@ impl ImportError {
                 formatter,
                 "skin {skin_index} declares inverse-bind matrices but their data cannot be read"
             ),
+            Self::InvalidAnimationData {
+                animation_index,
+                channel_index,
+                reason,
+            } => {
+                if let Some(channel_index) = channel_index {
+                    write!(formatter, "animation {animation_index} channel {channel_index}: {reason}")
+                } else {
+                    write!(formatter, "animation {animation_index}: {reason}")
+                }
+            }
             // All skin-specific variants are formatted by fmt_skin_error above.
             _ => unreachable!("skin import errors are formatted before the general match"),
         }
@@ -530,6 +618,7 @@ pub fn import_gltf(path: impl AsRef<Path>) -> Result<ImportedAsset, ImportError>
 
     let nodes = import_nodes(&document)?;
     let skins = import_skins(&document, &buffers)?;
+    let animations = import_animations(&document, &buffers, nodes.len())?;
     let meshes = import_meshes(&document, &buffers)?;
     validate_skin_references(&nodes, &skins)?;
     validate_skin_bindings(&nodes, &skins, &meshes)?;
@@ -539,6 +628,7 @@ pub fn import_gltf(path: impl AsRef<Path>) -> Result<ImportedAsset, ImportError>
         images: import_images(&document, images)?,
         nodes,
         skins,
+        animations,
     })
 }
 
@@ -732,7 +822,305 @@ fn import_skins(
         .collect()
 }
 
-const fn identity_matrix() -> [[f32; 4]; 4] {
+const 
+fn import_animations(
+    document: &gltf::Document,
+    buffers: &[gltf::buffer::Data],
+    node_count: usize,
+) -> Result<Vec<ImportedAnimation>, ImportError> {
+    document
+        .animations()
+        .map(|animation| import_animation(&animation, buffers, node_count))
+        .collect()
+}
+
+fn import_animation(
+    animation: &gltf::animation::Animation<'_>,
+    buffers: &[gltf::buffer::Data],
+    node_count: usize,
+) -> Result<ImportedAnimation, ImportError> {
+    let index = animation.index();
+    let channels = animation
+        .channels()
+        .map(|channel| import_animation_channel(&channel, buffers, node_count, index))
+        .collect::<Result<Vec<_>, _>>()?;
+    if channels.is_empty() {
+        return Err(ImportError::InvalidAnimationData {
+            animation_index: index,
+            channel_index: None,
+            reason: "animation contains no channels",
+        });
+    }
+    Ok(ImportedAnimation {
+        index,
+        name: animation.name().map(str::to_owned),
+        channels,
+    })
+}
+
+fn import_animation_channel(
+    channel: &gltf::animation::Channel<'_>,
+    buffers: &[gltf::buffer::Data],
+    node_count: usize,
+    animation_index: usize,
+) -> Result<ImportedAnimationChannel, ImportError> {
+    let channel_index = channel.index();
+    let sampler = channel.sampler();
+    let target = channel.target();
+    let target_node_index = target.node().index();
+    if target_node_index >= node_count {
+        return Err(animation_error(
+            animation_index,
+            channel_index,
+            "target node index is outside the imported node list",
+        ));
+    }
+    let target_path = match target.property() {
+        gltf::animation::Property::Translation => AnimationTargetPath::Translation,
+        gltf::animation::Property::Rotation => AnimationTargetPath::Rotation,
+        gltf::animation::Property::Scale => AnimationTargetPath::Scale,
+        gltf::animation::Property::MorphTargetWeights => {
+            return Err(animation_error(
+                animation_index,
+                channel_index,
+                "morph target weight channels are not supported",
+            ));
+        }
+    };
+    let interpolation = match sampler.interpolation() {
+        gltf::animation::Interpolation::Linear => AnimationInterpolation::Linear,
+        gltf::animation::Interpolation::Step => AnimationInterpolation::Step,
+        gltf::animation::Interpolation::CubicSpline => AnimationInterpolation::CubicSpline,
+    };
+    let reader = channel.reader(|buffer| {
+        buffers
+            .get(buffer.index())
+            .map(|data| data.0.as_slice())
+    });
+    let key_times = reader
+        .read_inputs()
+        .ok_or_else(|| {
+            animation_error(
+                animation_index,
+                channel_index,
+                "input key-time data cannot be read",
+            )
+        })?
+        .collect::<Vec<_>>();
+    validate_animation_times(&key_times, interpolation, animation_index, channel_index)?;
+    let source_outputs = reader.read_outputs().ok_or_else(|| {
+        animation_error(
+            animation_index,
+            channel_index,
+            "output keyframe data cannot be read",
+        )
+    })?;
+    let outputs = import_animation_outputs(
+        source_outputs,
+        target_path,
+        interpolation,
+        key_times.len(),
+        animation_index,
+        channel_index,
+    )?;
+    Ok(ImportedAnimationChannel {
+        index: channel_index,
+        sampler_index: sampler.index(),
+        target_node_index,
+        target_path,
+        interpolation,
+        key_times,
+        outputs,
+    })
+}
+
+fn animation_error(
+    animation_index: usize,
+    channel_index: usize,
+    reason: &'static str,
+) -> ImportError {
+    ImportError::InvalidAnimationData {
+        animation_index,
+        channel_index: Some(channel_index),
+        reason,
+    }
+}
+
+fn validate_animation_times(
+    key_times: &[f32],
+    interpolation: AnimationInterpolation,
+    animation_index: usize,
+    channel_index: usize,
+) -> Result<(), ImportError> {
+    if key_times.is_empty()
+        || key_times.iter().any(|time| !time.is_finite())
+        || key_times.windows(2).any(|pair| pair[1] <= pair[0])
+    {
+        return Err(animation_error(
+            animation_index,
+            channel_index,
+            "key times must be non-empty, finite, and strictly increasing",
+        ));
+    }
+    if interpolation == AnimationInterpolation::CubicSpline && key_times.len() < 2 {
+        return Err(animation_error(
+            animation_index,
+            channel_index,
+            "CUBICSPLINE requires at least two keyframes",
+        ));
+    }
+    Ok(())
+}
+
+fn import_animation_outputs(
+    source: gltf::animation::util::ReadOutputs<'_>,
+    target_path: AnimationTargetPath,
+    interpolation: AnimationInterpolation,
+    key_count: usize,
+    animation_index: usize,
+    channel_index: usize,
+) -> Result<ImportedAnimationOutputs, ImportError> {
+    match (target_path, source) {
+        (
+            AnimationTargetPath::Translation | AnimationTargetPath::Scale,
+            gltf::animation::util::ReadOutputs::Translations(values)
+            | gltf::animation::util::ReadOutputs::Scales(values),
+        ) => import_vector3_keyframes(
+            values.collect(),
+            interpolation,
+            key_count,
+            animation_index,
+            channel_index,
+        )
+        .map(ImportedAnimationOutputs::Vector3),
+        (
+            AnimationTargetPath::Rotation,
+            gltf::animation::util::ReadOutputs::Rotations(values),
+        ) => import_rotation_keyframes(
+            values.into_f32().collect(),
+            interpolation,
+            key_count,
+            animation_index,
+            channel_index,
+        )
+        .map(ImportedAnimationOutputs::Rotation),
+        _ => Err(animation_error(
+            animation_index,
+            channel_index,
+            "output accessor shape does not match the channel target",
+        )),
+    }
+}
+
+fn expected_animation_output_count(
+    interpolation: AnimationInterpolation,
+    key_count: usize,
+    animation_index: usize,
+    channel_index: usize,
+) -> Result<usize, ImportError> {
+    let multiplier = if interpolation == AnimationInterpolation::CubicSpline {
+        3
+    } else {
+        1
+    };
+    key_count.checked_mul(multiplier).ok_or_else(|| {
+        animation_error(
+            animation_index,
+            channel_index,
+            "expected output element count overflows usize",
+        )
+    })
+}
+
+fn import_vector3_keyframes(
+    values: Vec<[f32; 3]>,
+    interpolation: AnimationInterpolation,
+    key_count: usize,
+    animation_index: usize,
+    channel_index: usize,
+) -> Result<Vec<ImportedVector3Keyframe>, ImportError> {
+    let expected =
+        expected_animation_output_count(interpolation, key_count, animation_index, channel_index)?;
+    if values.len() != expected {
+        return Err(animation_error(
+            animation_index,
+            channel_index,
+            "VEC3 output count does not match interpolation and input key count",
+        ));
+    }
+    if values.iter().flatten().any(|value| !value.is_finite()) {
+        return Err(animation_error(
+            animation_index,
+            channel_index,
+            "VEC3 output contains a non-finite value",
+        ));
+    }
+    if interpolation == AnimationInterpolation::CubicSpline {
+        Ok(values
+            .chunks_exact(3)
+            .map(|key| ImportedVector3Keyframe {
+                in_tangent: Some(key[0]),
+                value: key[1],
+                out_tangent: Some(key[2]),
+            })
+            .collect())
+    } else {
+        Ok(values
+            .into_iter()
+            .map(|value| ImportedVector3Keyframe {
+                in_tangent: None,
+                value,
+                out_tangent: None,
+            })
+            .collect())
+    }
+}
+
+fn import_rotation_keyframes(
+    values: Vec<[f32; 4]>,
+    interpolation: AnimationInterpolation,
+    key_count: usize,
+    animation_index: usize,
+    channel_index: usize,
+) -> Result<Vec<ImportedRotationKeyframe>, ImportError> {
+    let expected =
+        expected_animation_output_count(interpolation, key_count, animation_index, channel_index)?;
+    if values.len() != expected {
+        return Err(animation_error(
+            animation_index,
+            channel_index,
+            "VEC4 output count does not match interpolation and input key count",
+        ));
+    }
+    if values.iter().flatten().any(|value| !value.is_finite()) {
+        return Err(animation_error(
+            animation_index,
+            channel_index,
+            "VEC4 output contains a non-finite value",
+        ));
+    }
+    if interpolation == AnimationInterpolation::CubicSpline {
+        Ok(values
+            .chunks_exact(3)
+            .map(|key| ImportedRotationKeyframe {
+                in_tangent: Some(key[0]),
+                value: key[1],
+                out_tangent: Some(key[2]),
+            })
+            .collect())
+    } else {
+        Ok(values
+            .into_iter()
+            .map(|value| ImportedRotationKeyframe {
+                in_tangent: None,
+                value,
+                out_tangent: None,
+            })
+            .collect())
+    }
+}
+
+fn identity_matrix() -> [[f32; 4]; 4] {
     [
         [1.0, 0.0, 0.0, 0.0],
         [0.0, 1.0, 0.0, 0.0],
