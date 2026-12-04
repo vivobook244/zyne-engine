@@ -122,4 +122,4 @@ Scope note: renderer extraction still consumes local transforms. Hierarchy-aware
 
 Subphases 7.2.1–7.2.6 are complete. Phase 7.2.6 Skin Binding & Joint Index Validation passed CI #870 and final-head CI #873; user-confirmed local validation at `91f03ad` passed with 304 tests passed, 0 failed, 2 ignored. See [Phase 7.2 tracker](development/PHASE-7-2-SKELETAL-ASSET-IMPORT.md).
 
-**Next:** 7.2.7 — Animation Clip Import. Import immutable glTF clip/sampler/channel data, preserve interpolation, key times/values, target source nodes and target paths, and explicitly reject malformed or unsupported forms. Playback, pose evaluation, blending, skinning, and GPU work remain deferred.
+**Current:** 7.2.7 — Animation Clip Import is in progress at code commit cb60341. The importer models and reads translation, rotation, and scale channels with LINEAR, STEP, and CUBICSPLINE interpolation, preserving cubic tangents and source indices. Regression tests are added; CI and user local validation are pending. Playback, pose evaluation, blending, skinning, and GPU work remain deferred.
