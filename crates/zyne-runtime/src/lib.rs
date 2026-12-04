@@ -3,6 +3,7 @@
 
 mod animation;
 mod animation_playback;
+mod animation_pose;
 mod application;
 mod application_config;
 mod camera_controller;
@@ -17,6 +18,7 @@ mod scene_renderer;
 
 pub use animation::{AnimationSamplingError, SampledAnimationValue, sample_animation_channel};
 pub use animation_playback::{AnimationPlayback, AnimationPlaybackError};
+pub use animation_pose::{LocalPoseEvaluationError, evaluate_local_pose};
 pub use application::Application;
 pub use application_config::ApplicationConfig;
 pub use camera_controller::OrbitCameraController;
