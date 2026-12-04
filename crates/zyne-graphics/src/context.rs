@@ -968,13 +968,12 @@ mod tests {
             )
             .expect("solid red test texture should upload");
             let transforms = [Transform3d::identity()];
-            let mut translated_joint = [
+            let translated_joint = [
                 [1.0, 0.0, 0.0, 0.0],
                 [0.0, 1.0, 0.0, 0.0],
                 [0.0, 0.0, 1.0, 0.0],
                 [0.5, 0.0, 0.0, 1.0],
             ];
-            translated_joint[3][0] = 0.5;
             let palette = crate::JointPalette::new(&[translated_joint])
                 .expect("headless skinning palette should be valid");
             let batch = MeshRenderBatch::with_material_and_texture(
