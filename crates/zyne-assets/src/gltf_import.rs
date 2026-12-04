@@ -88,39 +88,53 @@ pub struct ImportedAnimationChannel {
 /// A supported node property animation target.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AnimationTargetPath {
+    /// Local translation vector.
     Translation,
+    /// Local rotation quaternion.
     Rotation,
+    /// Local scale vector.
     Scale,
 }
 
 /// A glTF sampler interpolation mode.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AnimationInterpolation {
+    /// Linear interpolation between keyframes.
     Linear,
+    /// Hold the previous keyframe until the next key time.
     Step,
+    /// Cubic spline interpolation with per-key in/out tangents.
     CubicSpline,
 }
 
 /// Typed animation output values. Translation and scale share the same vector shape.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ImportedAnimationOutputs {
+    /// Translation or scale vector keyframes.
     Vector3(Vec<ImportedVector3Keyframe>),
+    /// Rotation quaternion keyframes.
     Rotation(Vec<ImportedRotationKeyframe>),
 }
 
 /// A vector keyframe. Cubic spline channels retain both source tangents.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ImportedVector3Keyframe {
+    /// Incoming cubic-spline tangent, absent for linear and step interpolation.
     pub in_tangent: Option<[f32; 3]>,
+    /// Translation or scale value at this key time.
     pub value: [f32; 3],
+    /// Outgoing cubic-spline tangent, absent for linear and step interpolation.
     pub out_tangent: Option<[f32; 3]>,
 }
 
 /// A quaternion keyframe. Cubic spline channels retain both source tangents.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ImportedRotationKeyframe {
+    /// Incoming cubic-spline tangent, absent for linear and step interpolation.
     pub in_tangent: Option<[f32; 4]>,
+    /// Rotation quaternion at this key time.
     pub value: [f32; 4],
+    /// Outgoing cubic-spline tangent, absent for linear and step interpolation.
     pub out_tangent: Option<[f32; 4]>,
 }
 
