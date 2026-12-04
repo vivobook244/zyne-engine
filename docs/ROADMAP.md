@@ -1,6 +1,6 @@
 # ZYNE Development Roadmap
 
-**Last reconciled:** 2026-12-02  
+**Last reconciled:** 2026-12-04  
 **Repository:** `vivobook244/zyne-engine`  
 **Active branch:** `main`  
 **Documentation update:** Phase 5 remains closed. Phase 6 collision/trigger detection and kinematic showcase acceptance are complete as of 2026-12-02. CI #826 succeeded on Ubuntu and Windows; the user confirmed all six local acceptance checks and supplied runtime logs showing solid/trigger transitions and resize handling.
@@ -23,7 +23,7 @@ Runtime checks also passed for mouse orbit/zoom, lighting on the three showcase 
 
 **Phase 6 — Physics & Collision: COMPLETED (2026-12-02).**
 
-The initial architecture audit and first collision/trigger slice are recorded in [Phase 6 — Physics & Collision](development/PHASE-6-PHYSICS-COLLISION.md). Baseline commit `5528787` passed CI #776 on Ubuntu and Windows; the user also reported all local Kali gates passing (261 tests passed, 0 failed, 2 ignored). Collision filtering and deterministic sweep-and-prune were subsequently validated. The completed scope includes validated AABB geometry, persistent solid/trigger colliders, deterministic overlap transitions, fixed-tick runtime integration, backward-compatible collision filtering, deterministic X-axis sweep-and-prune, and bounded kinematic solid movement. CI #826 succeeded on Ubuntu and Windows at `12c2c55`; the user confirmed all six local acceptance checks and supplied showcase logs demonstrating solid-contact and trigger Enter/Exit transitions, normal shutdown, and resize handling. Camera-relative movement and the collision showcase scenarios were also user-validated. Rigid-body dynamics, gravity, impulse response, mesh collision, general dynamic-body CCD, and a full character controller remain deferred rather than being implied by this phase's completion. The next active phase is Phase 7 — Character & Animation.
+The initial architecture audit and first collision/trigger slice are recorded in [Phase 6 — Physics & Collision](development/PHASE-6-PHYSICS-COLLISION.md). Baseline commit `5528787` passed CI #776 on Ubuntu and Windows; the user also reported all local Kali gates passing (261 tests passed, 0 failed, 2 ignored). Collision filtering and deterministic sweep-and-prune were subsequently validated. The completed scope includes validated AABB geometry, persistent solid/trigger colliders, deterministic overlap transitions, fixed-tick runtime integration, backward-compatible collision filtering, deterministic X-axis sweep-and-prune, and bounded kinematic solid movement. CI #826 succeeded on Ubuntu and Windows at `12c2c55`; the user confirmed all six local acceptance checks and supplied showcase logs demonstrating solid-contact and trigger Enter/Exit transitions, normal shutdown, and resize handling. Camera-relative movement and the collision showcase scenarios were also user-validated. Rigid-body dynamics, gravity, impulse response, mesh collision, general dynamic-body CCD, and a full character controller remain deferred rather than being implied by this phase's completion. The next active phase is Phase 7 — Character & Animation. The Phase 7.1 scene hierarchy core and Phase 7.2.1–7.2.6 skeletal import work have since been implemented; see the current checkpoints below.
 
 ## Phase status index
 
@@ -36,7 +36,7 @@ The initial architecture audit and first collision/trigger slice are recorded in
 | 4 | Asset & Resource Pipeline | PARTIAL — 4.1–4.4 complete; 4.5 partial | [Phase 4 tracker](development/PHASE-4-ASSETS-RESOURCES.md); explicit missing-mesh-reference reporting remains open |
 | 5 | Materials, Lighting & Environment | **COMPLETED — 2026-12-01** | [Phase 5.5.4 tracker](development/PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md); [Phase 5 lighting/shadow closure](development/PHASE-5-LIGHTING-SHADOW-REGRESSION.md) |
 | 6 | Physics & Collision | **COMPLETED — 2026-12-02** | [Phase 6 tracker](development/PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](development/PHASE-6-COLLISION-HARDENING-AUDIT.md); CI #826 and user-reported Kali validation/showcase acceptance |
-| 7 | Character & Animation | PLANNED — architecture audited | [Phase 7 architecture audit](development/PHASE-7-CHARACTER-ANIMATION-AUDIT.md); implementation not started |
+| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1 hierarchy core and 7.2.1–7.2.6 import complete** | [Phase 7 architecture audit](development/PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](development/PHASE-7-2-SKELETAL-ASSET-IMPORT.md) |
 | 8 | Camera & Gameplay Framework | PLANNED | Not started |
 | 9 | Audio & Visual Effects | PLANNED | Not started |
 | 10 | ZYNE Studio | PLANNED | Not started |
@@ -103,3 +103,23 @@ Never mark a phase COMPLETED while required acceptance items remain unchecked. K
 ## Phase 7 kickoff — architecture audit (2026-12-02)
 
 The Phase 7 architecture audit is recorded in [Phase 7 — Character & Animation Architecture Audit](development/PHASE-7-CHARACTER-ANIMATION-AUDIT.md). The current scene has persistent entity IDs and local transforms but no parent-child hierarchy or world-transform propagation. The glTF importer exposes mesh primitives and images only; skeletons, joint influences, and animation clips are not imported. The audit proposes a renderer-neutral asset/pose pipeline and matrix-valued world transforms to preserve shear from composed transforms. Phase 4.4 validation is recorded complete from user-reported local gates and CI #827. Phase 4.5 has persistent resource references and most registry/cache resolution, but missing mesh registry references still need explicit errors. Phase 1.5 desktop smoke evidence remains separately pending and is not a blocker for architecture work.
+
+
+## Phase 7 current implementation checkpoint — 2026-12-04
+
+### 7.1 — Architecture & Scene Hierarchy core
+
+The scene hierarchy data/API foundation is implemented on `main`:
+- Persistent parent IDs in scene documents, with backward-compatible defaults for older documents.
+- KeepLocal parent assignment, missing-parent and cycle validation, deterministic child enumeration, and subtree despawn.
+- Parent-first world-matrix composition using column-major matrices, preserving shear from composed transforms.
+- Regression tests cover persistence, hierarchy validity, subtree lifecycle, ancestor transform propagation, and shear.
+- Implementation commits include `7ac097b` and `62caf7f`. Final validation head `91f03ad` passed CI #873 on Ubuntu and Windows; user-confirmed Kali validation passed with 304 passed, 0 failed, 2 ignored, plus formatting, strict Clippy, workspace check, and diff check.
+
+Scope note: renderer extraction still consumes local transforms. Hierarchy-aware visual rendering is not claimed complete and must be integrated before a hierarchy-dependent showcase.
+
+### 7.2 — Skeletal Asset Import
+
+Subphases 7.2.1–7.2.6 are complete. Phase 7.2.6 Skin Binding & Joint Index Validation passed CI #870 and final-head CI #873; user-confirmed local validation at `91f03ad` passed with 304 tests passed, 0 failed, 2 ignored. See [Phase 7.2 tracker](development/PHASE-7-2-SKELETAL-ASSET-IMPORT.md).
+
+**Next:** 7.2.7 — Animation Clip Import. Import immutable glTF clip/sampler/channel data, preserve interpolation, key times/values, target source nodes and target paths, and explicitly reject malformed or unsupported forms. Playback, pose evaluation, blending, skinning, and GPU work remain deferred.
