@@ -326,12 +326,6 @@ impl fmt::Display for ImportedModelBindingError {
 
 impl std::error::Error for ImportedModelBindingError {}
 
-impl From<ImportedModelBindingError> for ImportedModelBindingError {
-    fn from(error: ImportedModelBindingError) -> Self {
-        error
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use zyne_assets::{
