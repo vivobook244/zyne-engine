@@ -495,6 +495,43 @@ impl SceneMeshRenderer {
         self.meshes.is_empty()
     }
 
+    /// Synchronizes imported primitive meshes and renders their bound instances.
+    ///
+    /// This convenience entry point enforces the required upload-before-submit
+    /// ordering. It returns the number of newly uploaded or refreshed primitive
+    /// meshes together with the rendered frame outcome. Material and texture
+    /// resources must already be synchronized when entity assignments use them.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a primitive mesh cannot be synchronized, an imported
+    /// model instance cannot be resolved, a referenced GPU material/texture is
+    /// unavailable, or the graphics backend cannot render the frame.
+    #[allow(clippy::too_many_arguments)]
+    pub fn sync_and_render_imported_models(
+        &mut self,
+        materials: &SceneMaterialRenderer,
+        graphics: &mut GraphicsContext,
+        scene: &Scene,
+        imported_assets: &HashMap<ResourceId, ImportedAsset>,
+        bindings: &ImportedModelBindingRegistry,
+        poses: &ImportedModelPoseRegistry,
+        mesh_cache: &AssetCache<MeshData>,
+        camera: Option<&Camera3d>,
+    ) -> Result<(usize, FrameOutcome), SceneRenderError> {
+        let uploaded = self.sync_imported_model_meshes(graphics, scene, bindings, mesh_cache)?;
+        let outcome = self.render_imported_models(
+            materials,
+            graphics,
+            scene,
+            imported_assets,
+            bindings,
+            poses,
+            camera,
+        )?;
+        Ok((uploaded, outcome))
+    }
+
     /// Renders imported model instances using their independent evaluated poses.
     ///
     /// Imported assets are keyed by their model resource ID. Each bound entity is
