@@ -330,7 +330,7 @@ impl SceneMeshRenderer {
     /// Uploads converted primitive meshes referenced by active imported-model bindings.
     ///
     /// Imported primitive mesh IDs are not ordinary scene mesh references, so
-    /// they must be synchronized explicitly before calling render_imported_models.
+    /// they must be synchronized explicitly before calling `render_imported_models`.
     /// Shared primitive resources are uploaded only once, even when multiple
     /// entities reference the same imported model.
     ///
