@@ -742,7 +742,13 @@ mod tests {
         assert_eq!(draws[0].primitive_mesh_resource_id(), mesh_id);
         assert_eq!(draws[0].source_primitive_index(), 0);
         assert_eq!(draws[0].node_global_transform(), &identity);
-        assert_eq!(draws[0].joint_palette(), Some(&[identity][..]));
+        let identity_palette = [
+            [1.0, 0.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [0.0, 0.0, 0.0, 1.0],
+        ];
+        assert_eq!(draws[0].joint_palette(), Some(&[identity_palette][..]));
     }
 
     #[test]
@@ -756,6 +762,8 @@ mod tests {
             [0.0, 0.0, 1.0, 0.0],
             [0.0, 0.0, 0.0, 1.0],
         ];
+        let mut second_primitive = primitive();
+        second_primitive.index = 1;
         let imported = ImportedAsset {
             nodes: vec![ImportedNode {
                 index: 0,
@@ -769,7 +777,7 @@ mod tests {
             meshes: vec![ImportedMesh {
                 index: 0,
                 name: None,
-                primitives: vec![primitive(), primitive()],
+                primitives: vec![primitive(), second_primitive],
             }],
             ..ImportedAsset::default()
         };
