@@ -779,7 +779,8 @@ mod tests {
         let first_mesh = ResourceId::new();
         let second_mesh = ResourceId::new();
         let binding = ImportedModelInstanceBinding::new(
-            entity_id, model_id,
+            entity_id,
+            model_id,
             vec![ImportedModelNodeBinding::new(
                 0,
                 0,
