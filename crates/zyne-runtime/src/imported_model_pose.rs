@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use zyne_assets::{ImportedAnimation, ImportedAsset, ImportedAnimationChannel};
+use zyne_assets::{ImportedAnimation, ImportedAnimationChannel, ImportedAsset};
 use zyne_math::Transform3d;
 
 use crate::{LocalPoseEvaluationError, evaluate_local_pose};
@@ -17,9 +17,16 @@ pub struct ImportedModelPose {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ImportedModelPoseError {
     /// Imported node indices do not match their source-order array positions.
-    NodeIndexMismatch { array_index: usize, node_index: usize },
+    NodeIndexMismatch {
+        array_index: usize,
+        node_index: usize,
+    },
     /// An animation channel references a node outside the imported asset.
-    TargetNodeOutOfRange { channel_index: usize, node_index: usize, node_count: usize },
+    TargetNodeOutOfRange {
+        channel_index: usize,
+        node_index: usize,
+        node_count: usize,
+    },
     /// An animated base matrix is not a finite affine transform.
     InvalidBaseMatrix { node_index: usize },
     /// An animated base matrix contains shear and cannot be represented by glTF TRS channels.
@@ -109,7 +116,9 @@ impl ImportedModelPose {
             }
         }
 
-        Ok(Self { local_transforms: evaluated })
+        Ok(Self {
+            local_transforms: evaluated,
+        })
     }
 
     /// Returns all local matrices in imported source-node order.
@@ -138,7 +147,10 @@ fn matrix_to_transform(
         [matrix[2][0], matrix[2][1], matrix[2][2]],
     ];
     let mut scales = columns.map(|column| dot(column, column).sqrt());
-    if scales.iter().any(|scale| !scale.is_finite() || *scale <= 1.0e-7) {
+    if scales
+        .iter()
+        .any(|scale| !scale.is_finite() || *scale <= 1.0e-7)
+    {
         return Err(ImportedModelPoseError::SingularBaseTransform { node_index });
     }
     for axis in 0..3 {
@@ -164,12 +176,8 @@ fn matrix_to_transform(
     }
 
     let rotation = quaternion_from_columns(columns);
-    Transform3d::new(
-        [matrix[3][0], matrix[3][1], matrix[3][2]],
-        rotation,
-        scales,
-    )
-    .map_err(|_| ImportedModelPoseError::InvalidBaseMatrix { node_index })
+    Transform3d::new([matrix[3][0], matrix[3][1], matrix[3][2]], rotation, scales)
+        .map_err(|_| ImportedModelPoseError::InvalidBaseMatrix { node_index })
 }
 
 fn dot(left: [f32; 3], right: [f32; 3]) -> f32 {
@@ -250,7 +258,10 @@ mod tests {
     }
 
     fn asset(nodes: Vec<ImportedNode>) -> ImportedAsset {
-        ImportedAsset { nodes, ..ImportedAsset::default() }
+        ImportedAsset {
+            nodes,
+            ..ImportedAsset::default()
+        }
     }
 
     #[test]
@@ -276,9 +287,17 @@ mod tests {
         ];
         let imported = asset(vec![node(0, shear)]);
         let pose = ImportedModelPose::bind_pose(&imported).expect("bind pose");
-        let evaluated = pose.evaluate(&imported, &ImportedAnimation {
-            index: 0, name: None, channels: Vec::new(),
-        }, 0.0).expect("empty clip preserves base");
+        let evaluated = pose
+            .evaluate(
+                &imported,
+                &ImportedAnimation {
+                    index: 0,
+                    name: None,
+                    channels: Vec::new(),
+                },
+                0.0,
+            )
+            .expect("empty clip preserves base");
         assert_eq!(evaluated.local_transforms(), &[shear]);
         assert_eq!(pose.local_transforms(), &[shear]);
     }
@@ -308,7 +327,9 @@ mod tests {
                 interpolation: AnimationInterpolation::Linear,
                 key_times: vec![0.0],
                 outputs: ImportedAnimationOutputs::Vector3(vec![ImportedVector3Keyframe {
-                    in_tangent: None, value: [1.0, 0.0, 0.0], out_tangent: None,
+                    in_tangent: None,
+                    value: [1.0, 0.0, 0.0],
+                    out_tangent: None,
                 }]),
             }],
         };
