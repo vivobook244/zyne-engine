@@ -26,11 +26,11 @@ pub use application::Application;
 pub use application_config::ApplicationConfig;
 pub use camera_controller::OrbitCameraController;
 pub use event_queue::EventQueue;
-pub use imported_model_pose::{ImportedModelPose, ImportedModelPoseError};
 pub use imported_model_binding::{
     ImportedModelBindingError, ImportedModelBindingRegistry, ImportedModelInstanceBinding,
     ImportedModelNodeBinding,
 };
+pub use imported_model_pose::{ImportedModelPose, ImportedModelPoseError};
 pub use joint_palette::{JointPaletteEvaluationError, evaluate_joint_palette};
 pub use mesh_conversion::{PrimitiveMeshError, imported_primitive_to_mesh_data};
 pub use scene_assets::{
