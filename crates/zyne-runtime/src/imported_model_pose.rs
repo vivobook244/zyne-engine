@@ -1,9 +1,11 @@
 //! Matrix-preserving per-instance pose snapshots for imported glTF models.
 
+use std::collections::HashMap;
 use std::fmt;
 
 use zyne_assets::{ImportedAnimation, ImportedAsset};
 use zyne_math::Transform3d;
+use zyne_scene::SceneEntityId;
 
 use crate::{LocalPoseEvaluationError, evaluate_local_pose};
 
@@ -136,6 +138,123 @@ impl ImportedModelPose {
     #[must_use]
     pub fn local_transforms(&self) -> &[[[f32; 4]; 4]] {
         &self.local_transforms
+    }
+}
+
+
+/// Registry of independent imported-model pose snapshots keyed by scene entity.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ImportedModelPoseRegistry {
+    by_entity: HashMap<SceneEntityId, ImportedModelPose>,
+}
+
+/// Errors produced while managing per-entity imported model poses.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ImportedModelPoseRegistryError {
+    /// The entity already owns a pose snapshot.
+    EntityAlreadyRegistered { entity_id: SceneEntityId },
+    /// The entity has no pose snapshot to evaluate.
+    EntityNotRegistered { entity_id: SceneEntityId },
+    /// Creating or evaluating a pose failed.
+    Pose(ImportedModelPoseError),
+}
+
+impl fmt::Display for ImportedModelPoseRegistryError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "imported model pose registry failed: {self:?}")
+    }
+}
+
+impl std::error::Error for ImportedModelPoseRegistryError {}
+
+impl ImportedModelPoseRegistry {
+    /// Creates an empty per-entity pose registry.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Registers an entity with an exact copy of the imported bind pose.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the entity is already registered or the imported
+    /// node indices are not in source order.
+    pub fn register_bind_pose(
+        &mut self,
+        entity_id: SceneEntityId,
+        asset: &ImportedAsset,
+    ) -> Result<(), ImportedModelPoseRegistryError> {
+        if self.by_entity.contains_key(&entity_id) {
+            return Err(ImportedModelPoseRegistryError::EntityAlreadyRegistered { entity_id });
+        }
+        let pose = ImportedModelPose::bind_pose(asset)
+            .map_err(ImportedModelPoseRegistryError::Pose)?;
+        self.by_entity.insert(entity_id, pose);
+        Ok(())
+    }
+
+    /// Inserts a prepared pose snapshot for an entity that is not registered.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the entity already has a pose snapshot.
+    pub fn insert(
+        &mut self,
+        entity_id: SceneEntityId,
+        pose: ImportedModelPose,
+    ) -> Result<(), ImportedModelPoseRegistryError> {
+        if self.by_entity.contains_key(&entity_id) {
+            return Err(ImportedModelPoseRegistryError::EntityAlreadyRegistered { entity_id });
+        }
+        self.by_entity.insert(entity_id, pose);
+        Ok(())
+    }
+
+    /// Returns an entity's current pose snapshot.
+    #[must_use]
+    pub fn get(&self, entity_id: SceneEntityId) -> Option<&ImportedModelPose> {
+        self.by_entity.get(&entity_id)
+    }
+
+    /// Evaluates and commits a new pose only when the complete evaluation succeeds.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the entity is not registered or animation evaluation
+    /// fails. On failure, the entity's previous pose remains unchanged.
+    pub fn evaluate(
+        &mut self,
+        entity_id: SceneEntityId,
+        asset: &ImportedAsset,
+        animation: &ImportedAnimation,
+        time_seconds: f32,
+    ) -> Result<(), ImportedModelPoseRegistryError> {
+        let current = self.by_entity.get(&entity_id).ok_or(
+            ImportedModelPoseRegistryError::EntityNotRegistered { entity_id },
+        )?;
+        let evaluated = current
+            .evaluate(asset, animation, time_seconds)
+            .map_err(ImportedModelPoseRegistryError::Pose)?;
+        self.by_entity.insert(entity_id, evaluated);
+        Ok(())
+    }
+
+    /// Removes and returns an entity's pose snapshot.
+    pub fn remove(&mut self, entity_id: SceneEntityId) -> Option<ImportedModelPose> {
+        self.by_entity.remove(&entity_id)
+    }
+
+    /// Returns the number of registered entity poses.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.by_entity.len()
+    }
+
+    /// Returns whether no entity poses are registered.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.by_entity.is_empty()
     }
 }
 
@@ -311,6 +430,99 @@ mod tests {
             .expect("empty clip preserves base");
         assert_eq!(evaluated.local_transforms(), &[shear]);
         assert_eq!(pose.local_transforms(), &[shear]);
+    }
+
+    #[test]
+    fn registry_keeps_shared_model_instances_on_independent_animation_poses() {
+        use zyne_assets::{
+            AnimationInterpolation, AnimationTargetPath, ImportedAnimationChannel,
+            ImportedAnimationOutputs, ImportedVector3Keyframe,
+        };
+        use zyne_scene::SceneEntityId;
+
+        fn translation_clip(x: f32) -> ImportedAnimation {
+            ImportedAnimation {
+                index: 0,
+                name: None,
+                channels: vec![ImportedAnimationChannel {
+                    index: 0,
+                    sampler_index: 0,
+                    target_node_index: 0,
+                    target_path: AnimationTargetPath::Translation,
+                    interpolation: AnimationInterpolation::Linear,
+                    key_times: vec![0.0],
+                    outputs: ImportedAnimationOutputs::Vector3(vec![ImportedVector3Keyframe {
+                        in_tangent: None,
+                        value: [x, 0.0, 0.0],
+                        out_tangent: None,
+                    }]),
+                }],
+            }
+        }
+
+        let identity = [
+            [1.0, 0.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [0.0, 0.0, 0.0, 1.0],
+        ];
+        let imported = asset(vec![node(0, identity)]);
+        let first = SceneEntityId::new();
+        let second = SceneEntityId::new();
+        let mut registry = super::ImportedModelPoseRegistry::new();
+        registry.register_bind_pose(first, &imported).unwrap();
+        registry.register_bind_pose(second, &imported).unwrap();
+
+        registry
+            .evaluate(first, &imported, &translation_clip(3.0), 0.0)
+            .unwrap();
+        registry
+            .evaluate(second, &imported, &translation_clip(8.0), 0.0)
+            .unwrap();
+
+        assert_eq!(registry.get(first).unwrap().local_transforms()[0][3][0], 3.0);
+        assert_eq!(registry.get(second).unwrap().local_transforms()[0][3][0], 8.0);
+    }
+
+    #[test]
+    fn registry_keeps_previous_pose_when_animation_evaluation_fails() {
+        use zyne_assets::{
+            AnimationInterpolation, AnimationTargetPath, ImportedAnimationChannel,
+            ImportedAnimationOutputs, ImportedVector3Keyframe,
+        };
+        use zyne_scene::SceneEntityId;
+
+        let identity = [
+            [1.0, 0.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [0.0, 0.0, 0.0, 1.0],
+        ];
+        let imported = asset(vec![node(0, identity)]);
+        let entity = SceneEntityId::new();
+        let mut registry = super::ImportedModelPoseRegistry::new();
+        registry.register_bind_pose(entity, &imported).unwrap();
+        let before = registry.get(entity).unwrap().clone();
+        let invalid = ImportedAnimation {
+            index: 0,
+            name: None,
+            channels: vec![ImportedAnimationChannel {
+                index: 4,
+                sampler_index: 0,
+                target_node_index: 9,
+                target_path: AnimationTargetPath::Translation,
+                interpolation: AnimationInterpolation::Linear,
+                key_times: vec![0.0],
+                outputs: ImportedAnimationOutputs::Vector3(vec![ImportedVector3Keyframe {
+                    in_tangent: None,
+                    value: [1.0, 0.0, 0.0],
+                    out_tangent: None,
+                }]),
+            }],
+        };
+
+        assert!(registry.evaluate(entity, &imported, &invalid, 0.0).is_err());
+        assert_eq!(registry.get(entity), Some(&before));
     }
 
     #[test]
