@@ -674,22 +674,22 @@ fn encode_scene_passes(
     let batch_matrices = mesh_batches
         .filter(|batches| batches.iter().any(|batch| batch.matrices().is_some()))
         .map(|batches| {
-        batches
-            .iter()
-            .flat_map(|batch| {
-                batch.matrices().map_or_else(
-                    || {
-                        batch
-                            .transforms()
-                            .iter()
-                            .map(Transform3d::to_matrix)
-                            .collect::<Vec<_>>()
-                    },
-                    |matrices| matrices.to_vec(),
-                )
-            })
-            .collect::<Vec<_>>()
-    });
+            batches
+                .iter()
+                .flat_map(|batch| {
+                    batch.matrices().map_or_else(
+                        || {
+                            batch
+                                .transforms()
+                                .iter()
+                                .map(Transform3d::to_matrix)
+                                .collect::<Vec<_>>()
+                        },
+                        |matrices| matrices.to_vec(),
+                    )
+                })
+                .collect::<Vec<_>>()
+        });
     let frame_transforms = batch_transforms.as_deref().or(transforms);
     let frame_matrices = batch_matrices.as_deref();
     let shadow_bounds = if let Some(batches) = mesh_batches {
