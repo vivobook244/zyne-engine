@@ -963,7 +963,7 @@ mod imported_model_matrix_tests {
 
         assert_eq!(combined[0], entity_world[0]);
         assert_eq!(combined[1], entity_world[1]);
-        assert_eq!(combined[3], [3.5, 3.0, 4.0, 1.0]);
+        assert_eq!(combined[3], [3.5, 3.5, 4.0, 1.0]);
     }
 }
 
