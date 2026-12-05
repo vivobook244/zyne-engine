@@ -30,7 +30,10 @@ pub use imported_model_binding::{
     ImportedModelBindingError, ImportedModelBindingRegistry, ImportedModelInstanceBinding,
     ImportedModelNodeBinding,
 };
-pub use imported_model_pose::{ImportedModelPose, ImportedModelPoseError};
+pub use imported_model_pose::{
+    ImportedModelPose, ImportedModelPoseError, ImportedModelPoseRegistry,
+    ImportedModelPoseRegistryError,
+};
 pub use joint_palette::{JointPaletteEvaluationError, evaluate_joint_palette};
 pub use mesh_conversion::{PrimitiveMeshError, imported_primitive_to_mesh_data};
 pub use scene_assets::{
