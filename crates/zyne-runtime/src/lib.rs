@@ -34,7 +34,9 @@ pub use imported_model_pose::{
     ImportedModelPose, ImportedModelPoseError, ImportedModelPoseRegistry,
     ImportedModelPoseRegistryError,
 };
-pub use joint_palette::{JointPaletteEvaluationError, evaluate_joint_palette};
+pub use joint_palette::{
+    JointPaletteEvaluationError, evaluate_joint_palette, evaluate_node_global_transforms,
+};
 pub use mesh_conversion::{PrimitiveMeshError, imported_primitive_to_mesh_data};
 pub use scene_assets::{
     MissingAssetReference, ResolvedSceneAssetReference, SceneAssetResolverError,
