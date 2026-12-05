@@ -355,11 +355,27 @@ impl SceneMeshRenderer {
             }
         }
 
+        // Resolve every CPU-side dependency before issuing the first GPU upload.
+        // This prevents a late missing asset from leaving a partially synchronized
+        // imported model set. Stable ordering also makes upload behavior reproducible.
+        let mut required_meshes = active_meshes
+            .into_iter()
+            .map(|resource_id| {
+                let revision = mesh_cache
+                    .revision(resource_id)
+                    .ok_or(SceneRenderError::MissingAssetRevision { resource_id })?;
+                if mesh_cache.get(resource_id).is_none() {
+                    return Err(SceneRenderError::MissingCpuMesh { resource_id });
+                }
+                Ok((resource_id, revision))
+            })
+            .collect::<Result<Vec<_>, SceneRenderError>>()?;
+        required_meshes.sort_unstable_by_key(|(resource_id, _)| {
+            *resource_id.as_uuid().as_bytes()
+        });
+
         let mut uploaded = 0;
-        for resource_id in active_meshes {
-            let revision = mesh_cache
-                .revision(resource_id)
-                .ok_or(SceneRenderError::MissingAssetRevision { resource_id })?;
+        for (resource_id, revision) in required_meshes {
             let created = sync_revisioned_gpu(&mut self.meshes, resource_id, revision, || {
                 let data = mesh_cache
                     .get(resource_id)
