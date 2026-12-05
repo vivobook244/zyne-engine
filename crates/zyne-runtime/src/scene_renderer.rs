@@ -3,13 +3,15 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
-use zyne_assets::{AssetCache, AssetRegistry, BlinnPhongMaterial, ImportedAsset, ResourceKind, TextureData};
+use zyne_assets::{
+    AssetCache, AssetRegistry, BlinnPhongMaterial, ImportedAsset, ResourceKind, TextureData,
+};
 use zyne_core::Engine;
 use zyne_core::ResourceId;
 use zyne_graphics::{
     DirectionalLightData, FrameOutcome, GpuMaterial, GpuMesh, GpuTexture, GraphicsContext,
-    GraphicsError, JointPalette, JointPaletteError, LightingData, MeshData, MeshRenderBatch, PointLightData, SpotLightData,
-    TextureColorSpace,
+    GraphicsError, JointPalette, JointPaletteError, LightingData, MeshData, MeshRenderBatch,
+    PointLightData, SpotLightData, TextureColorSpace,
 };
 use zyne_math::Camera3d;
 use zyne_scene::{Scene, SceneEntityId};
@@ -518,7 +520,9 @@ impl SceneMeshRenderer {
             for draw in draws {
                 let mesh_id = draw.primitive_mesh_resource_id();
                 if !self.meshes.contains_key(&mesh_id) {
-                    return Err(SceneRenderError::MissingGpuMesh { resource_id: mesh_id });
+                    return Err(SceneRenderError::MissingGpuMesh {
+                        resource_id: mesh_id,
+                    });
                 }
                 let matrix = multiply_affine_matrices(entity_world, *draw.node_global_transform());
                 let palette = draw
@@ -539,11 +543,12 @@ impl SceneMeshRenderer {
         let batches = prepared
             .iter()
             .map(|draw| {
-                let mesh = self.meshes.get(&draw.mesh_id).ok_or(
-                    SceneRenderError::MissingGpuMesh {
-                        resource_id: draw.mesh_id,
-                    },
-                )?;
+                let mesh =
+                    self.meshes
+                        .get(&draw.mesh_id)
+                        .ok_or(SceneRenderError::MissingGpuMesh {
+                            resource_id: draw.mesh_id,
+                        })?;
                 let material = draw
                     .material_id
                     .map(|resource_id| {
@@ -834,10 +839,7 @@ impl std::error::Error for SceneRenderError {
 }
 
 /// Multiplies column-major affine matrices using column-vector semantics.
-fn multiply_affine_matrices(
-    left: [[f32; 4]; 4],
-    right: [[f32; 4]; 4],
-) -> [[f32; 4]; 4] {
+fn multiply_affine_matrices(left: [[f32; 4]; 4], right: [[f32; 4]; 4]) -> [[f32; 4]; 4] {
     let mut result = [[0.0; 4]; 4];
     for column in 0..4 {
         for row in 0..4 {
