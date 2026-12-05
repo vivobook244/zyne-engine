@@ -273,8 +273,9 @@ fn inverse(matrix: &[[f32; 4]; 4]) -> Option<[[f32; 4]; 4]> {
                 continue;
             }
             let factor = augmented[row][pivot_column];
-            for column in 0..8 {
-                augmented[row][column] -= factor * augmented[pivot_column][column];
+            let pivot_values = augmented[pivot_column];
+            for (value, pivot_value) in augmented[row].iter_mut().zip(pivot_values) {
+                *value -= factor * pivot_value;
             }
         }
     }
