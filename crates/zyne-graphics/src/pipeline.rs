@@ -1571,6 +1571,24 @@ mod tests {
     };
 
     #[test]
+    fn affine_normal_matrix_is_inverse_transpose_for_shear() {
+        use super::normal_matrix_from_affine_matrix;
+
+        let model = [
+            [1.0, 0.0, 0.0, 0.0],
+            [1.0, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [0.0, 0.0, 0.0, 1.0],
+        ];
+
+        let normal = normal_matrix_from_affine_matrix(model);
+
+        assert_eq!(normal[0], [1.0, -1.0, 0.0, 0.0]);
+        assert_eq!(normal[1], [0.0, 1.0, 0.0, 0.0]);
+        assert_eq!(normal[2], [0.0, 0.0, 1.0, 0.0]);
+    }
+
+    #[test]
     fn shadow_camera_is_stable_under_sub_texel_scene_motion() {
         use super::directional_shadow_matrix_for_bounds;
         use crate::mesh::MeshBounds;
