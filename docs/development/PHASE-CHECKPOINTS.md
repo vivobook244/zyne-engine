@@ -265,6 +265,11 @@ Detailed tracker: [Phase 7.4 — GPU Skeletal Skinning](PHASE-7-4-GPU-SKELETAL-S
 
 ### 7.4.4 — Hierarchy-aware Animated Renderer Integration: IN PROGRESS — AUDIT / DESIGN
 
+- Source/data-flow audit: [Phase 7.4.4 Renderer Integration Audit](PHASE-7-4-4-RENDERER-INTEGRATION-AUDIT.md), commit `9957045e1d1113a838baef1e6641e520b9a90a43`.
+- Audit confirms `Scene::entity_world_transform` exists, but `SceneMeshRenderer` still extracts local `Transform3d` values and groups batches without skin/palette identity.
+- The GPU batch currently shares one palette across all transforms in a batch; instance upload currently consumes `Transform3d`, so matrix-valued hierarchy transforms/shear need an explicit path.
+- Imported glTF source-node/mesh/skin/animation identities are available in `ImportedAsset`, but no per-scene-instance binding is currently carried into renderer submission.
+- Proposed implementation slices: 7.4.4.1 matrix-preserving world-transform extraction; 7.4.4.2 imported model instance binding; 7.4.4.3 per-instance pose/palette submission; 7.4.4.4 multi-instance GPU and visual acceptance.
 - Audit the source-node identity path from imported glTF data through asset/scene entity assignment and runtime pose evaluation.
 - Establish authoritative hierarchy world transforms for render extraction; avoid applying mesh-node transforms twice.
 - Connect evaluated local poses and mesh-local joint palettes to the correct entity draw submission.
