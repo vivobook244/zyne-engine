@@ -10,6 +10,7 @@ mod camera_controller;
 pub mod diagnostics;
 mod event_queue;
 mod imported_model_binding;
+mod imported_model_pose;
 mod joint_palette;
 mod mesh_conversion;
 mod scene_assets;
@@ -25,6 +26,7 @@ pub use application::Application;
 pub use application_config::ApplicationConfig;
 pub use camera_controller::OrbitCameraController;
 pub use event_queue::EventQueue;
+pub use imported_model_pose::{ImportedModelPose, ImportedModelPoseError};
 pub use imported_model_binding::{
     ImportedModelBindingError, ImportedModelBindingRegistry, ImportedModelInstanceBinding,
     ImportedModelNodeBinding,
