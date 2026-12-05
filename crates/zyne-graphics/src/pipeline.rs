@@ -119,6 +119,13 @@ impl InstanceRaw {
             normal_matrix: normal_matrix_from_model(model, transform.scale(), rotation),
         }
     }
+
+    fn from_matrix(model: [[f32; 4]; 4]) -> Self {
+        Self {
+            model,
+            normal_matrix: normal_matrix_from_affine_matrix(model),
+        }
+    }
 }
 
 #[repr(C)]
@@ -1002,13 +1009,12 @@ impl CubePipeline {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         transforms: Option<&[Transform3d]>,
+        matrices: Option<&[[[f32; 4]; 4]]>,
     ) -> Result<u32, crate::GraphicsError> {
-        let instances: Vec<InstanceRaw> = if let Some(transforms) = transforms {
-            transforms
-                .iter()
-                .copied()
-                .map(InstanceRaw::from_transform)
-                .collect()
+        let instances: Vec<InstanceRaw> = if let Some(matrices) = matrices {
+            matrices.iter().copied().map(InstanceRaw::from_matrix).collect()
+        } else if let Some(transforms) = transforms {
+            transforms.iter().copied().map(InstanceRaw::from_transform).collect()
         } else {
             let model = rotation_y(0.15);
             vec![InstanceRaw {
@@ -1508,6 +1514,36 @@ fn normal_matrix_from_model(
                 // Divide sequentially to avoid overflowing scale * scale.
                 source[column][row] / scale[column] / scale[column]
             };
+        }
+    }
+    normal
+}
+
+
+/// Computes the inverse-transpose of an affine matrix's upper-left 3x3 basis.
+/// Singular matrices use an identity normal basis to avoid NaN/Inf GPU data.
+fn normal_matrix_from_affine_matrix(model: [[f32; 4]; 4]) -> [[f32; 4]; 3] {
+    let a = [model[0][0], model[0][1], model[0][2]];
+    let b = [model[1][0], model[1][1], model[1][2]];
+    let c = [model[2][0], model[2][1], model[2][2]];
+    let cross = |u: [f32; 3], v: [f32; 3]| [
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+    ];
+    let bc = cross(b, c);
+    let ca = cross(c, a);
+    let ab = cross(a, b);
+    let determinant = a[0] * bc[0] + a[1] * bc[1] + a[2] * bc[2];
+    if !determinant.is_finite() || determinant.abs() < 1.0e-8 {
+        return [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]];
+    }
+    let inverse_determinant = determinant.recip();
+    let columns = [bc, ca, ab];
+    let mut normal = [[0.0; 4]; 3];
+    for column in 0..3 {
+        for row in 0..3 {
+            normal[column][row] = columns[column][row] * inverse_determinant;
         }
     }
     normal
