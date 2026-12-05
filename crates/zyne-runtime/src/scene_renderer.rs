@@ -362,6 +362,7 @@ impl SceneMeshRenderer {
     ) -> Result<usize, SceneRenderError> {
         let active_bindings = scene
             .entity_ids()
+            .into_iter()
             .filter_map(|entity_id| bindings.get(entity_id));
         let required_meshes = collect_imported_primitive_mesh_ids(active_bindings);
 
