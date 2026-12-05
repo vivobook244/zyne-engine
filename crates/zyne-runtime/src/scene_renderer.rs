@@ -725,6 +725,7 @@ fn collect_scene_mesh_instances(
     Ok(instances)
 }
 
+#[allow(clippy::type_complexity)]
 fn collect_scene_mesh_world_instances(
     scene: &Scene,
     registry: &AssetRegistry,
@@ -751,6 +752,7 @@ fn collect_scene_mesh_world_instances(
     Ok(instances)
 }
 
+#[allow(clippy::type_complexity)]
 fn group_scene_draw_matrices(
     instances: impl IntoIterator<
         Item = (
@@ -771,6 +773,7 @@ fn group_scene_draw_matrices(
     grouped
 }
 
+#[allow(clippy::type_complexity)]
 fn collect_scene_mesh_material_world_instances(
     scene: &Scene,
     registry: &AssetRegistry,
@@ -823,6 +826,8 @@ fn validate_scene_asset_registry_references(
     Ok(())
 }
 
+#[cfg(test)]
+#[allow(clippy::type_complexity)]
 fn group_scene_draw_instances(
     instances: impl IntoIterator<
         Item = (
@@ -843,6 +848,8 @@ fn group_scene_draw_instances(
     grouped
 }
 
+#[cfg(test)]
+#[allow(clippy::type_complexity)]
 fn collect_scene_mesh_material_instances(
     scene: &Scene,
     registry: &AssetRegistry,
