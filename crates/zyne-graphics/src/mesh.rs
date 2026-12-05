@@ -652,6 +652,24 @@ mod tests {
     }
 
     #[test]
+    fn affine_matrix_bounds_include_shear_and_translation() {
+        use super::MeshBounds;
+
+        let local = MeshBounds::new([0.0; 3], [1.0; 3]);
+        let matrix = [
+            [1.0, 0.0, 0.0, 0.0],
+            [1.0, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [2.0, 3.0, 4.0, 1.0],
+        ];
+
+        let bounds = local.transformed_by_matrix(matrix);
+
+        assert_eq!(bounds.min, [2.0, 3.0, 4.0]);
+        assert_eq!(bounds.max, [4.0, 4.0, 5.0]);
+    }
+
+    #[test]
     fn bounds_union_contains_both_mesh_regions() {
         use super::MeshBounds;
 
