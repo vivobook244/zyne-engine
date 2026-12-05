@@ -463,6 +463,7 @@ impl SceneMeshRenderer {
     ///
     /// Returns an error when an imported asset, pose, GPU resource, or palette is
     /// unavailable/invalid, or when the graphics backend cannot render the frame.
+    #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
     pub fn render_imported_models(
         &self,
         materials: &SceneMaterialRenderer,
