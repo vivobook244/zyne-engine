@@ -218,7 +218,6 @@ impl ImportedModelInstanceBinding {
     }
 }
 
-
 /// One resolved primitive draw source for a single imported model instance.
 ///
 /// The node matrix is model-local. A renderer combines it with the scene entity's
@@ -238,17 +237,29 @@ pub struct ImportedModelPrimitiveDraw {
 
 impl ImportedModelPrimitiveDraw {
     #[must_use]
-    pub const fn entity_id(&self) -> SceneEntityId { self.entity_id }
+    pub const fn entity_id(&self) -> SceneEntityId {
+        self.entity_id
+    }
     #[must_use]
-    pub const fn model_resource_id(&self) -> ResourceId { self.model_resource_id }
+    pub const fn model_resource_id(&self) -> ResourceId {
+        self.model_resource_id
+    }
     #[must_use]
-    pub const fn source_node_index(&self) -> usize { self.source_node_index }
+    pub const fn source_node_index(&self) -> usize {
+        self.source_node_index
+    }
     #[must_use]
-    pub const fn source_mesh_index(&self) -> usize { self.source_mesh_index }
+    pub const fn source_mesh_index(&self) -> usize {
+        self.source_mesh_index
+    }
     #[must_use]
-    pub const fn source_skin_index(&self) -> Option<usize> { self.source_skin_index }
+    pub const fn source_skin_index(&self) -> Option<usize> {
+        self.source_skin_index
+    }
     #[must_use]
-    pub const fn source_primitive_index(&self) -> usize { self.source_primitive_index }
+    pub const fn source_primitive_index(&self) -> usize {
+        self.source_primitive_index
+    }
     #[must_use]
     pub const fn primitive_mesh_resource_id(&self) -> ResourceId {
         self.primitive_mesh_resource_id
@@ -266,9 +277,14 @@ impl ImportedModelPrimitiveDraw {
 /// Errors while resolving an instance binding into primitive draw records.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ImportedModelDrawResolutionError {
-    PoseNodeCountMismatch { expected: usize, actual: usize },
+    PoseNodeCountMismatch {
+        expected: usize,
+        actual: usize,
+    },
     NodeTransforms(JointPaletteEvaluationError),
-    UnknownSourceNode { source_node_index: usize },
+    UnknownSourceNode {
+        source_node_index: usize,
+    },
     SourceMeshMismatch {
         source_node_index: usize,
         expected_mesh_index: usize,
@@ -279,9 +295,19 @@ pub enum ImportedModelDrawResolutionError {
         expected_skin_index: Option<usize>,
         actual_skin_index: Option<usize>,
     },
-    UnknownSourceMesh { source_node_index: usize, source_mesh_index: usize },
-    UnknownSourceSkin { source_node_index: usize, source_skin_index: usize },
-    PrimitiveCountMismatch { source_node_index: usize, expected: usize, actual: usize },
+    UnknownSourceMesh {
+        source_node_index: usize,
+        source_mesh_index: usize,
+    },
+    UnknownSourceSkin {
+        source_node_index: usize,
+        source_skin_index: usize,
+    },
+    PrimitiveCountMismatch {
+        source_node_index: usize,
+        expected: usize,
+        actual: usize,
+    },
     PrimitiveIndexMismatch {
         source_node_index: usize,
         array_index: usize,
@@ -658,7 +684,6 @@ mod tests {
         )
     }
 
-
     #[test]
     fn resolves_skinned_primitive_with_model_identity_node_matrix_and_palette() {
         use crate::ImportedModelPose;
@@ -672,14 +697,24 @@ mod tests {
         ];
         let imported = ImportedAsset {
             nodes: vec![ImportedNode {
-                index: 0, name: None, parent_index: None, children: Vec::new(),
-                local_transform: identity, mesh_index: Some(0), skin_index: Some(0),
+                index: 0,
+                name: None,
+                parent_index: None,
+                children: Vec::new(),
+                local_transform: identity,
+                mesh_index: Some(0),
+                skin_index: Some(0),
             }],
             meshes: vec![ImportedMesh {
-                index: 0, name: None, primitives: vec![primitive()],
+                index: 0,
+                name: None,
+                primitives: vec![primitive()],
             }],
             skins: vec![ImportedSkin {
-                index: 0, name: None, joints: vec![0], skeleton_root: Some(0),
+                index: 0,
+                name: None,
+                joints: vec![0],
+                skeleton_root: Some(0),
                 inverse_bind_matrices: vec![[
                     [1.0, 0.0, 0.0, 0.0],
                     [0.0, 1.0, 0.0, 0.0],
@@ -694,7 +729,8 @@ mod tests {
         let model_id = ResourceId::new();
         let mesh_id = ResourceId::new();
         let binding = ImportedModelInstanceBinding::new(
-            entity_id, model_id,
+            entity_id,
+            model_id,
             vec![ImportedModelNodeBinding::new(0, 0, Some(0), vec![mesh_id])],
         );
 
@@ -722,11 +758,18 @@ mod tests {
         ];
         let imported = ImportedAsset {
             nodes: vec![ImportedNode {
-                index: 0, name: None, parent_index: None, children: Vec::new(),
-                local_transform: identity, mesh_index: Some(0), skin_index: None,
+                index: 0,
+                name: None,
+                parent_index: None,
+                children: Vec::new(),
+                local_transform: identity,
+                mesh_index: Some(0),
+                skin_index: None,
             }],
             meshes: vec![ImportedMesh {
-                index: 0, name: None, primitives: vec![primitive(), primitive()],
+                index: 0,
+                name: None,
+                primitives: vec![primitive(), primitive()],
             }],
             ..ImportedAsset::default()
         };
@@ -738,7 +781,10 @@ mod tests {
         let binding = ImportedModelInstanceBinding::new(
             entity_id, model_id,
             vec![ImportedModelNodeBinding::new(
-                0, 0, None, vec![first_mesh, second_mesh],
+                0,
+                0,
+                None,
+                vec![first_mesh, second_mesh],
             )],
         );
 
