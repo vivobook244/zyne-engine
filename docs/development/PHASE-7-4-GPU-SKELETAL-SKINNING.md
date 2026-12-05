@@ -1,6 +1,6 @@
 # Phase 7.4 — GPU Skeletal Skinning
 
-**Status:** 7.4.1–7.4.3 accepted; 7.4.4 in progress — audit/design
+**Status:** 7.4.1–7.4.3 and 7.4.4.1–7.4.4.2 accepted; 7.4.4.3 next
 
 Phase 7.4.4 source/data-flow findings are recorded in [Renderer Integration Audit](PHASE-7-4-4-RENDERER-INTEGRATION-AUDIT.md).  
 **Checkpoint date:** 2026-12-04  
@@ -92,13 +92,16 @@ Explicit scope limits:
 
 ## 7.4.4 — Hierarchy-aware Animated Renderer Integration
 
-**Status: IN PROGRESS — 7.4.4.1 ACCEPTED; 7.4.4.2 NEXT**
+**Status: IN PROGRESS — 7.4.4.1 and 7.4.4.2 ACCEPTED; 7.4.4.3 NEXT**
 
 Objective: connect imported scene hierarchy, evaluated animation poses, skin bindings, mesh-node transforms, and per-instance joint palettes to actual draw submission.
 
-Required work:
-- Audit the scene hierarchy/world-transform API and current renderer extraction; identify the authoritative source of world matrices.
-- Trace how imported node, mesh, skin, and animation identities survive asset registration and scene entity assignment.
+Completed foundations:
+- Scene hierarchy/world-transform audit and matrix-preserving renderer extraction are accepted in 7.4.4.1.
+- Explicit imported model instance binding between `SceneEntityId`, model resource identity, source node/mesh/skin indices, and converted primitive mesh resource IDs is accepted in 7.4.4.2.
+
+Remaining required work:
+- Carry imported model/node/mesh/skin identity and the validated binding into actual scene draw submission; the current registry is a runtime association layer, not yet renderer integration.
 - Define per-entity/per-skin palette ownership so separate animated instances cannot share an incorrect palette; preserve batching for compatible instances where safe.
 - Evaluate the pose for the correct imported node set, compute the mesh-local joint palette, and attach it to the corresponding draw batch.
 - Ensure model/world transform composition is correct and avoid applying the mesh-node transform twice.
@@ -137,7 +140,25 @@ Explicit scope limits:
 - No evaluated per-instance animation pose or joint palette is submitted by `SceneMeshRenderer` yet.
 - Different animated poses/skins are not yet isolated through draw submission; animated geometry/shadow visual acceptance remains open.
 
+## 7.4.4.2 — Imported Model Instance Binding
+
+**Status: ACCEPTED — 2026-12-05**
+
+Implemented on `main`:
+- Added `ImportedModelNodeBinding` to preserve source node index, source mesh index, optional source skin index, and converted primitive mesh resource IDs in source primitive order.
+- Added `ImportedModelInstanceBinding` to associate one `SceneEntityId` with an explicit model resource ID and its node bindings.
+- Added `ImportedModelBindingRegistry`, keyed by scene entity identity. Distinct entities can reference the same imported model independently; duplicate entity registration is rejected without replacing the existing binding.
+- Registration validates the model resource kind, source node/mesh/skin references, primitive count, and each converted primitive resource kind. Missing or mismatched references return typed errors.
+- Exported the binding API from `zyne-runtime`; no wgpu types were introduced into asset or scene crates.
+
+Validation:
+- Code validation head: `8650d8c392788bbf2fc27064fd52b06f4d42b82b`.
+- CI #1000 succeeded on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47475351003)). Both platforms passed workspace metadata validation, formatting, strict Clippy, workspace tests, workspace check, and headless lifecycle smoke.
+- Added tests for explicit source mapping, multiple entities referencing one model, duplicate registration, skin/primitive mismatch, wrong resource kinds, and unknown source indices.
+
+Acceptance: **7.4.4.2 is ACCEPTED.** This is the explicit runtime binding foundation; it does not yet attach evaluated poses or joint palettes to renderer draw submissions.
+
 ## Next action
 
-Implement **7.4.4.2 — Imported Model Instance Binding**. Trace asset registration/loading and scene assignment so imported model identity, source node, mesh, skin, and converted GPU mesh resources remain explicitly associated. Do not infer these relationships from mesh IDs or names.
+Implement **7.4.4.3 — Per-instance Pose and Joint-palette Submission**. Resolve the registered model binding for each scene entity, evaluate its pose and mesh-local joint palette, and submit isolated palette batches. Keep unskinned submissions unchanged and ensure the mesh-node/world transform is composed exactly once.
 
