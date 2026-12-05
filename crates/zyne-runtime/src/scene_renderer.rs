@@ -473,7 +473,7 @@ impl SceneMeshRenderer {
     ) -> Result<FrameOutcome, SceneRenderError> {
         struct PreparedDraw {
             mesh_id: ResourceId,
-            matrix: [[f32; 4]; 4],
+            matrices: [[[f32; 4]; 4]; 1],
             palette: Option<JointPalette>,
             material_id: Option<ResourceId>,
             texture_id: Option<ResourceId>,
@@ -528,7 +528,7 @@ impl SceneMeshRenderer {
                     .map_err(|issue| SceneRenderError::InvalidJointPalette { entity_id, issue })?;
                 prepared.push(PreparedDraw {
                     mesh_id,
-                    matrix,
+                    matrices: [matrix],
                     palette,
                     material_id,
                     texture_id,
@@ -562,19 +562,18 @@ impl SceneMeshRenderer {
                             .ok_or(SceneRenderError::MissingGpuTexture { resource_id })
                     })
                     .transpose()?;
-                let matrices = [draw.matrix];
                 let batch = match (material, texture) {
                     (Some(material), Some(texture)) => {
                         MeshRenderBatch::with_material_texture_and_matrices(
                             &mesh.resource,
-                            &matrices,
+                            &draw.matrices,
                             &material.resource,
                             &texture.resource,
                         )
                     }
                     (Some(material), None) => MeshRenderBatch::with_material_and_matrices(
                         &mesh.resource,
-                        &matrices,
+                        &draw.matrices,
                         &material.resource,
                     ),
                     (None, Some(texture)) => MeshRenderBatch::with_texture_and_matrices(
@@ -582,7 +581,7 @@ impl SceneMeshRenderer {
                         &matrices,
                         &texture.resource,
                     ),
-                    (None, None) => MeshRenderBatch::with_matrices(&mesh.resource, &matrices),
+                    (None, None) => MeshRenderBatch::with_matrices(&mesh.resource, &draw.matrices),
                 };
                 Ok(match draw.palette.as_ref() {
                     Some(palette) => batch.with_joint_palette(palette),
