@@ -91,21 +91,51 @@ fn sync_revisioned_gpu<T, E>(
 fn sync_revisioned_resources<T, E>(
     cache: &mut HashMap<ResourceId, RevisionedGpu<T>>,
     resources: impl IntoIterator<Item = (ResourceId, u64)>,
+    create: impl FnMut(ResourceId) -> Result<T, E>,
+) -> Result<usize, E> {
+    sync_revisioned_resources_inner(cache, resources, create, true)
+}
+
+/// Synchronizes resources without pruning allocations owned by other scene paths.
+fn sync_revisioned_resources_retaining_inactive<T, E>(
+    cache: &mut HashMap<ResourceId, RevisionedGpu<T>>,
+    resources: impl IntoIterator<Item = (ResourceId, u64)>,
+    create: impl FnMut(ResourceId) -> Result<T, E>,
+) -> Result<usize, E> {
+    sync_revisioned_resources_inner(cache, resources, create, false)
+}
+
+fn sync_revisioned_resources_inner<T, E>(
+    cache: &mut HashMap<ResourceId, RevisionedGpu<T>>,
+    resources: impl IntoIterator<Item = (ResourceId, u64)>,
     mut create: impl FnMut(ResourceId) -> Result<T, E>,
+    prune_inactive: bool,
 ) -> Result<usize, E> {
     let mut active = HashSet::new();
-    let mut uploaded = 0;
+    let mut pending = Vec::new();
 
     for (resource_id, revision) in resources {
-        if !active.insert(resource_id) {
+        if !active.insert(resource_id)
+            || cache
+                .get(&resource_id)
+                .is_some_and(|cached| cached.revision == revision)
+        {
             continue;
         }
-        uploaded += usize::from(sync_revisioned_gpu(cache, resource_id, revision, || {
-            create(resource_id)
-        })?);
+
+        // Stage every replacement before mutating the live cache. A failed
+        // upload drops staged resources and leaves all previous allocations intact.
+        pending.push((resource_id, revision, create(resource_id)?));
     }
 
-    retain_active_resources(cache, &active);
+    let uploaded = pending.len();
+    for (resource_id, revision, resource) in pending {
+        cache.insert(resource_id, RevisionedGpu { revision, resource });
+    }
+
+    if prune_inactive {
+        retain_active_resources(cache, &active);
+    }
     Ok(uploaded)
 }
 
@@ -383,19 +413,18 @@ impl SceneMeshRenderer {
             .collect::<Result<Vec<_>, SceneRenderError>>()?;
         required_meshes.sort_unstable_by_key(|(resource_id, _)| *resource_id.as_uuid().as_bytes());
 
-        let mut uploaded = 0;
-        for (resource_id, revision) in required_meshes {
-            let created = sync_revisioned_gpu(&mut self.meshes, resource_id, revision, || {
+        sync_revisioned_resources_retaining_inactive(
+            &mut self.meshes,
+            required_meshes,
+            |resource_id| {
                 let data = mesh_cache
                     .get(resource_id)
                     .ok_or(SceneRenderError::MissingCpuMesh { resource_id })?;
                 graphics
                     .create_mesh(data)
                     .map_err(SceneRenderError::Graphics)
-            })?;
-            uploaded += usize::from(created);
-        }
-        Ok(uploaded)
+            },
+        )
     }
 
     /// Draws scene mesh instances using their persistent material assignments.
@@ -1696,6 +1725,87 @@ mod tests {
             "valid old allocation"
         );
         assert!(cache.contains_key(&stale));
+    }
+
+    #[test]
+    fn resource_sync_stages_all_uploads_before_committing_replacements() {
+        let first = ResourceId::new();
+        let second = ResourceId::new();
+        let mut cache = HashMap::from([
+            (
+                first,
+                RevisionedGpu {
+                    revision: 1,
+                    resource: "first old allocation",
+                },
+            ),
+            (
+                second,
+                RevisionedGpu {
+                    revision: 1,
+                    resource: "second old allocation",
+                },
+            ),
+        ]);
+        let mut attempts = Vec::new();
+
+        let result = sync_revisioned_resources_retaining_inactive(
+            &mut cache,
+            [(first, 2), (second, 2)],
+            |resource_id| {
+                attempts.push(resource_id);
+                if resource_id == second {
+                    Err("simulated second GPU upload failure")
+                } else {
+                    Ok("first staged replacement")
+                }
+            },
+        );
+
+        assert_eq!(result, Err("simulated second GPU upload failure"));
+        assert_eq!(attempts, vec![first, second]);
+        assert_eq!(cache.len(), 2);
+        assert_eq!(cache.get(&first).unwrap().revision, 1);
+        assert_eq!(
+            cache.get(&first).unwrap().resource,
+            "first old allocation"
+        );
+        assert_eq!(cache.get(&second).unwrap().revision, 1);
+        assert_eq!(
+            cache.get(&second).unwrap().resource,
+            "second old allocation"
+        );
+    }
+
+    #[test]
+    fn imported_resource_sync_keeps_unrelated_scene_mesh_allocations() {
+        let imported = ResourceId::new();
+        let ordinary_scene_mesh = ResourceId::new();
+        let mut cache = HashMap::from([(
+            ordinary_scene_mesh,
+            RevisionedGpu {
+                revision: 7,
+                resource: "ordinary scene mesh",
+            },
+        )]);
+
+        let uploaded = sync_revisioned_resources_retaining_inactive(
+            &mut cache,
+            [(imported, 1)],
+            |_| Ok::<_, &'static str>("imported primitive mesh"),
+        )
+        .unwrap();
+
+        assert_eq!(uploaded, 1);
+        assert_eq!(cache.len(), 2);
+        assert_eq!(
+            cache.get(&ordinary_scene_mesh).unwrap().resource,
+            "ordinary scene mesh"
+        );
+        assert_eq!(
+            cache.get(&imported).unwrap().resource,
+            "imported primitive mesh"
+        );
     }
 
     #[test]
