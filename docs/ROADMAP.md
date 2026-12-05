@@ -3,7 +3,7 @@
 **Last reconciled:** 2026-12-05  
 **Repository:** `vivobook244/zyne-engine`  
 **Active branch:** `main`  
-**Documentation update:** Phase 5 remains closed. Phase 6 collision/trigger detection and kinematic showcase acceptance are complete as of 2026-12-02. CI #826 succeeded on Ubuntu and Windows; the user confirmed all six local acceptance checks and supplied runtime logs showing solid/trigger transitions and resize handling.
+**Documentation update:** Phase 5 remains closed. Phase 6 collision/trigger detection and kinematic showcase acceptance are complete as of 2026-12-02. Phase 7.4.4.1 matrix-preserving renderer extraction and 7.4.4.2 imported model instance binding were accepted on 2026-12-05; CI #1006 passed on Ubuntu and Windows.
 
 This is the master roadmap and status index for Phases 0–11. Whenever a phase or subphase is passed, record the transition in its tracker or the latest active-work Markdown file, including date, commit, validation evidence, and remaining limitations. The consolidated historical index is [docs/development/PHASE-CHECKPOINTS.md](development/PHASE-CHECKPOINTS.md); update it alongside the detailed tracker so phase history can be traced from one place.
 
@@ -36,7 +36,7 @@ The initial architecture audit and first collision/trigger slice are recorded in
 | 4 | Asset & Resource Pipeline | PARTIAL — 4.1–4.4 complete; 4.5 partial | [Phase 4 tracker](development/PHASE-4-ASSETS-RESOURCES.md); explicit missing-mesh-reference reporting remains open |
 | 5 | Materials, Lighting & Environment | **COMPLETED — 2026-12-01** | [Phase 5.5.4 tracker](development/PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md); [Phase 5 lighting/shadow closure](development/PHASE-5-LIGHTING-SHADOW-REGRESSION.md) |
 | 6 | Physics & Collision | **COMPLETED — 2026-12-02** | [Phase 6 tracker](development/PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](development/PHASE-6-COLLISION-HARDENING-AUDIT.md); CI #826 and user-reported Kali validation/showcase acceptance |
-| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1 hierarchy core, 7.2.1–7.2.7, 7.3.1–7.3.3, 7.4.1–7.4.3, and 7.4.4.1 accepted; 7.4.4.2 next** | [Phase 7 architecture audit](development/PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](development/PHASE-7-2-SKELETAL-ASSET-IMPORT.md); [Phase 7.3 tracker](development/PHASE-7-3-ANIMATION-RUNTIME.md); [Phase 7.4 tracker](development/PHASE-7-4-GPU-SKELETAL-SKINNING.md) |
+| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1 hierarchy core, 7.2.1–7.2.7, 7.3.1–7.3.3, 7.4.1–7.4.3, and 7.4.4.1–7.4.4.2 accepted; 7.4.4.3 next** | [Phase 7 architecture audit](development/PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](development/PHASE-7-2-SKELETAL-ASSET-IMPORT.md); [Phase 7.3 tracker](development/PHASE-7-3-ANIMATION-RUNTIME.md); [Phase 7.4 tracker](development/PHASE-7-4-GPU-SKELETAL-SKINNING.md) |
 | 8 | Camera & Gameplay Framework | PLANNED | Not started |
 | 9 | Audio & Visual Effects | PLANNED | Not started |
 | 10 | ZYNE Studio | PLANNED | Not started |
@@ -126,7 +126,7 @@ Subphases 7.2.1–7.2.6 are complete. Phase 7.2.6 Skin Binding & Joint Index Val
 
 **Accepted (2026-12-04): Phase 7.3 — Animation Runtime.** Subphases 7.3.1 deterministic channel sampling, 7.3.2 playback state, and 7.3.3 local pose evaluation are complete at validation head `6b5b71a56bd555d07f2c7ffb9307e8a3f4a1ee14`. CI #918 succeeded on Ubuntu and Windows; user-confirmed Kali validation passed with 330 tests passed, 0 failed, and 2 ignored, plus formatting, strict Clippy, workspace check, and diff check. See [Phase 7.3 tracker](development/PHASE-7-3-ANIMATION-RUNTIME.md). Hierarchy-aware renderer extraction, joint-palette evaluation, skinning, blending/state machine, and animated visual acceptance remain open.
 
-**Accepted (2026-12-05): Phase 7.4.3 GPU Vertex Skinning.** Final validation head `203eaa2ab7829212a09fdd3271b919c0664e4190`; CI #963 succeeded on Ubuntu and Windows. User-confirmed Kali validation passed formatting, strict locked Clippy, workspace tests (347 passed, 0 failed, 2 ignored), workspace check, and diff check. The explicit ignored headless GPU pixel-readback regression also passed (1 passed, 0 failed). See [Phase 7.4 tracker](development/PHASE-7-4-GPU-SKELETAL-SKINNING.md). **Current:** Phase 7.4.4.1 matrix-preserving hierarchy extraction is accepted; 7.4.4.2 imported model instance binding is next. No complete animated-character rendering is claimed yet.
+**Accepted (2026-12-05): Phase 7.4.3 GPU Vertex Skinning.** Final validation head `203eaa2ab7829212a09fdd3271b919c0664e4190`; CI #963 succeeded on Ubuntu and Windows. User-confirmed Kali validation passed formatting, strict locked Clippy, workspace tests (347 passed, 0 failed, 2 ignored), workspace check, and diff check. The explicit ignored headless GPU pixel-readback regression also passed (1 passed, 0 failed). See [Phase 7.4 tracker](development/PHASE-7-4-GPU-SKELETAL-SKINNING.md). **Current:** Phase 7.4.4.1 matrix-preserving hierarchy extraction and 7.4.4.2 imported model instance binding are accepted; 7.4.4.3 per-instance pose/palette submission is next. No complete animated-character rendering is claimed yet.
 
 
 ## Phase 7.4 checkpoint — GPU Skeletal Skinning (2026-12-04)
@@ -137,7 +137,7 @@ The detailed tracker is [Phase 7.4 — GPU Skeletal Skinning](development/PHASE-
 - **7.4.2 Preserve Joint Influences Through Mesh Conversion and GPU Vertex Layout: ACCEPTED.** Final code validation head e60511da19ad219d2b2be5bdeb66a18d19d8d215; CI #938 succeeded on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47293510049)). User-confirmed Kali validation passed with 343 tests passed, 0 failed, 2 ignored, plus all other local gates.
 - **7.4.3 GPU Vertex Skinning: ACCEPTED — 2026-12-05.** Validation head `203eaa2ab7829212a09fdd3271b919c0664e4190`; CI #963 succeeded on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47464460088)). User-confirmed Kali validation passed formatting, strict locked Clippy, workspace tests (**347 passed, 0 failed, 2 ignored**), workspace check, and diff check. The explicit ignored headless GPU pixel-readback regression passed separately (**1 passed, 0 failed**).
 - 7.4.3 provides a validated 128-joint palette API, inverse-transpose normal transforms, aligned per-batch storage-buffer slots, eight-influence WGSL skinning, and shared deformation logic for lit and shadow vertex paths.
-- **Current: 7.4.4 hierarchy-aware animated renderer integration — audit/design in progress.** Per-instance palette ownership and physical-GPU animated-character visual validation remain open; no complete animated-character rendering is claimed.
+- **Current: 7.4.4 hierarchy-aware animated renderer integration — implementation in progress.** 7.4.4.1 and 7.4.4.2 are accepted; per-instance palette ownership and physical-GPU animated-character visual validation remain open. No complete animated-character rendering is claimed.
 
 
 ### 7.4.4.1 — Matrix-preserving World-transform Render Extraction: ACCEPTED (2026-12-05)
@@ -146,4 +146,14 @@ The detailed tracker is [Phase 7.4 — GPU Skeletal Skinning](development/PHASE-
 - CI #997 succeeded on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47471801646)); formatting, strict Clippy, workspace tests, workspace check, and headless lifecycle smoke passed on both platforms.
 - Scene mesh extraction now uses hierarchy world matrices; matrix-backed batches preserve affine shear through GPU instance upload, normal-matrix generation, and shadow-bound calculation.
 - Regression coverage verifies hierarchy composition with shear, affine bounds, and inverse-transpose normals. Legacy transform-only batches remain supported.
-- 7.4.4.1 is accepted. Next: 7.4.4.2 imported model instance binding. Per-instance animation palettes and physical-GPU animated-character visual acceptance remain open.
+- 7.4.4.1 is accepted. 7.4.4.2 imported model instance binding is also accepted at code validation head `8650d8c392788bbf2fc27064fd52b06f4d42b82b`; CI #1006 succeeded on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47475351003)). Runtime binding explicitly connects model and scene entity identity to source node/mesh/skin metadata and converted primitive mesh resources.
+- The binding registry is not yet consumed by `SceneMeshRenderer`; per-instance pose/palette submission, palette isolation, and physical-GPU animated-character visual acceptance remain open. Next: 7.4.4.3.
+
+
+### 7.4.4.2 — Imported Model Instance Binding: ACCEPTED (2026-12-05)
+
+- Code validation head: `8650d8c392788bbf2fc27064fd52b06f4d42b82b`.
+- CI #1006 succeeded on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47475351003)); both platforms passed workspace metadata validation, formatting, strict Clippy, workspace tests, workspace check, and headless lifecycle smoke.
+- Added explicit runtime bindings from `SceneEntityId` to imported model resource identity, source node/mesh/skin indices, and converted primitive mesh resource IDs. Registry validation rejects invalid source/resource relationships and duplicate entity bindings while allowing independent entities to reference one model.
+- Scope limit: the registry is not yet consumed by `SceneMeshRenderer`; evaluated per-instance poses, joint-palette submission/isolation, and physical-GPU animated-character visual acceptance remain open.
+- **Next: 7.4.4.3 — Per-instance Pose and Joint-palette Submission.**
