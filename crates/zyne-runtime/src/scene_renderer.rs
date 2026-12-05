@@ -3,18 +3,21 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
-use zyne_assets::{AssetCache, AssetRegistry, BlinnPhongMaterial, ResourceKind, TextureData};
+use zyne_assets::{AssetCache, AssetRegistry, BlinnPhongMaterial, ImportedAsset, ResourceKind, TextureData};
 use zyne_core::Engine;
 use zyne_core::ResourceId;
 use zyne_graphics::{
     DirectionalLightData, FrameOutcome, GpuMaterial, GpuMesh, GpuTexture, GraphicsContext,
-    GraphicsError, LightingData, MeshData, MeshRenderBatch, PointLightData, SpotLightData,
+    GraphicsError, JointPalette, JointPaletteError, LightingData, MeshData, MeshRenderBatch, PointLightData, SpotLightData,
     TextureColorSpace,
 };
 use zyne_math::Camera3d;
 use zyne_scene::{Scene, SceneEntityId};
 
-use crate::{SceneMaterialResolutionIssue, SceneTextureResolutionIssue};
+use crate::{
+    ImportedModelBindingRegistry, ImportedModelDrawResolutionError, ImportedModelPoseRegistry,
+    SceneMaterialResolutionIssue, SceneTextureResolutionIssue,
+};
 
 /// Engine contract for applications that render a live ECS scene.
 pub trait SceneEngine: Engine {
@@ -444,6 +447,155 @@ impl SceneMeshRenderer {
         self.meshes.is_empty()
     }
 
+    /// Renders imported model instances using their independent evaluated poses.
+    ///
+    /// Imported assets are keyed by their model resource ID. Each bound entity is
+    /// resolved into primitive draws, and each primitive receives its own matrix
+    /// and (when skinned) validated joint palette. Entity-level material assignments
+    /// are retained; source glTF material indices are not inferred here.
+    ///
+    /// This entry point renders bound imported-model entities only. Ordinary scene
+    /// mesh entities continue to use the existing scene rendering entry points.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when an imported asset, pose, GPU resource, or palette is
+    /// unavailable/invalid, or when the graphics backend cannot render the frame.
+    pub fn render_imported_models(
+        &self,
+        materials: &SceneMaterialRenderer,
+        graphics: &mut GraphicsContext,
+        scene: &Scene,
+        imported_assets: &HashMap<ResourceId, ImportedAsset>,
+        bindings: &ImportedModelBindingRegistry,
+        poses: &ImportedModelPoseRegistry,
+        camera: Option<&Camera3d>,
+    ) -> Result<FrameOutcome, SceneRenderError> {
+        struct PreparedDraw {
+            mesh_id: ResourceId,
+            matrix: [[f32; 4]; 4],
+            palette: Option<JointPalette>,
+            material_id: Option<ResourceId>,
+            texture_id: Option<ResourceId>,
+        }
+
+        let mut prepared = Vec::new();
+        for entity_id in scene.entity_ids() {
+            let Some(binding) = bindings.get(entity_id) else {
+                continue;
+            };
+            let imported = imported_assets.get(&binding.model_resource_id()).ok_or(
+                SceneRenderError::MissingImportedModelAsset {
+                    model_resource_id: binding.model_resource_id(),
+                },
+            )?;
+            let pose = poses
+                .get(entity_id)
+                .ok_or(SceneRenderError::MissingImportedModelPose { entity_id })?;
+            let entity_world = scene
+                .entity_world_transform(entity_id)
+                .ok_or(SceneRenderError::MissingSceneWorldTransform { entity_id })?;
+            let draws = binding
+                .resolve_primitive_draws(imported, pose)
+                .map_err(|issue| SceneRenderError::ImportedModelDrawResolution {
+                    entity_id,
+                    issue,
+                })?;
+            let material_id = scene.entity_material_reference(entity_id);
+            if let Some(resource_id) = material_id {
+                if !materials.materials.contains_key(&resource_id) {
+                    return Err(SceneRenderError::MissingGpuMaterial { resource_id });
+                }
+            }
+            let texture_id =
+                material_id.and_then(|id| materials.material_textures.get(&id).copied().flatten());
+            if let Some(resource_id) = texture_id {
+                if !materials.textures.contains_key(&resource_id) {
+                    return Err(SceneRenderError::MissingGpuTexture { resource_id });
+                }
+            }
+
+            for draw in draws {
+                let mesh_id = draw.primitive_mesh_resource_id();
+                if !self.meshes.contains_key(&mesh_id) {
+                    return Err(SceneRenderError::MissingGpuMesh { resource_id: mesh_id });
+                }
+                let matrix = multiply_affine_matrices(entity_world, *draw.node_global_transform());
+                let palette = draw
+                    .joint_palette()
+                    .map(JointPalette::new)
+                    .transpose()
+                    .map_err(|issue| SceneRenderError::InvalidJointPalette { entity_id, issue })?;
+                prepared.push(PreparedDraw {
+                    mesh_id,
+                    matrix,
+                    palette,
+                    material_id,
+                    texture_id,
+                });
+            }
+        }
+
+        let batches = prepared
+            .iter()
+            .map(|draw| {
+                let mesh = self.meshes.get(&draw.mesh_id).ok_or(
+                    SceneRenderError::MissingGpuMesh {
+                        resource_id: draw.mesh_id,
+                    },
+                )?;
+                let material = draw
+                    .material_id
+                    .map(|resource_id| {
+                        materials
+                            .materials
+                            .get(&resource_id)
+                            .ok_or(SceneRenderError::MissingGpuMaterial { resource_id })
+                    })
+                    .transpose()?;
+                let texture = draw
+                    .texture_id
+                    .map(|resource_id| {
+                        materials
+                            .textures
+                            .get(&resource_id)
+                            .ok_or(SceneRenderError::MissingGpuTexture { resource_id })
+                    })
+                    .transpose()?;
+                let matrices = [draw.matrix];
+                let batch = match (material, texture) {
+                    (Some(material), Some(texture)) => {
+                        MeshRenderBatch::with_material_texture_and_matrices(
+                            &mesh.resource,
+                            &matrices,
+                            &material.resource,
+                            &texture.resource,
+                        )
+                    }
+                    (Some(material), None) => MeshRenderBatch::with_material_and_matrices(
+                        &mesh.resource,
+                        &matrices,
+                        &material.resource,
+                    ),
+                    (None, Some(texture)) => MeshRenderBatch::with_texture_and_matrices(
+                        &mesh.resource,
+                        &matrices,
+                        &texture.resource,
+                    ),
+                    (None, None) => MeshRenderBatch::with_matrices(&mesh.resource, &matrices),
+                };
+                Ok(match draw.palette.as_ref() {
+                    Some(palette) => batch.with_joint_palette(palette),
+                    None => batch,
+                })
+            })
+            .collect::<Result<Vec<_>, SceneRenderError>>()?;
+
+        let lighting = collect_scene_lighting(scene);
+        graphics
+            .render_frame_with_mesh_batches_and_lighting(camera, &batches, &lighting)
+            .map_err(SceneRenderError::Graphics)
+    }
     /// Draws every scene entity that references a resident mesh asset.
     ///
     /// Entities sharing one mesh are grouped into one instanced indexed draw.
@@ -560,6 +712,22 @@ pub enum SceneRenderError {
         resource_id: ResourceId,
         issue: SceneTextureResolutionIssue,
     },
+    /// An imported model instance has no corresponding decoded source asset.
+    MissingImportedModelAsset { model_resource_id: ResourceId },
+    /// An imported model entity has no evaluated pose snapshot.
+    MissingImportedModelPose { entity_id: SceneEntityId },
+    /// An imported model entity has no scene world transform.
+    MissingSceneWorldTransform { entity_id: SceneEntityId },
+    /// Imported source data could not be resolved into primitive draws.
+    ImportedModelDrawResolution {
+        entity_id: SceneEntityId,
+        issue: ImportedModelDrawResolutionError,
+    },
+    /// A resolved joint palette cannot be uploaded by the GPU skinning path.
+    InvalidJointPalette {
+        entity_id: SceneEntityId,
+        issue: JointPaletteError,
+    },
     /// The graphics backend rejected an upload or frame.
     Graphics(GraphicsError),
 }
@@ -619,6 +787,26 @@ impl fmt::Display for SceneRenderError {
                 formatter,
                 "diffuse texture {resource_id} referenced by material {material_id} on entity {entity_id:?} could not be resolved: {issue:?}"
             ),
+            Self::MissingImportedModelAsset { model_resource_id } => write!(
+                formatter,
+                "imported model asset {model_resource_id} is not available to the renderer"
+            ),
+            Self::MissingImportedModelPose { entity_id } => write!(
+                formatter,
+                "imported model entity {entity_id:?} has no evaluated pose"
+            ),
+            Self::MissingSceneWorldTransform { entity_id } => write!(
+                formatter,
+                "imported model entity {entity_id:?} has no scene world transform"
+            ),
+            Self::ImportedModelDrawResolution { entity_id, issue } => write!(
+                formatter,
+                "imported model entity {entity_id:?} could not resolve primitive draws: {issue}"
+            ),
+            Self::InvalidJointPalette { entity_id, issue } => write!(
+                formatter,
+                "imported model entity {entity_id:?} has an invalid GPU joint palette: {issue}"
+            ),
             Self::Graphics(error) => write!(formatter, "scene rendering failed: {error}"),
         }
     }
@@ -628,6 +816,8 @@ impl std::error::Error for SceneRenderError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Graphics(error) => Some(error),
+            Self::ImportedModelDrawResolution { issue, .. } => Some(issue),
+            Self::InvalidJointPalette { issue, .. } => Some(issue),
             Self::UnregisteredAssetReference { .. }
             | Self::MissingCpuMesh { .. }
             | Self::MissingAssetRevision { .. }
@@ -636,11 +826,29 @@ impl std::error::Error for SceneRenderError {
             | Self::MissingGpuMaterial { .. }
             | Self::MissingCpuTexture { .. }
             | Self::MissingGpuTexture { .. }
-            | Self::UnresolvedTexture { .. } => None,
+            | Self::UnresolvedTexture { .. }
+            | Self::MissingImportedModelAsset { .. }
+            | Self::MissingImportedModelPose { .. }
+            | Self::MissingSceneWorldTransform { .. } => None,
         }
     }
 }
 
+/// Multiplies column-major affine matrices using column-vector semantics.
+fn multiply_affine_matrices(
+    left: [[f32; 4]; 4],
+    right: [[f32; 4]; 4],
+) -> [[f32; 4]; 4] {
+    let mut result = [[0.0; 4]; 4];
+    for column in 0..4 {
+        for row in 0..4 {
+            result[column][row] = (0..4)
+                .map(|index| left[index][row] * right[column][index])
+                .sum();
+        }
+    }
+    result
+}
 fn collect_scene_lighting(scene: &Scene) -> LightingData {
     let mut lighting = LightingData::with_ambient([0.30, 0.30, 0.32]);
     for entity_id in scene.entity_ids() {
