@@ -10,6 +10,11 @@ use zyne_assets::{AssetRegistry, ImportedAsset, ResourceKind};
 use zyne_core::ResourceId;
 use zyne_scene::SceneEntityId;
 
+use crate::imported_model_pose::ImportedModelPose;
+use crate::joint_palette::{
+    JointPaletteEvaluationError, evaluate_joint_palette, evaluate_node_global_transforms,
+};
+
 /// Converted mesh resources corresponding to one imported glTF node.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImportedModelNodeBinding {
@@ -210,6 +215,212 @@ impl ImportedModelInstanceBinding {
             }
         }
         Ok(())
+    }
+}
+
+
+/// One resolved primitive draw source for a single imported model instance.
+///
+/// The node matrix is model-local. A renderer combines it with the scene entity's
+/// world matrix exactly once when constructing the final draw transform.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ImportedModelPrimitiveDraw {
+    entity_id: SceneEntityId,
+    model_resource_id: ResourceId,
+    source_node_index: usize,
+    source_mesh_index: usize,
+    source_skin_index: Option<usize>,
+    source_primitive_index: usize,
+    primitive_mesh_resource_id: ResourceId,
+    node_global_transform: [[f32; 4]; 4],
+    joint_palette: Option<Vec<[[f32; 4]; 4]>>,
+}
+
+impl ImportedModelPrimitiveDraw {
+    #[must_use]
+    pub const fn entity_id(&self) -> SceneEntityId { self.entity_id }
+    #[must_use]
+    pub const fn model_resource_id(&self) -> ResourceId { self.model_resource_id }
+    #[must_use]
+    pub const fn source_node_index(&self) -> usize { self.source_node_index }
+    #[must_use]
+    pub const fn source_mesh_index(&self) -> usize { self.source_mesh_index }
+    #[must_use]
+    pub const fn source_skin_index(&self) -> Option<usize> { self.source_skin_index }
+    #[must_use]
+    pub const fn source_primitive_index(&self) -> usize { self.source_primitive_index }
+    #[must_use]
+    pub const fn primitive_mesh_resource_id(&self) -> ResourceId {
+        self.primitive_mesh_resource_id
+    }
+    #[must_use]
+    pub const fn node_global_transform(&self) -> &[[f32; 4]; 4] {
+        &self.node_global_transform
+    }
+    #[must_use]
+    pub fn joint_palette(&self) -> Option<&[[[f32; 4]; 4]]> {
+        self.joint_palette.as_deref()
+    }
+}
+
+/// Errors while resolving an instance binding into primitive draw records.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ImportedModelDrawResolutionError {
+    PoseNodeCountMismatch { expected: usize, actual: usize },
+    NodeTransforms(JointPaletteEvaluationError),
+    UnknownSourceNode { source_node_index: usize },
+    SourceMeshMismatch {
+        source_node_index: usize,
+        expected_mesh_index: usize,
+        actual_mesh_index: usize,
+    },
+    SourceSkinMismatch {
+        source_node_index: usize,
+        expected_skin_index: Option<usize>,
+        actual_skin_index: Option<usize>,
+    },
+    UnknownSourceMesh { source_node_index: usize, source_mesh_index: usize },
+    UnknownSourceSkin { source_node_index: usize, source_skin_index: usize },
+    PrimitiveCountMismatch { source_node_index: usize, expected: usize, actual: usize },
+    PrimitiveIndexMismatch {
+        source_node_index: usize,
+        array_index: usize,
+        primitive_index: usize,
+    },
+    JointPalette(JointPaletteEvaluationError),
+}
+
+impl fmt::Display for ImportedModelDrawResolutionError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "imported model draw resolution failed: {self:?}")
+    }
+}
+
+impl std::error::Error for ImportedModelDrawResolutionError {}
+
+impl ImportedModelInstanceBinding {
+    /// Resolves source node bindings into ordered primitive draw records for this pose.
+    ///
+    /// Each skinned node receives its own mesh-local joint palette. Unskinned nodes
+    /// retain no palette, allowing the renderer to use its ordinary affine matrix path.
+    /// This function does not combine the scene entity world transform; the caller
+    /// must compose that with the node global transform exactly once.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the pose does not cover the imported hierarchy, a
+    /// source node/mesh/skin mapping is inconsistent, primitive ordering differs,
+    /// or hierarchy/palette evaluation fails.
+    pub fn resolve_primitive_draws(
+        &self,
+        imported: &ImportedAsset,
+        pose: &ImportedModelPose,
+    ) -> Result<Vec<ImportedModelPrimitiveDraw>, ImportedModelDrawResolutionError> {
+        use ImportedModelDrawResolutionError as Error;
+
+        if pose.local_transforms().len() != imported.nodes.len() {
+            return Err(Error::PoseNodeCountMismatch {
+                expected: imported.nodes.len(),
+                actual: pose.local_transforms().len(),
+            });
+        }
+
+        let node_globals =
+            evaluate_node_global_transforms(&imported.nodes, pose.local_transforms())
+                .map_err(Error::NodeTransforms)?;
+
+        let mut draws = Vec::new();
+        for node_binding in &self.nodes {
+            let node = imported.nodes.get(node_binding.source_node_index).ok_or(
+                Error::UnknownSourceNode {
+                    source_node_index: node_binding.source_node_index,
+                },
+            )?;
+            let actual_mesh_index = node.mesh_index.ok_or(Error::SourceMeshMismatch {
+                source_node_index: node_binding.source_node_index,
+                expected_mesh_index: node_binding.source_mesh_index,
+                actual_mesh_index: usize::MAX,
+            })?;
+            if actual_mesh_index != node_binding.source_mesh_index {
+                return Err(Error::SourceMeshMismatch {
+                    source_node_index: node_binding.source_node_index,
+                    expected_mesh_index: actual_mesh_index,
+                    actual_mesh_index: node_binding.source_mesh_index,
+                });
+            }
+            if node.skin_index != node_binding.source_skin_index {
+                return Err(Error::SourceSkinMismatch {
+                    source_node_index: node_binding.source_node_index,
+                    expected_skin_index: node.skin_index,
+                    actual_skin_index: node_binding.source_skin_index,
+                });
+            }
+
+            let mesh = imported
+                .meshes
+                .iter()
+                .find(|mesh| mesh.index == node_binding.source_mesh_index)
+                .ok_or(Error::UnknownSourceMesh {
+                    source_node_index: node_binding.source_node_index,
+                    source_mesh_index: node_binding.source_mesh_index,
+                })?;
+            if mesh.primitives.len() != node_binding.primitive_mesh_ids.len() {
+                return Err(Error::PrimitiveCountMismatch {
+                    source_node_index: node_binding.source_node_index,
+                    expected: mesh.primitives.len(),
+                    actual: node_binding.primitive_mesh_ids.len(),
+                });
+            }
+
+            let palette = if let Some(skin_index) = node_binding.source_skin_index {
+                let skin = imported
+                    .skins
+                    .iter()
+                    .find(|skin| skin.index == skin_index)
+                    .ok_or(Error::UnknownSourceSkin {
+                        source_node_index: node_binding.source_node_index,
+                        source_skin_index: skin_index,
+                    })?;
+                Some(
+                    evaluate_joint_palette(
+                        &imported.nodes,
+                        pose.local_transforms(),
+                        skin,
+                        node_binding.source_node_index,
+                    )
+                    .map_err(Error::JointPalette)?,
+                )
+            } else {
+                None
+            };
+
+            for (array_index, (primitive, mesh_resource_id)) in mesh
+                .primitives
+                .iter()
+                .zip(node_binding.primitive_mesh_ids.iter().copied())
+                .enumerate()
+            {
+                if primitive.index != array_index {
+                    return Err(Error::PrimitiveIndexMismatch {
+                        source_node_index: node_binding.source_node_index,
+                        array_index,
+                        primitive_index: primitive.index,
+                    });
+                }
+                draws.push(ImportedModelPrimitiveDraw {
+                    entity_id: self.entity_id,
+                    model_resource_id: self.model_resource_id,
+                    source_node_index: node_binding.source_node_index,
+                    source_mesh_index: node_binding.source_mesh_index,
+                    source_skin_index: node_binding.source_skin_index,
+                    source_primitive_index: primitive.index,
+                    primitive_mesh_resource_id: mesh_resource_id,
+                    node_global_transform: node_globals[node_binding.source_node_index],
+                    joint_palette: palette.clone(),
+                });
+            }
+        }
+        Ok(draws)
     }
 }
 
@@ -445,6 +656,98 @@ mod tests {
             model_id,
             vec![ImportedModelNodeBinding::new(7, 3, Some(2), vec![mesh_id])],
         )
+    }
+
+
+    #[test]
+    fn resolves_skinned_primitive_with_model_identity_node_matrix_and_palette() {
+        use crate::ImportedModelPose;
+        use zyne_assets::{ImportedAsset, ImportedNode};
+
+        let identity = [
+            [1.0, 0.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [2.0, 3.0, 4.0, 1.0],
+        ];
+        let imported = ImportedAsset {
+            nodes: vec![ImportedNode {
+                index: 0, name: None, parent_index: None, children: Vec::new(),
+                local_transform: identity, mesh_index: Some(0), skin_index: Some(0),
+            }],
+            meshes: vec![ImportedMesh {
+                index: 0, name: None, primitives: vec![primitive()],
+            }],
+            skins: vec![ImportedSkin {
+                index: 0, name: None, joints: vec![0], skeleton_root: Some(0),
+                inverse_bind_matrices: vec![[
+                    [1.0, 0.0, 0.0, 0.0],
+                    [0.0, 1.0, 0.0, 0.0],
+                    [0.0, 0.0, 1.0, 0.0],
+                    [0.0, 0.0, 0.0, 1.0],
+                ]],
+            }],
+            ..ImportedAsset::default()
+        };
+        let pose = ImportedModelPose::bind_pose(&imported).unwrap();
+        let entity_id = SceneEntityId::new();
+        let model_id = ResourceId::new();
+        let mesh_id = ResourceId::new();
+        let binding = ImportedModelInstanceBinding::new(
+            entity_id, model_id,
+            vec![ImportedModelNodeBinding::new(0, 0, Some(0), vec![mesh_id])],
+        );
+
+        let draws = binding.resolve_primitive_draws(&imported, &pose).unwrap();
+
+        assert_eq!(draws.len(), 1);
+        assert_eq!(draws[0].entity_id(), entity_id);
+        assert_eq!(draws[0].model_resource_id(), model_id);
+        assert_eq!(draws[0].primitive_mesh_resource_id(), mesh_id);
+        assert_eq!(draws[0].source_primitive_index(), 0);
+        assert_eq!(draws[0].node_global_transform(), &identity);
+        assert_eq!(draws[0].joint_palette(), Some(&[identity][..]));
+    }
+
+    #[test]
+    fn resolves_unskinned_primitives_without_a_joint_palette() {
+        use crate::ImportedModelPose;
+        use zyne_assets::{ImportedAsset, ImportedNode};
+
+        let identity = [
+            [1.0, 0.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [0.0, 0.0, 0.0, 1.0],
+        ];
+        let imported = ImportedAsset {
+            nodes: vec![ImportedNode {
+                index: 0, name: None, parent_index: None, children: Vec::new(),
+                local_transform: identity, mesh_index: Some(0), skin_index: None,
+            }],
+            meshes: vec![ImportedMesh {
+                index: 0, name: None, primitives: vec![primitive(), primitive()],
+            }],
+            ..ImportedAsset::default()
+        };
+        let pose = ImportedModelPose::bind_pose(&imported).unwrap();
+        let entity_id = SceneEntityId::new();
+        let model_id = ResourceId::new();
+        let first_mesh = ResourceId::new();
+        let second_mesh = ResourceId::new();
+        let binding = ImportedModelInstanceBinding::new(
+            entity_id, model_id,
+            vec![ImportedModelNodeBinding::new(
+                0, 0, None, vec![first_mesh, second_mesh],
+            )],
+        );
+
+        let draws = binding.resolve_primitive_draws(&imported, &pose).unwrap();
+
+        assert_eq!(draws.len(), 2);
+        assert_eq!(draws[0].primitive_mesh_resource_id(), first_mesh);
+        assert_eq!(draws[1].primitive_mesh_resource_id(), second_mesh);
+        assert!(draws.iter().all(|draw| draw.joint_palette().is_none()));
     }
 
     #[test]
