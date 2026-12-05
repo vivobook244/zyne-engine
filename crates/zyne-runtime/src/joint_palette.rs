@@ -57,7 +57,6 @@ impl fmt::Display for JointPaletteEvaluationError {
 
 impl std::error::Error for JointPaletteEvaluationError {}
 
-
 /// Evaluates every imported node's global matrix from a complete local pose.
 ///
 /// Matrices use the importer's column-major layout and multiply column vectors.
@@ -148,9 +147,7 @@ pub fn evaluate_node_global_transforms(
     globals
         .into_iter()
         .enumerate()
-        .map(|(node_index, global)| {
-            global.ok_or(Error::GlobalTransformUnavailable { node_index })
-        })
+        .map(|(node_index, global)| global.ok_or(Error::GlobalTransformUnavailable { node_index }))
         .collect()
 }
 
@@ -385,11 +382,7 @@ mod tests {
 
     #[test]
     fn evaluates_node_globals_for_out_of_order_parent_chains_and_preserves_shear() {
-        let nodes = [
-            node(0, Some(2)),
-            node(1, Some(0)),
-            node(2, None),
-        ];
+        let nodes = [node(0, Some(2)), node(1, Some(0)), node(2, None)];
         let mut locals = [
             matrix([0.0, 3.0, 0.0]),
             matrix([0.0, 0.0, 4.0]),
