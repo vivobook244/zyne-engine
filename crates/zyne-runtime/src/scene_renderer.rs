@@ -1323,7 +1323,12 @@ mod tests {
         let parent = scene
             .spawn_entity(
                 "Parent",
-                Transform3d::new([2.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [2.0, 1.0, 1.0]).unwrap(),
+                Transform3d::new(
+                    [2.0, 0.0, 0.0],
+                    [0.0, 0.0, 0.0, 1.0],
+                    [2.0, 1.0, 1.0],
+                )
+                .unwrap(),
             )
             .unwrap();
         let child = scene
@@ -1331,7 +1336,12 @@ mod tests {
                 "Child",
                 Transform3d::new(
                     [0.0, 1.0, 0.0],
-                    [0.0, 0.0, std::f32::consts::FRAC_1_SQRT_2, std::f32::consts::FRAC_1_SQRT_2],
+                    [
+                        0.0,
+                        0.0,
+                        std::f32::consts::FRAC_1_SQRT_2,
+                        std::f32::consts::FRAC_1_SQRT_2,
+                    ],
                     [1.0; 3],
                 )
                 .unwrap(),
@@ -1341,8 +1351,15 @@ mod tests {
 
         let mesh_id = ResourceId::new();
         let mut registry = AssetRegistry::new();
-        register(&mut registry, mesh_id, ResourceKind::Mesh, "hierarchy.mesh");
-        scene.set_entity_asset_references(child, &[mesh_id]).unwrap();
+        register(
+            &mut registry,
+            mesh_id,
+            ResourceKind::Mesh,
+            "hierarchy.mesh",
+        );
+        scene
+            .set_entity_asset_references(child, &[mesh_id])
+            .unwrap();
 
         let instances = collect_scene_mesh_world_instances(&scene, &registry).unwrap();
         assert_eq!(instances.len(), 1);
@@ -1351,7 +1368,10 @@ mod tests {
         let column_dot = matrix[0][0] * matrix[1][0]
             + matrix[0][1] * matrix[1][1]
             + matrix[0][2] * matrix[1][2];
-        assert!(column_dot.abs() > 0.1, "composed non-uniform scale and rotation should preserve shear");
+        assert!(
+            column_dot.abs() > 0.1,
+            "composed non-uniform scale and rotation should preserve shear"
+        );
         assert!((matrix[3][0] - 2.0).abs() < 1.0e-5);
     }
 
