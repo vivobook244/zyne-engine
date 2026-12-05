@@ -878,7 +878,7 @@ mod tests {
     use zyne_scene::Scene;
 
     use super::{
-        RevisionedGpu, collect_scene_material_references, collect_scene_mesh_instances,
+        RevisionedGpu, collect_scene_material_references, collect_scene_mesh_instances,\n        collect_scene_mesh_world_instances,
         collect_scene_mesh_material_instances, collect_scene_texture_references,
         remove_cached_resource, retain_active_resources, sync_revisioned_gpu,
         sync_revisioned_resources,
@@ -1315,6 +1315,44 @@ mod tests {
                 .zip([2.0, 0.0, 0.0])
                 .all(|(actual, expected)| (actual - expected).abs() < 1.0e-6)
         }));
+    }
+
+    #[test]
+    fn extracts_hierarchy_world_matrix_without_decomposing_shear() {
+        let mut scene = Scene::new("Hierarchy Matrix Extraction").unwrap();
+        let parent = scene
+            .spawn_entity(
+                "Parent",
+                Transform3d::new([2.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [2.0, 1.0, 1.0]).unwrap(),
+            )
+            .unwrap();
+        let child = scene
+            .spawn_entity(
+                "Child",
+                Transform3d::new(
+                    [0.0, 1.0, 0.0],
+                    [0.0, 0.0, std::f32::consts::FRAC_1_SQRT_2, std::f32::consts::FRAC_1_SQRT_2],
+                    [1.0; 3],
+                )
+                .unwrap(),
+            )
+            .unwrap();
+        scene.set_entity_parent(child, Some(parent)).unwrap();
+
+        let mesh_id = ResourceId::new();
+        let mut registry = AssetRegistry::new();
+        register(&mut registry, mesh_id, ResourceKind::Mesh, "hierarchy.mesh");
+        scene.set_entity_asset_references(child, &[mesh_id]).unwrap();
+
+        let instances = collect_scene_mesh_world_instances(&scene, &registry).unwrap();
+        assert_eq!(instances.len(), 1);
+        assert_eq!(instances[0].0, mesh_id);
+        let matrix = instances[0].1;
+        let column_dot = matrix[0][0] * matrix[1][0]
+            + matrix[0][1] * matrix[1][1]
+            + matrix[0][2] * matrix[1][2];
+        assert!(column_dot.abs() > 0.1, "composed non-uniform scale and rotation should preserve shear");
+        assert!((matrix[3][0] - 2.0).abs() < 1.0e-5);
     }
 
     #[test]
