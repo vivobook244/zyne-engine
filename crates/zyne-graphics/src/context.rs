@@ -682,7 +682,7 @@ fn encode_scene_passes(
                             batch
                                 .transforms()
                                 .iter()
-                                .map(Transform3d::to_matrix)
+                                .map(|transform| (*transform).to_matrix())
                                 .collect::<Vec<_>>()
                         },
                         |matrices| matrices.to_vec(),
