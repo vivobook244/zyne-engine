@@ -27,8 +27,8 @@ pub use application_config::ApplicationConfig;
 pub use camera_controller::OrbitCameraController;
 pub use event_queue::EventQueue;
 pub use imported_model_binding::{
-    ImportedModelBindingError, ImportedModelBindingRegistry, ImportedModelInstanceBinding,
-    ImportedModelNodeBinding,
+    ImportedModelBindingError, ImportedModelBindingRegistry, ImportedModelDrawResolutionError,
+    ImportedModelInstanceBinding, ImportedModelNodeBinding, ImportedModelPrimitiveDraw,
 };
 pub use imported_model_pose::{
     ImportedModelPose, ImportedModelPoseError, ImportedModelPoseRegistry,
