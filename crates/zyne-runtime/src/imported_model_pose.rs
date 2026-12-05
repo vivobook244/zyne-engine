@@ -1,0 +1,320 @@
+//! Matrix-preserving per-instance pose snapshots for imported glTF models.
+
+use std::fmt;
+
+use zyne_assets::{ImportedAnimation, ImportedAsset, ImportedAnimationChannel};
+use zyne_math::Transform3d;
+
+use crate::{LocalPoseEvaluationError, evaluate_local_pose};
+
+/// A complete source-node-ordered local pose for one imported model instance.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ImportedModelPose {
+    local_transforms: Vec<[[f32; 4]; 4]>,
+}
+
+/// Errors produced while building or evaluating an imported model pose.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ImportedModelPoseError {
+    /// Imported node indices do not match their source-order array positions.
+    NodeIndexMismatch { array_index: usize, node_index: usize },
+    /// An animation channel references a node outside the imported asset.
+    TargetNodeOutOfRange { channel_index: usize, node_index: usize, node_count: usize },
+    /// An animated base matrix is not a finite affine transform.
+    InvalidBaseMatrix { node_index: usize },
+    /// An animated base matrix contains shear and cannot be represented by glTF TRS channels.
+    AnimatedShearUnsupported { node_index: usize },
+    /// A base transform is singular and cannot be decomposed into TRS.
+    SingularBaseTransform { node_index: usize },
+    /// Animation channel evaluation failed.
+    Animation(LocalPoseEvaluationError),
+}
+
+impl fmt::Display for ImportedModelPoseError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "imported model pose evaluation failed: {self:?}")
+    }
+}
+
+impl std::error::Error for ImportedModelPoseError {}
+
+impl ImportedModelPose {
+    /// Creates the exact imported bind pose without decomposing node matrices.
+    ///
+    /// The resulting snapshot is independent and can be owned by one scene entity.
+    pub fn bind_pose(asset: &ImportedAsset) -> Result<Self, ImportedModelPoseError> {
+        let mut local_transforms = Vec::with_capacity(asset.nodes.len());
+        for (array_index, node) in asset.nodes.iter().enumerate() {
+            if node.index != array_index {
+                return Err(ImportedModelPoseError::NodeIndexMismatch {
+                    array_index,
+                    node_index: node.index,
+                });
+            }
+            local_transforms.push(node.local_transform);
+        }
+        Ok(Self { local_transforms })
+    }
+
+    /// Evaluates one imported animation over this instance's current local pose.
+    ///
+    /// Unanimated nodes retain their exact matrices, including shear. A node
+    /// targeted by TRS animation must have a decomposable, shear-free base matrix.
+    /// The input snapshot is not mutated when evaluation fails.
+    pub fn evaluate(
+        &self,
+        asset: &ImportedAsset,
+        animation: &ImportedAnimation,
+        time_seconds: f32,
+    ) -> Result<Self, ImportedModelPoseError> {
+        if self.local_transforms.len() != asset.nodes.len() {
+            return Err(ImportedModelPoseError::NodeIndexMismatch {
+                array_index: self.local_transforms.len(),
+                node_index: asset.nodes.len(),
+            });
+        }
+
+        let mut evaluated = self.local_transforms.clone();
+        for (node_index, _) in asset.nodes.iter().enumerate() {
+            let channels = animation
+                .channels
+                .iter()
+                .filter(|channel| channel.target_node_index == node_index)
+                .collect::<Vec<_>>();
+            if channels.is_empty() {
+                continue;
+            }
+
+            let base = matrix_to_transform(evaluated[node_index], node_index)?;
+            let remapped = channels
+                .into_iter()
+                .map(|channel| {
+                    let mut channel = channel.clone();
+                    channel.target_node_index = 0;
+                    channel
+                })
+                .collect::<Vec<_>>();
+            let pose = evaluate_local_pose(&[base], &remapped, time_seconds)
+                .map_err(ImportedModelPoseError::Animation)?;
+            evaluated[node_index] = pose[0].to_matrix();
+        }
+
+        for channel in &animation.channels {
+            if channel.target_node_index >= asset.nodes.len() {
+                return Err(ImportedModelPoseError::TargetNodeOutOfRange {
+                    channel_index: channel.index,
+                    node_index: channel.target_node_index,
+                    node_count: asset.nodes.len(),
+                });
+            }
+        }
+
+        Ok(Self { local_transforms: evaluated })
+    }
+
+    /// Returns all local matrices in imported source-node order.
+    #[must_use]
+    pub fn local_transforms(&self) -> &[[[f32; 4]; 4]] {
+        &self.local_transforms
+    }
+}
+
+fn matrix_to_transform(
+    matrix: [[f32; 4]; 4],
+    node_index: usize,
+) -> Result<Transform3d, ImportedModelPoseError> {
+    if matrix.iter().flatten().any(|value| !value.is_finite())
+        || matrix[0][3].abs() > 1.0e-5
+        || matrix[1][3].abs() > 1.0e-5
+        || matrix[2][3].abs() > 1.0e-5
+        || (matrix[3][3] - 1.0).abs() > 1.0e-5
+    {
+        return Err(ImportedModelPoseError::InvalidBaseMatrix { node_index });
+    }
+
+    let mut columns = [
+        [matrix[0][0], matrix[0][1], matrix[0][2]],
+        [matrix[1][0], matrix[1][1], matrix[1][2]],
+        [matrix[2][0], matrix[2][1], matrix[2][2]],
+    ];
+    let mut scales = columns.map(|column| dot(column, column).sqrt());
+    if scales.iter().any(|scale| !scale.is_finite() || *scale <= 1.0e-7) {
+        return Err(ImportedModelPoseError::SingularBaseTransform { node_index });
+    }
+    for axis in 0..3 {
+        for component in &mut columns[axis] {
+            *component /= scales[axis];
+        }
+    }
+
+    if dot(columns[0], columns[1]).abs() > 1.0e-4
+        || dot(columns[0], columns[2]).abs() > 1.0e-4
+        || dot(columns[1], columns[2]).abs() > 1.0e-4
+    {
+        return Err(ImportedModelPoseError::AnimatedShearUnsupported { node_index });
+    }
+
+    let determinant = dot(columns[0], cross(columns[1], columns[2]));
+    if determinant.abs() < 1.0e-6 {
+        return Err(ImportedModelPoseError::SingularBaseTransform { node_index });
+    }
+    if determinant < 0.0 {
+        scales[0] = -scales[0];
+        columns[0] = columns[0].map(|value| -value);
+    }
+
+    let rotation = quaternion_from_columns(columns);
+    Transform3d::new(
+        [matrix[3][0], matrix[3][1], matrix[3][2]],
+        rotation,
+        scales,
+    )
+    .map_err(|_| ImportedModelPoseError::InvalidBaseMatrix { node_index })
+}
+
+fn dot(left: [f32; 3], right: [f32; 3]) -> f32 {
+    left[0] * right[0] + left[1] * right[1] + left[2] * right[2]
+}
+
+fn cross(left: [f32; 3], right: [f32; 3]) -> [f32; 3] {
+    [
+        left[1] * right[2] - left[2] * right[1],
+        left[2] * right[0] - left[0] * right[2],
+        left[0] * right[1] - left[1] * right[0],
+    ]
+}
+
+fn quaternion_from_columns(columns: [[f32; 3]; 3]) -> [f32; 4] {
+    let m00 = columns[0][0];
+    let m01 = columns[1][0];
+    let m02 = columns[2][0];
+    let m10 = columns[0][1];
+    let m11 = columns[1][1];
+    let m12 = columns[2][1];
+    let m20 = columns[0][2];
+    let m21 = columns[1][2];
+    let m22 = columns[2][2];
+
+    let trace = m00 + m11 + m22;
+    if trace > 0.0 {
+        let scale = (trace + 1.0).sqrt() * 2.0;
+        [
+            (m21 - m12) / scale,
+            (m02 - m20) / scale,
+            (m10 - m01) / scale,
+            0.25 * scale,
+        ]
+    } else if m00 > m11 && m00 > m22 {
+        let scale = (1.0 + m00 - m11 - m22).sqrt() * 2.0;
+        [
+            0.25 * scale,
+            (m01 + m10) / scale,
+            (m02 + m20) / scale,
+            (m21 - m12) / scale,
+        ]
+    } else if m11 > m22 {
+        let scale = (1.0 + m11 - m00 - m22).sqrt() * 2.0;
+        [
+            (m01 + m10) / scale,
+            0.25 * scale,
+            (m12 + m21) / scale,
+            (m02 - m20) / scale,
+        ]
+    } else {
+        let scale = (1.0 + m22 - m00 - m11).sqrt() * 2.0;
+        [
+            (m02 + m20) / scale,
+            (m12 + m21) / scale,
+            0.25 * scale,
+            (m10 - m01) / scale,
+        ]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use zyne_assets::{ImportedAnimation, ImportedAsset, ImportedNode};
+
+    use super::{ImportedModelPose, ImportedModelPoseError};
+
+    fn node(index: usize, matrix: [[f32; 4]; 4]) -> ImportedNode {
+        ImportedNode {
+            index,
+            name: None,
+            parent_index: None,
+            children: Vec::new(),
+            local_transform: matrix,
+            mesh_index: None,
+            skin_index: None,
+        }
+    }
+
+    fn asset(nodes: Vec<ImportedNode>) -> ImportedAsset {
+        ImportedAsset { nodes, ..ImportedAsset::default() }
+    }
+
+    #[test]
+    fn bind_pose_preserves_imported_affine_matrices_exactly() {
+        let shear = [
+            [1.0, 0.0, 0.0, 0.0],
+            [0.5, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [2.0, 3.0, 4.0, 1.0],
+        ];
+        let imported = asset(vec![node(0, shear)]);
+        let pose = ImportedModelPose::bind_pose(&imported).expect("bind pose");
+        assert_eq!(pose.local_transforms(), &[shear]);
+    }
+
+    #[test]
+    fn evaluating_empty_clip_keeps_shear_and_does_not_mutate_source_pose() {
+        let shear = [
+            [1.0, 0.0, 0.0, 0.0],
+            [0.5, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [2.0, 3.0, 4.0, 1.0],
+        ];
+        let imported = asset(vec![node(0, shear)]);
+        let pose = ImportedModelPose::bind_pose(&imported).expect("bind pose");
+        let evaluated = pose.evaluate(&imported, &ImportedAnimation {
+            index: 0, name: None, channels: Vec::new(),
+        }, 0.0).expect("empty clip preserves base");
+        assert_eq!(evaluated.local_transforms(), &[shear]);
+        assert_eq!(pose.local_transforms(), &[shear]);
+    }
+
+    #[test]
+    fn rejects_trs_animation_on_a_sheared_base_matrix() {
+        use zyne_assets::{
+            AnimationInterpolation, AnimationTargetPath, ImportedAnimationChannel,
+            ImportedAnimationOutputs, ImportedVector3Keyframe,
+        };
+        let shear = [
+            [1.0, 0.0, 0.0, 0.0],
+            [0.5, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [0.0, 0.0, 0.0, 1.0],
+        ];
+        let imported = asset(vec![node(0, shear)]);
+        let pose = ImportedModelPose::bind_pose(&imported).expect("bind pose");
+        let clip = ImportedAnimation {
+            index: 0,
+            name: None,
+            channels: vec![ImportedAnimationChannel {
+                index: 0,
+                sampler_index: 0,
+                target_node_index: 0,
+                target_path: AnimationTargetPath::Translation,
+                interpolation: AnimationInterpolation::Linear,
+                key_times: vec![0.0],
+                outputs: ImportedAnimationOutputs::Vector3(vec![ImportedVector3Keyframe {
+                    in_tangent: None, value: [1.0, 0.0, 0.0], out_tangent: None,
+                }]),
+            }],
+        };
+        assert_eq!(
+            pose.evaluate(&imported, &clip, 0.0),
+            Err(ImportedModelPoseError::AnimatedShearUnsupported { node_index: 0 })
+        );
+    }
+}
