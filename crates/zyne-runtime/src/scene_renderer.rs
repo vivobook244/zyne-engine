@@ -878,7 +878,8 @@ mod tests {
     use zyne_scene::Scene;
 
     use super::{
-        RevisionedGpu, collect_scene_material_references, collect_scene_mesh_instances,\n        collect_scene_mesh_world_instances,
+        RevisionedGpu, collect_scene_material_references, collect_scene_mesh_instances,
+        collect_scene_mesh_world_instances,
         collect_scene_mesh_material_instances, collect_scene_texture_references,
         remove_cached_resource, retain_active_resources, sync_revisioned_gpu,
         sync_revisioned_resources,
