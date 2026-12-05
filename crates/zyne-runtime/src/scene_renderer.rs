@@ -340,8 +340,8 @@ impl SceneMeshRenderer {
         camera: Option<&Camera3d>,
     ) -> Result<FrameOutcome, SceneRenderError> {
         let mut draw_instances = Vec::new();
-        for (mesh_id, material_id, transform) in
-            collect_scene_mesh_material_instances(scene, registry)?
+        for (mesh_id, material_id, matrix) in
+            collect_scene_mesh_material_world_instances(scene, registry)?
         {
             if !self.meshes.contains_key(&mesh_id) {
                 return Err(SceneRenderError::MissingGpuMesh {
@@ -360,9 +360,9 @@ impl SceneMeshRenderer {
                     return Err(SceneRenderError::MissingGpuTexture { resource_id });
                 }
             }
-            draw_instances.push((mesh_id, material_id, texture_id, transform));
+            draw_instances.push((mesh_id, material_id, texture_id, matrix));
         }
-        let grouped = group_scene_draw_instances(draw_instances);
+        let grouped = group_scene_draw_matrices(draw_instances);
 
         let mut groups: Vec<_> = grouped.into_iter().collect();
         groups.sort_unstable_by_key(|((mesh_id, material_id, texture_id), _)| {
@@ -374,7 +374,7 @@ impl SceneMeshRenderer {
         });
         let batches: Vec<_> = groups
             .iter()
-            .map(|((mesh_id, material_id, texture_id), transforms)| {
+            .map(|((mesh_id, material_id, texture_id), matrices)| {
                 let mesh = self
                     .meshes
                     .get(mesh_id)
@@ -398,25 +398,10 @@ impl SceneMeshRenderer {
                     })
                     .transpose()?;
                 match (material, texture) {
-                    (Some(material), Some(texture)) => {
-                        Ok(MeshRenderBatch::with_material_and_texture(
-                            &mesh.resource,
-                            transforms,
-                            &material.resource,
-                            &texture.resource,
-                        ))
-                    }
-                    (Some(material), None) => Ok(MeshRenderBatch::with_material(
-                        &mesh.resource,
-                        transforms,
-                        &material.resource,
-                    )),
-                    (None, Some(texture)) => Ok(MeshRenderBatch::with_texture(
-                        &mesh.resource,
-                        transforms,
-                        &texture.resource,
-                    )),
-                    (None, None) => Ok(MeshRenderBatch::new(&mesh.resource, transforms)),
+                    (Some(material), Some(texture)) => Ok(MeshRenderBatch::with_material_texture_and_matrices(&mesh.resource, matrices, &material.resource, &texture.resource)),
+                    (Some(material), None) => Ok(MeshRenderBatch::with_material_and_matrices(&mesh.resource, matrices, &material.resource)),
+                    (None, Some(texture)) => Ok(MeshRenderBatch::with_texture_and_matrices(&mesh.resource, matrices, &texture.resource)),
+                    (None, None) => Ok(MeshRenderBatch::with_matrices(&mesh.resource, matrices)),
                 }
             })
             .collect::<Result<_, SceneRenderError>>()?;
@@ -460,12 +445,12 @@ impl SceneMeshRenderer {
         registry: &AssetRegistry,
         camera: Option<&Camera3d>,
     ) -> Result<FrameOutcome, SceneRenderError> {
-        let mut grouped: HashMap<ResourceId, Vec<zyne_math::Transform3d>> = HashMap::new();
-        for (resource_id, transform) in collect_scene_mesh_instances(scene, registry)? {
+        let mut grouped: HashMap<ResourceId, Vec<[[f32; 4]; 4]>> = HashMap::new();
+        for (resource_id, matrix) in collect_scene_mesh_world_instances(scene, registry)? {
             if !self.meshes.contains_key(&resource_id) {
                 return Err(SceneRenderError::MissingGpuMesh { resource_id });
             }
-            grouped.entry(resource_id).or_default().push(transform);
+            grouped.entry(resource_id).or_default().push(matrix);
         }
 
         let mut groups: Vec<_> = grouped.into_iter().collect();
@@ -475,7 +460,7 @@ impl SceneMeshRenderer {
             .map(|(resource_id, transforms)| {
                 self.meshes
                     .get(resource_id)
-                    .map(|mesh| MeshRenderBatch::new(&mesh.resource, transforms))
+                    .map(|mesh| MeshRenderBatch::with_matrices(&mesh.resource, transforms))
                     .ok_or(SceneRenderError::MissingGpuMesh {
                         resource_id: *resource_id,
                     })
@@ -722,6 +707,57 @@ fn collect_scene_mesh_instances(
         }
     }
     instances.sort_unstable_by_key(|(id, _)| *id.as_uuid().as_bytes());
+    Ok(instances)
+}
+
+fn collect_scene_mesh_world_instances(
+    scene: &Scene,
+    registry: &AssetRegistry,
+) -> Result<Vec<(ResourceId, [[f32; 4]; 4])>, SceneRenderError> {
+    validate_scene_asset_registry_references(scene, registry)?;
+    let mut instances = Vec::new();
+    for entity_id in scene.entity_ids() {
+        let Some(matrix) = scene.entity_world_transform(entity_id) else { continue; };
+        let Some(references) = scene.entity_asset_references(entity_id) else { continue; };
+        for resource_id in references {
+            if registry.find(*resource_id).is_some_and(|metadata| metadata.kind() == ResourceKind::Mesh) {
+                instances.push((*resource_id, matrix));
+            }
+        }
+    }
+    instances.sort_unstable_by_key(|(id, _)| *id.as_uuid().as_bytes());
+    Ok(instances)
+}
+
+fn group_scene_draw_matrices(
+    instances: impl IntoIterator<Item = (ResourceId, Option<ResourceId>, Option<ResourceId>, [[f32; 4]; 4])>,
+) -> HashMap<(ResourceId, Option<ResourceId>, Option<ResourceId>), Vec<[[f32; 4]; 4]>> {
+    let mut grouped = HashMap::new();
+    for (mesh_id, material_id, texture_id, matrix) in instances {
+        grouped.entry((mesh_id, material_id, texture_id)).or_insert_with(Vec::new).push(matrix);
+    }
+    grouped
+}
+
+fn collect_scene_mesh_material_world_instances(
+    scene: &Scene,
+    registry: &AssetRegistry,
+) -> Result<Vec<(ResourceId, Option<ResourceId>, [[f32; 4]; 4])>, SceneRenderError> {
+    validate_scene_asset_registry_references(scene, registry)?;
+    let mut instances = Vec::new();
+    for entity_id in scene.entity_ids() {
+        let Some(matrix) = scene.entity_world_transform(entity_id) else { continue; };
+        let Some(references) = scene.entity_asset_references(entity_id) else { continue; };
+        let material_id = scene.entity_material_reference(entity_id);
+        for resource_id in references {
+            if registry.find(*resource_id).is_some_and(|metadata| metadata.kind() == ResourceKind::Mesh) {
+                instances.push((*resource_id, material_id, matrix));
+            }
+        }
+    }
+    instances.sort_unstable_by_key(|(mesh_id, material_id, _)| (
+        *mesh_id.as_uuid().as_bytes(), material_id.map_or([0; 16], |id| *id.as_uuid().as_bytes())
+    ));
     Ok(instances)
 }
 
