@@ -200,6 +200,7 @@ impl<'a> MeshRenderBatch<'a> {
         Self {
             mesh,
             transforms,
+            matrices: None,
             material: Some(material),
             texture: None,
             joint_palette: None,
@@ -216,6 +217,7 @@ impl<'a> MeshRenderBatch<'a> {
         Self {
             mesh,
             transforms,
+            matrices: None,
             material: None,
             texture: Some(texture),
             joint_palette: None,
@@ -233,6 +235,7 @@ impl<'a> MeshRenderBatch<'a> {
         Self {
             mesh,
             transforms,
+            matrices: None,
             material: Some(material),
             texture: Some(texture),
             joint_palette: None,
