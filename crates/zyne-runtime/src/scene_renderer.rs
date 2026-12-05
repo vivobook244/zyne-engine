@@ -1339,8 +1339,8 @@ mod tests {
                     [
                         0.0,
                         0.0,
-                        std::f32::consts::FRAC_1_SQRT_2,
-                        std::f32::consts::FRAC_1_SQRT_2,
+                        0.382_683_43,
+                        0.923_879_5,
                     ],
                     [1.0; 3],
                 )
