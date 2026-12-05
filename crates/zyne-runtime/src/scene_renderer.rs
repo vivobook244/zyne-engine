@@ -370,9 +370,7 @@ impl SceneMeshRenderer {
                 Ok((resource_id, revision))
             })
             .collect::<Result<Vec<_>, SceneRenderError>>()?;
-        required_meshes.sort_unstable_by_key(|(resource_id, _)| {
-            *resource_id.as_uuid().as_bytes()
-        });
+        required_meshes.sort_unstable_by_key(|(resource_id, _)| *resource_id.as_uuid().as_bytes());
 
         let mut uploaded = 0;
         for (resource_id, revision) in required_meshes {
