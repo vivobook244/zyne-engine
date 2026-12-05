@@ -137,12 +137,12 @@ impl ImportedModelInstanceBinding {
                     source_node_index: binding.source_node_index,
                 })?;
 
-            let source_mesh_index = node.mesh_index.ok_or(
-                ImportedModelBindingError::SourceNodeHasNoMesh {
-                    entity_id: self.entity_id,
-                    source_node_index: binding.source_node_index,
-                },
-            )?;
+            let source_mesh_index =
+                node.mesh_index
+                    .ok_or(ImportedModelBindingError::SourceNodeHasNoMesh {
+                        entity_id: self.entity_id,
+                        source_node_index: binding.source_node_index,
+                    })?;
             if source_mesh_index != binding.source_mesh_index {
                 return Err(ImportedModelBindingError::SourceMeshMismatch {
                     entity_id: self.entity_id,
@@ -269,12 +269,28 @@ impl ImportedModelBindingRegistry {
 /// Validation failures for imported model instance bindings.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ImportedModelBindingError {
-    EntityAlreadyBound { entity_id: SceneEntityId },
-    UnregisteredModel { model_resource_id: ResourceId },
-    WrongModelResourceKind { model_resource_id: ResourceId, actual: ResourceKind },
-    DuplicateSourceNode { entity_id: SceneEntityId, source_node_index: usize },
-    UnknownSourceNode { entity_id: SceneEntityId, source_node_index: usize },
-    SourceNodeHasNoMesh { entity_id: SceneEntityId, source_node_index: usize },
+    EntityAlreadyBound {
+        entity_id: SceneEntityId,
+    },
+    UnregisteredModel {
+        model_resource_id: ResourceId,
+    },
+    WrongModelResourceKind {
+        model_resource_id: ResourceId,
+        actual: ResourceKind,
+    },
+    DuplicateSourceNode {
+        entity_id: SceneEntityId,
+        source_node_index: usize,
+    },
+    UnknownSourceNode {
+        entity_id: SceneEntityId,
+        source_node_index: usize,
+    },
+    SourceNodeHasNoMesh {
+        entity_id: SceneEntityId,
+        source_node_index: usize,
+    },
     SourceMeshMismatch {
         entity_id: SceneEntityId,
         source_node_index: usize,
@@ -320,7 +336,10 @@ pub enum ImportedModelBindingError {
 
 impl fmt::Display for ImportedModelBindingError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "invalid imported model instance binding: {self:?}")
+        write!(
+            formatter,
+            "invalid imported model instance binding: {self:?}"
+        )
     }
 }
 
@@ -340,12 +359,7 @@ mod tests {
         ImportedModelNodeBinding,
     };
 
-    fn register(
-        registry: &mut AssetRegistry,
-        id: ResourceId,
-        kind: ResourceKind,
-        path: &str,
-    ) {
+    fn register(registry: &mut AssetRegistry, id: ResourceId, kind: ResourceKind, path: &str) {
         registry
             .register(
                 AssetMetadata::new(
@@ -377,8 +391,18 @@ mod tests {
         let model_id = ResourceId::new();
         let mesh_id = ResourceId::new();
         let mut registry = AssetRegistry::new();
-        register(&mut registry, model_id, ResourceKind::Model, "models/actor.glb");
-        register(&mut registry, mesh_id, ResourceKind::Mesh, "meshes/actor-primitive.mesh");
+        register(
+            &mut registry,
+            model_id,
+            ResourceKind::Model,
+            "models/actor.glb",
+        );
+        register(
+            &mut registry,
+            mesh_id,
+            ResourceKind::Mesh,
+            "meshes/actor-primitive.mesh",
+        );
         let imported = ImportedAsset {
             meshes: vec![ImportedMesh {
                 index: 3,
@@ -411,7 +435,11 @@ mod tests {
         (imported, registry, model_id, mesh_id)
     }
 
-    fn binding(entity_id: SceneEntityId, model_id: ResourceId, mesh_id: ResourceId) -> ImportedModelInstanceBinding {
+    fn binding(
+        entity_id: SceneEntityId,
+        model_id: ResourceId,
+        mesh_id: ResourceId,
+    ) -> ImportedModelInstanceBinding {
         ImportedModelInstanceBinding::new(
             entity_id,
             model_id,
@@ -444,11 +472,18 @@ mod tests {
         let second = SceneEntityId::new();
         let mut bindings = ImportedModelBindingRegistry::new();
 
-        bindings.register(binding(first, model_id, mesh_id), &imported, &assets).unwrap();
-        bindings.register(binding(second, model_id, mesh_id), &imported, &assets).unwrap();
+        bindings
+            .register(binding(first, model_id, mesh_id), &imported, &assets)
+            .unwrap();
+        bindings
+            .register(binding(second, model_id, mesh_id), &imported, &assets)
+            .unwrap();
 
         assert_eq!(bindings.len(), 2);
-        assert_ne!(bindings.get(first).unwrap().entity_id(), bindings.get(second).unwrap().entity_id());
+        assert_ne!(
+            bindings.get(first).unwrap().entity_id(),
+            bindings.get(second).unwrap().entity_id()
+        );
     }
 
     #[test]
@@ -456,11 +491,18 @@ mod tests {
         let (imported, assets, model_id, mesh_id) = fixture();
         let entity_id = SceneEntityId::new();
         let mut bindings = ImportedModelBindingRegistry::new();
-        bindings.register(binding(entity_id, model_id, mesh_id), &imported, &assets).unwrap();
+        bindings
+            .register(binding(entity_id, model_id, mesh_id), &imported, &assets)
+            .unwrap();
 
-        let error = bindings.register(binding(entity_id, model_id, mesh_id), &imported, &assets).unwrap_err();
+        let error = bindings
+            .register(binding(entity_id, model_id, mesh_id), &imported, &assets)
+            .unwrap_err();
 
-        assert_eq!(error, ImportedModelBindingError::EntityAlreadyBound { entity_id });
+        assert_eq!(
+            error,
+            ImportedModelBindingError::EntityAlreadyBound { entity_id }
+        );
         assert_eq!(bindings.len(), 1);
     }
 
@@ -495,7 +537,12 @@ mod tests {
         let (imported, mut assets, model_id, mesh_id) = fixture();
         let entity_id = SceneEntityId::new();
         let wrong_kind_id = ResourceId::new();
-        register(&mut assets, wrong_kind_id, ResourceKind::Texture, "textures/wrong.png");
+        register(
+            &mut assets,
+            wrong_kind_id,
+            ResourceKind::Texture,
+            "textures/wrong.png",
+        );
         let wrong_model = ImportedModelInstanceBinding::new(
             entity_id,
             wrong_kind_id,
