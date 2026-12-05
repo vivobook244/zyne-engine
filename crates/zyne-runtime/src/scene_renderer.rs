@@ -578,7 +578,7 @@ impl SceneMeshRenderer {
                     ),
                     (None, Some(texture)) => MeshRenderBatch::with_texture_and_matrices(
                         &mesh.resource,
-                        &matrices,
+                        &draw.matrices,
                         &texture.resource,
                     ),
                     (None, None) => MeshRenderBatch::with_matrices(&mesh.resource, &draw.matrices),
