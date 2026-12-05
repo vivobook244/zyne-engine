@@ -1527,7 +1527,6 @@ fn normal_matrix_from_model(
     normal
 }
 
-
 /// Computes the inverse-transpose of an affine matrix's upper-left 3x3 basis.
 /// Singular matrices use an identity normal basis to avoid NaN/Inf GPU data.
 fn normal_matrix_from_affine_matrix(model: [[f32; 4]; 4]) -> [[f32; 4]; 3] {
