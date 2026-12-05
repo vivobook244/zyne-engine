@@ -685,7 +685,7 @@ fn encode_scene_passes(
                                 .map(|transform| (*transform).to_matrix())
                                 .collect::<Vec<_>>()
                         },
-                        |matrices| matrices.to_vec(),
+                        <[[f32; 4]; 4]>::to_vec,
                     )
                 })
                 .collect::<Vec<_>>()
