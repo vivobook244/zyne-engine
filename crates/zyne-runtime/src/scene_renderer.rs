@@ -999,7 +999,7 @@ mod imported_mesh_collection_tests {
     fn returns_empty_collection_when_no_active_bindings_exist() {
         let collected = collect_imported_primitive_mesh_ids([]);
 
-        assert!(collected.is_empty());
+        assert_eq!(collected, Vec::<ResourceId>::new());
     }
 }
 
