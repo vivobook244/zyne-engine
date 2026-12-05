@@ -1,6 +1,8 @@
 # Phase 7.4 — GPU Skeletal Skinning
 
-**Status:** 7.4.1–7.4.3 accepted; 7.4.4 in progress  
+**Status:** 7.4.1–7.4.3 accepted; 7.4.4 in progress — audit/design
+
+Phase 7.4.4 source/data-flow findings are recorded in [Renderer Integration Audit](PHASE-7-4-4-RENDERER-INTEGRATION-AUDIT.md).  
 **Checkpoint date:** 2026-12-04  
 **Branch:** `main`
 
