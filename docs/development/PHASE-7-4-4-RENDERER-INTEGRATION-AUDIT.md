@@ -3,7 +3,7 @@
 **Date:** 2026-12-05  
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
-**Status:** 7.4.4.1 accepted; 7.4.4.2 imported model binding is next  
+**Status:** 7.4.4.1 and 7.4.4.2 accepted; 7.4.4.3 per-instance pose/palette submission is next  
 **Phase 7.4.3 accepted at:** `203eaa2ab7829212a09fdd3271b919c0664e4190`
 
 ## Scope
@@ -68,19 +68,19 @@ Source: [scene_renderer.rs](https://github.com/vivobook244/zyne-engine/blob/main
 
 ## Architectural requirements before implementation
 
-1. Define a renderer-neutral model/skin instance binding that preserves imported-asset identity and source node/mesh/skin indices. Do not infer these relationships from mesh resource IDs or names.
-2. Define how imported model data and converted GPU mesh resources are retained and resolved together at runtime. Avoid adding wgpu types to `zyne-assets` or `zyne-scene`.
+1. **7.4.4.2 accepted:** `ImportedModelInstanceBinding` and `ImportedModelBindingRegistry` now preserve model resource identity, `SceneEntityId`, source node/mesh/skin indices, and converted primitive mesh resource IDs. Validation rejects missing/mismatched source and resource references; no relationships are inferred from names or mesh IDs.
+2. The accepted registry is a runtime association layer. Actual resolution from that registry into renderer draw submission remains required; avoid adding wgpu types to `zyne-assets` or `zyne-scene`.
 3. **7.4.4.1 accepted:** scene entity world matrices reach GPU instance upload without TRS decomposition; affine shear is preserved. Still required: compose the scene entity transform with imported model-node hierarchy exactly once.
 4. Evaluate animation channels against the imported source-node-ordered base pose, propagate imported node hierarchy, then evaluate the skin palette using the correct mesh node.
 5. Give each skinned draw instance an unambiguous palette owner. Instances with different poses/skins must never be grouped into a batch sharing the wrong palette.
 6. Keep unskinned meshes on the existing behavior and avoid regressions to material/texture grouping and shadow rendering.
-7. Add deterministic tests for source-node mapping, hierarchy composition, multiple instances with different poses, multiple mesh nodes/skins, and missing/invalid bindings before GPU visual acceptance.
+7. Add deterministic tests for hierarchy composition, multiple instances with different poses, multiple mesh nodes/skins, and missing/invalid draw bindings before GPU visual acceptance.
 
 ## Recommended implementation order
 
 - **7.4.4.1 — Matrix-preserving world-transform render extraction: ACCEPTED.** Matrix-backed batches, world-matrix scene extraction, affine bounds, inverse-transpose normals, and regression tests are implemented.
-- **7.4.4.2 — Imported model instance binding:** establish explicit renderer-neutral association between scene instances, imported node/mesh/skin metadata, and converted mesh resources.
-- **7.4.4.3 — Per-instance pose and joint-palette submission:** evaluate each instance pose, compute the correct mesh-local palette, and submit isolated palette batches.
+- **7.4.4.2 — Imported model instance binding: ACCEPTED.** Explicit runtime registry maps scene entity identity to model resource identity, source node/mesh/skin metadata, and converted primitive mesh resource IDs.
+- **7.4.4.3 — Per-instance pose and joint-palette submission:** resolve the accepted binding into renderer draw submissions, evaluate each instance pose, compute the correct mesh-local palette, and submit isolated palette batches.
 - **7.4.4.4 — Multi-instance GPU and visual acceptance:** prove different poses remain isolated and geometry/shadows agree on a physical GPU.
 
 7.4.4.1 is accepted; 7.4.4.2–7.4.4.4 remain planned implementation slices. Confirm exact public API and ownership after reviewing existing asset-loading/application entry points.
@@ -98,3 +98,13 @@ Source: [scene_renderer.rs](https://github.com/vivobook244/zyne-engine/blob/main
 - No evaluated per-instance animation pose or joint palette is currently attached to each entity draw.
 - Different animated poses/skins are not yet isolated through draw submission; no animated character showcase or physical-GPU animated visual acceptance is claimed.
 - Phase 7.4.3 GPU vertex deformation remains accepted independently; this work does not reopen it.
+
+
+## 7.4.4.2 implementation and validation checkpoint
+
+- Accepted code validation head: `8650d8c392788bbf2fc27064fd52b06f4d42b82b`.
+- CI #1006 succeeded on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47475351003)); both platforms passed workspace metadata validation, formatting, strict Clippy, workspace tests, workspace check, and headless lifecycle smoke.
+- Runtime exports explicit model-instance and node-binding types plus a registry keyed by `SceneEntityId`.
+- Validation covers model/mesh resource kinds, source node/mesh/skin consistency, primitive count, missing resources, duplicate entity registration, and multiple entities referencing one model.
+- The binding registry is not yet consumed by `SceneMeshRenderer`; pose evaluation, joint-palette attachment, palette isolation, and geometry/shadow visual acceptance remain open for 7.4.4.3–7.4.4.4.
+- **7.4.4.2 ACCEPTED.** Next: **7.4.4.3 — Per-instance Pose and Joint-palette Submission**.
