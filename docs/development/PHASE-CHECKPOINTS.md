@@ -28,7 +28,7 @@ This file is the compact historical index for tracing project progress across ev
 | 4 | Asset & Resource Pipeline | **PARTIAL — 4.1–4.4 complete; 4.5 partial** | [Phase 4 tracker](PHASE-4-ASSETS-RESOURCES.md) | 4.4 validation is recorded complete from user-reported local gates and CI #827. 4.5 persistence and most registry/cache resolution exist; explicit missing-mesh-reference reporting remains open. |
 | 5 | Materials, Lighting & Environment | **COMPLETED — 2026-12-01** | [Phase 5.5.1 HDR](PHASE-5-5-1-HDR-FOUNDATION.md), [5.5.2 tone mapping](PHASE-5-5-2-TONE-MAPPING.md), [5.5.3 exposure](PHASE-5-5-3-EXPOSURE-CONTROL.md), [5.5.4 material textures](PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md), [lighting/shadow closure](PHASE-5-LIGHTING-SHADOW-REGRESSION.md) | No remaining Phase 5 acceptance item reported open. User confirmed physical-GPU visual review passed for lighting balance, shadow placement/quality, HDR/ACES highlights, and resize stability. |
 | 6 | Physics & Collision | **COMPLETED — 2026-12-02** | [Phase 6 tracker](PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](PHASE-6-COLLISION-HARDENING-AUDIT.md) | Roadmap acceptance (collision and trigger detection) passed CI #826 and user-reported local validation/showcase review. Rigid-body dynamics and other documented non-goals remain deferred. |
-| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1 hierarchy core; 7.2.1–7.2.7, 7.3.1–7.3.3, and 7.4.1–7.4.3 accepted** | [Phase 7 architecture audit](PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](PHASE-7-2-SKELETAL-ASSET-IMPORT.md); [Phase 7.3 tracker](PHASE-7-3-ANIMATION-RUNTIME.md); [Phase 7.4 tracker](PHASE-7-4-GPU-SKELETAL-SKINNING.md) | Next: 7.4.4 hierarchy-aware animated renderer integration. Per-instance palette ownership and animated visual acceptance remain open. |
+| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1 hierarchy core; 7.2.1–7.2.7, 7.3.1–7.3.3, 7.4.1–7.4.3, and 7.4.4.1 accepted** | [Phase 7 architecture audit](PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](PHASE-7-2-SKELETAL-ASSET-IMPORT.md); [Phase 7.3 tracker](PHASE-7-3-ANIMATION-RUNTIME.md); [Phase 7.4 tracker](PHASE-7-4-GPU-SKELETAL-SKINNING.md) | Next: 7.4.4.2 imported model instance binding. Per-instance pose/palette ownership and animated visual acceptance remain open. |
 | 8 | Camera & Gameplay Framework | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 9 | Audio & Visual Effects | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 10 | ZYNE Studio | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
@@ -277,3 +277,15 @@ Detailed tracker: [Phase 7.4 — GPU Skeletal Skinning](PHASE-7-4-GPU-SKELETAL-S
 - Preserve unskinned rendering and verify matching lit/shadow deformation.
 - Add focused CPU/runtime regressions, then GPU/readback and physical-GPU showcase validation.
 - Do not claim animated character rendering until the complete 7.4.4 acceptance is met.
+
+
+## Phase 7.4.4.1 — Matrix-preserving World-transform Render Extraction (2026-12-05)
+
+- Detailed tracker: [Phase 7.4 — GPU Skeletal Skinning](PHASE-7-4-GPU-SKELETAL-SKINNING.md); implementation audit: [Phase 7.4.4 Renderer Integration Audit](PHASE-7-4-4-RENDERER-INTEGRATION-AUDIT.md).
+- Accepted code validation head: `049dac8b25fffaa4bcdada81d94fa95596bcfef1`.
+- CI #997 succeeded on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47471801646)); both platforms passed formatting, strict Clippy, workspace tests, workspace check, and headless lifecycle smoke.
+- Added matrix-backed mesh batches and routed `SceneMeshRenderer` through `Scene::entity_world_transform`; matrices remain intact through instance upload, normal-matrix generation, and shadow bounds.
+- Legacy `Transform3d` batch constructors and transform-only normal handling remain available.
+- Added tests for hierarchy composition with shear, affine transformed bounds, and inverse-transpose normal matrices.
+- **7.4.4.1 ACCEPTED.** No physical-GPU animated-character visual acceptance is claimed; no animation pose/palette is yet bound to each scene entity draw.
+- Next: **7.4.4.2 Imported Model Instance Binding** — connect imported asset/node/mesh/skin identity to scene instances and GPU mesh resources without guessing from resource IDs or names.
