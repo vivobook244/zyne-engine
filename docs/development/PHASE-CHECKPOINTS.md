@@ -1,6 +1,6 @@
 # ZYNE Engine — Phase Checkpoints
 
-**Checkpoint date:** 2026-12-04  
+**Checkpoint date:** 2026-12-05  
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
 **Phase 5 closure record:** `32377d75d2def777a9c64882ce354cb4d317b10d` — Phase 5 visual acceptance and lighting/shadow regression closure.  
@@ -28,7 +28,7 @@ This file is the compact historical index for tracing project progress across ev
 | 4 | Asset & Resource Pipeline | **PARTIAL — 4.1–4.4 complete; 4.5 partial** | [Phase 4 tracker](PHASE-4-ASSETS-RESOURCES.md) | 4.4 validation is recorded complete from user-reported local gates and CI #827. 4.5 persistence and most registry/cache resolution exist; explicit missing-mesh-reference reporting remains open. |
 | 5 | Materials, Lighting & Environment | **COMPLETED — 2026-12-01** | [Phase 5.5.1 HDR](PHASE-5-5-1-HDR-FOUNDATION.md), [5.5.2 tone mapping](PHASE-5-5-2-TONE-MAPPING.md), [5.5.3 exposure](PHASE-5-5-3-EXPOSURE-CONTROL.md), [5.5.4 material textures](PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md), [lighting/shadow closure](PHASE-5-LIGHTING-SHADOW-REGRESSION.md) | No remaining Phase 5 acceptance item reported open. User confirmed physical-GPU visual review passed for lighting balance, shadow placement/quality, HDR/ACES highlights, and resize stability. |
 | 6 | Physics & Collision | **COMPLETED — 2026-12-02** | [Phase 6 tracker](PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](PHASE-6-COLLISION-HARDENING-AUDIT.md) | Roadmap acceptance (collision and trigger detection) passed CI #826 and user-reported local validation/showcase review. Rigid-body dynamics and other documented non-goals remain deferred. |
-| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1 hierarchy core; 7.2.1–7.2.7, 7.3.1–7.3.3, and 7.4.1–7.4.2 accepted** | [Phase 7 architecture audit](PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](PHASE-7-2-SKELETAL-ASSET-IMPORT.md); [Phase 7.3 tracker](PHASE-7-3-ANIMATION-RUNTIME.md); [Phase 7.4 tracker](PHASE-7-4-GPU-SKELETAL-SKINNING.md) | Next: 7.4.3 GPU vertex skinning. Hierarchy-aware renderer extraction and animated visual acceptance remain open. |
+| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1 hierarchy core; 7.2.1–7.2.7, 7.3.1–7.3.3, and 7.4.1–7.4.3 accepted** | [Phase 7 architecture audit](PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](PHASE-7-2-SKELETAL-ASSET-IMPORT.md); [Phase 7.3 tracker](PHASE-7-3-ANIMATION-RUNTIME.md); [Phase 7.4 tracker](PHASE-7-4-GPU-SKELETAL-SKINNING.md) | Next: 7.4.4 hierarchy-aware animated renderer integration. Per-instance palette ownership and animated visual acceptance remain open. |
 | 8 | Camera & Gameplay Framework | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 9 | Audio & Visual Effects | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 10 | ZYNE Studio | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
@@ -254,21 +254,21 @@ Detailed tracker: [Phase 7.4 — GPU Skeletal Skinning](PHASE-7-4-GPU-SKELETAL-S
 - Eight joint influences survive runtime mesh conversion and are represented in the GPU vertex layout at locations 11–14; existing mesh and instance locations remain stable.
 - Explicitly not implemented in 7.4.2: GPU palette upload/binding, shader vertex deformation, hierarchy-aware animated renderer extraction, and animated visual acceptance.
 
-### 7.4.3 — GPU Vertex Skinning: IMPLEMENTED — PENDING LOCAL/GPU ACCEPTANCE
+### 7.4.3 — GPU Vertex Skinning: ACCEPTED — 2026-12-05
 
-- Implementation is on main; current code validation head before this documentation update: c6a51d98f5df7f027aca7bebf220120462d84c25.
-- Added public JointPalette and JointPaletteError; capacity is bounded to 128 joints. Empty, oversized, non-finite, and singular-normal-transform palettes are rejected.
-- Each joint stores its position matrix and inverse-transpose normal matrix. WGSL storage layout is covered by a CPU size-contract test.
-- Added aligned per-batch storage-buffer slots with device-limit checks and dynamic offsets. MeshRenderBatch::with_joint_palette attaches a palette shared by all transforms in that batch.
-- The vertex shader consumes both four-wide influence groups, skips invalid indices/non-positive weights, normalizes valid weights, and falls back to the original vertex if no valid influence remains.
-- Both vs_main and vs_shadow call the same skinning function.
-- Headless pixel-readback regression uses two joints and influences from both four-wide groups to verify a known translation. It remains ignored by default because a headless GPU adapter is required.
-- CI #961 succeeded on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47310285326)); both passed formatting, strict Clippy, workspace tests (**347 passed, 0 failed, 2 ignored**), workspace check, and headless lifecycle smoke.
-- User-confirmed Kali validation and explicit GPU readback remain pending. Do not mark 7.4.3 accepted until both pass.
+- Final validation head: `203eaa2ab7829212a09fdd3271b919c0664e4190`.
+- CI #963 succeeded on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47464460088)).
+- User-confirmed Kali validation passed formatting, strict locked workspace Clippy, locked workspace tests (**347 passed, 0 failed, 2 ignored**), locked workspace check, and `git diff --check`.
+- The explicit ignored GPU regression `headless_scene_pass_applies_joint_skinning_to_pixel_output` passed on the user's GPU-capable Kali host (**1 passed, 0 failed**), confirming the expected translated pixel readback.
+- Implementation includes a bounded 128-joint palette, inverse-transpose normal matrices, aligned per-batch storage slots, eight-influence WGSL deformation, invalid-index/weight handling, unskinned fallback, and shared lit/shadow deformation.
+- Scope limit: runtime scene extraction does not yet provide a distinct evaluated palette per entity/skin instance. All transforms in one `MeshRenderBatch` share its palette. This is explicitly deferred to 7.4.4; no complete animated scene rendering is claimed.
 
-### 7.4.4 — Hierarchy-aware Animated Renderer Integration: OPEN
+### 7.4.4 — Hierarchy-aware Animated Renderer Integration: IN PROGRESS — AUDIT / DESIGN
 
-- Connect scene world transforms, evaluated pose, joint palette, mesh-node transform, and per-instance skin binding to renderer submission.
-- Ensure different animated instances do not accidentally share a palette; current 7.4.3 batch API shares one palette across that batch's transforms.
-- Validate animated geometry and matching shadows in a physical-GPU showcase.
-- Do not claim the complete animated rendering milestone until this integration is accepted.
+- Audit the source-node identity path from imported glTF data through asset/scene entity assignment and runtime pose evaluation.
+- Establish authoritative hierarchy world transforms for render extraction; avoid applying mesh-node transforms twice.
+- Connect evaluated local poses and mesh-local joint palettes to the correct entity draw submission.
+- Guarantee per-instance palette ownership/isolation, including two instances with different skins or poses.
+- Preserve unskinned rendering and verify matching lit/shadow deformation.
+- Add focused CPU/runtime regressions, then GPU/readback and physical-GPU showcase validation.
+- Do not claim animated character rendering until the complete 7.4.4 acceptance is met.
