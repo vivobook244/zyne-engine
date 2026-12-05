@@ -398,9 +398,24 @@ impl SceneMeshRenderer {
                     })
                     .transpose()?;
                 match (material, texture) {
-                    (Some(material), Some(texture)) => Ok(MeshRenderBatch::with_material_texture_and_matrices(&mesh.resource, matrices, &material.resource, &texture.resource)),
-                    (Some(material), None) => Ok(MeshRenderBatch::with_material_and_matrices(&mesh.resource, matrices, &material.resource)),
-                    (None, Some(texture)) => Ok(MeshRenderBatch::with_texture_and_matrices(&mesh.resource, matrices, &texture.resource)),
+                    (Some(material), Some(texture)) => {
+                        Ok(MeshRenderBatch::with_material_texture_and_matrices(
+                            &mesh.resource,
+                            matrices,
+                            &material.resource,
+                            &texture.resource,
+                        ))
+                    }
+                    (Some(material), None) => Ok(MeshRenderBatch::with_material_and_matrices(
+                        &mesh.resource,
+                        matrices,
+                        &material.resource,
+                    )),
+                    (None, Some(texture)) => Ok(MeshRenderBatch::with_texture_and_matrices(
+                        &mesh.resource,
+                        matrices,
+                        &texture.resource,
+                    )),
                     (None, None) => Ok(MeshRenderBatch::with_matrices(&mesh.resource, matrices)),
                 }
             })
@@ -706,7 +721,7 @@ fn collect_scene_mesh_instances(
             }
         }
     }
-    instances.sort_unstable_by_key(|(id, _)| *id.as_uuid().as_bytes());
+    instances.sort_by_key(|(id, _)| *id.as_uuid().as_bytes());
     Ok(instances)
 }
 
@@ -717,10 +732,17 @@ fn collect_scene_mesh_world_instances(
     validate_scene_asset_registry_references(scene, registry)?;
     let mut instances = Vec::new();
     for entity_id in scene.entity_ids() {
-        let Some(matrix) = scene.entity_world_transform(entity_id) else { continue; };
-        let Some(references) = scene.entity_asset_references(entity_id) else { continue; };
+        let Some(matrix) = scene.entity_world_transform(entity_id) else {
+            continue;
+        };
+        let Some(references) = scene.entity_asset_references(entity_id) else {
+            continue;
+        };
         for resource_id in references {
-            if registry.find(*resource_id).is_some_and(|metadata| metadata.kind() == ResourceKind::Mesh) {
+            if registry
+                .find(*resource_id)
+                .is_some_and(|metadata| metadata.kind() == ResourceKind::Mesh)
+            {
                 instances.push((*resource_id, matrix));
             }
         }
@@ -730,11 +752,21 @@ fn collect_scene_mesh_world_instances(
 }
 
 fn group_scene_draw_matrices(
-    instances: impl IntoIterator<Item = (ResourceId, Option<ResourceId>, Option<ResourceId>, [[f32; 4]; 4])>,
+    instances: impl IntoIterator<
+        Item = (
+            ResourceId,
+            Option<ResourceId>,
+            Option<ResourceId>,
+            [[f32; 4]; 4],
+        ),
+    >,
 ) -> HashMap<(ResourceId, Option<ResourceId>, Option<ResourceId>), Vec<[[f32; 4]; 4]>> {
     let mut grouped = HashMap::new();
     for (mesh_id, material_id, texture_id, matrix) in instances {
-        grouped.entry((mesh_id, material_id, texture_id)).or_insert_with(Vec::new).push(matrix);
+        grouped
+            .entry((mesh_id, material_id, texture_id))
+            .or_insert_with(Vec::new)
+            .push(matrix);
     }
     grouped
 }
@@ -755,9 +787,12 @@ fn collect_scene_mesh_material_world_instances(
             }
         }
     }
-    instances.sort_unstable_by_key(|(mesh_id, material_id, _)| (
-        *mesh_id.as_uuid().as_bytes(), material_id.map_or([0; 16], |id| *id.as_uuid().as_bytes())
-    ));
+    instances.sort_by_key(|(mesh_id, material_id, _)| {
+        (
+            *mesh_id.as_uuid().as_bytes(),
+            material_id.map_or([0; 16], |id| *id.as_uuid().as_bytes()),
+        )
+    });
     Ok(instances)
 }
 
