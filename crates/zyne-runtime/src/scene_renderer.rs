@@ -17,8 +17,8 @@ use zyne_math::Camera3d;
 use zyne_scene::{Scene, SceneEntityId};
 
 use crate::{
-    ImportedModelBindingRegistry, ImportedModelDrawResolutionError, ImportedModelPoseRegistry,
-    SceneMaterialResolutionIssue, SceneTextureResolutionIssue,
+    ImportedModelBindingRegistry, ImportedModelDrawResolutionError, ImportedModelInstanceBinding,
+    ImportedModelPoseRegistry, SceneMaterialResolutionIssue, SceneTextureResolutionIssue,
 };
 
 /// Engine contract for applications that render a live ECS scene.
@@ -49,6 +49,21 @@ pub trait SceneTextureEngine: SceneMaterialEngine {
 struct RevisionedGpu<T> {
     revision: u64,
     resource: T,
+}
+
+/// Collects imported primitive mesh resources from active instance bindings.
+fn collect_imported_primitive_mesh_ids<'a>(
+    bindings: impl IntoIterator<Item = &'a ImportedModelInstanceBinding>,
+) -> Vec<ResourceId> {
+    let mut mesh_ids = HashSet::new();
+    for binding in bindings {
+        for node in binding.nodes() {
+            mesh_ids.extend(node.primitive_mesh_ids().iter().copied());
+        }
+    }
+    let mut mesh_ids: Vec<_> = mesh_ids.into_iter().collect();
+    mesh_ids.sort_unstable_by_key(|resource_id| *resource_id.as_uuid().as_bytes());
+    mesh_ids
 }
 
 fn sync_revisioned_gpu<T, E>(
@@ -345,20 +360,15 @@ impl SceneMeshRenderer {
         bindings: &ImportedModelBindingRegistry,
         mesh_cache: &AssetCache<MeshData>,
     ) -> Result<usize, SceneRenderError> {
-        let mut active_meshes = HashSet::new();
-        for entity_id in scene.entity_ids() {
-            let Some(binding) = bindings.get(entity_id) else {
-                continue;
-            };
-            for node in binding.nodes() {
-                active_meshes.extend(node.primitive_mesh_ids().iter().copied());
-            }
-        }
+        let active_bindings = scene
+            .entity_ids()
+            .filter_map(|entity_id| bindings.get(entity_id));
+        let required_meshes = collect_imported_primitive_mesh_ids(active_bindings);
 
         // Resolve every CPU-side dependency before issuing the first GPU upload.
         // This prevents a late missing asset from leaving a partially synchronized
         // imported model set. Stable ordering also makes upload behavior reproducible.
-        let mut required_meshes = active_meshes
+        let mut required_meshes = required_meshes
             .into_iter()
             .map(|resource_id| {
                 let revision = mesh_cache
@@ -948,6 +958,50 @@ fn multiply_affine_matrices(left: [[f32; 4]; 4], right: [[f32; 4]; 4]) -> [[f32;
     }
     result
 }
+#[cfg(test)]
+mod imported_mesh_collection_tests {
+    use zyne_core::ResourceId;
+    use zyne_scene::SceneEntityId;
+
+    use crate::{ImportedModelInstanceBinding, ImportedModelNodeBinding};
+
+    use super::collect_imported_primitive_mesh_ids;
+
+    fn binding(mesh_ids: Vec<ResourceId>) -> ImportedModelInstanceBinding {
+        ImportedModelInstanceBinding::new(
+            SceneEntityId::new(),
+            ResourceId::new(),
+            vec![
+                ImportedModelNodeBinding::new(0, 0, None, mesh_ids.clone()),
+                ImportedModelNodeBinding::new(1, 1, None, mesh_ids),
+            ],
+        )
+    }
+
+    #[test]
+    fn deduplicates_shared_primitive_resources_across_instances_and_nodes() {
+        let shared = ResourceId::new();
+        let first_only = ResourceId::new();
+        let second_only = ResourceId::new();
+        let first = binding(vec![shared, first_only]);
+        let second = binding(vec![shared, second_only]);
+
+        let collected = collect_imported_primitive_mesh_ids([&first, &second]);
+
+        assert_eq!(collected.len(), 3);
+        assert!(collected.contains(&shared));
+        assert!(collected.contains(&first_only));
+        assert!(collected.contains(&second_only));
+    }
+
+    #[test]
+    fn returns_empty_collection_when_no_active_bindings_exist() {
+        let collected = collect_imported_primitive_mesh_ids([]);
+
+        assert!(collected.is_empty());
+    }
+}
+
 #[cfg(test)]
 mod imported_model_matrix_tests {
     use super::multiply_affine_matrices;
