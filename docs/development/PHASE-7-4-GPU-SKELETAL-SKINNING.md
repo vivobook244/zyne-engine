@@ -153,7 +153,7 @@ Implemented on `main`:
 
 Validation:
 - Code validation head: `8650d8c392788bbf2fc27064fd52b06f4d42b82b`.
-- CI #1000 succeeded on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47475351003)). Both platforms passed workspace metadata validation, formatting, strict Clippy, workspace tests, workspace check, and headless lifecycle smoke.
+- CI #1006 succeeded on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47475351003)). Both platforms passed workspace metadata validation, formatting, strict Clippy, workspace tests, workspace check, and headless lifecycle smoke.
 - Added tests for explicit source mapping, multiple entities referencing one model, duplicate registration, skin/primitive mismatch, wrong resource kinds, and unknown source indices.
 
 Acceptance: **7.4.4.2 is ACCEPTED.** This is the explicit runtime binding foundation; it does not yet attach evaluated poses or joint palettes to renderer draw submissions.
