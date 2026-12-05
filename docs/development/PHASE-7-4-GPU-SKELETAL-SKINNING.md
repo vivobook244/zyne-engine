@@ -92,7 +92,7 @@ Explicit scope limits:
 
 ## 7.4.4 — Hierarchy-aware Animated Renderer Integration
 
-**Status: IN PROGRESS — AUDIT / DESIGN**
+**Status: IN PROGRESS — 7.4.4.1 ACCEPTED; 7.4.4.2 NEXT**
 
 Objective: connect imported scene hierarchy, evaluated animation poses, skin bindings, mesh-node transforms, and per-instance joint palettes to actual draw submission.
 
@@ -113,6 +113,31 @@ Acceptance:
 - Existing unskinned rendering regressions remain green.
 - CI and user local validation pass; physical-GPU visual review is recorded before claiming animated character rendering.
 
+## 7.4.4.1 — Matrix-preserving World-transform Render Extraction
+
+**Status: ACCEPTED — 2026-12-05**
+
+Implemented on `main`:
+- Added matrix-backed `MeshRenderBatch` constructors alongside the existing `Transform3d` API; legacy callers retain their original path.
+- `SceneMeshRenderer` now extracts `Scene::entity_world_transform` for mesh draw submission and groups the resulting column-major matrices without decomposing them into TRS.
+- The graphics frame path uploads affine model matrices directly, calculates inverse-transpose normal matrices for non-singular 3x3 bases, and uses a finite identity fallback for singular bases.
+- Shadow bounds now transform all eight local AABB corners by the affine matrix; batch ranges count either representation correctly.
+- Legacy transform-only batches retain their existing normal-matrix path.
+- Added regression tests for shear-preserving hierarchy extraction, affine bounds, and inverse-transpose normals.
+
+Validation:
+- Code validation head: `049dac8b25fffaa4bcdada81d94fa95596bcfef1`.
+- CI #997 succeeded on `ubuntu-latest` and `windows-latest` ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47471801646)). Both platforms passed workspace metadata validation, formatting, strict Clippy, workspace tests, workspace check, and headless lifecycle smoke.
+- This validates matrix extraction and rendering data submission, not a physical-GPU visual review of a hierarchy-driven character.
+
+Acceptance: **7.4.4.1 is ACCEPTED.** The complete 7.4.4 phase remains in progress.
+
+Explicit scope limits:
+- Imported glTF model/node/mesh/skin identity is not yet bound to scene instances.
+- No evaluated per-instance animation pose or joint palette is submitted by `SceneMeshRenderer` yet.
+- Different animated poses/skins are not yet isolated through draw submission; animated geometry/shadow visual acceptance remains open.
+
 ## Next action
 
-Complete the focused source/data-flow audit before changing renderer APIs. Do not claim animated character rendering until the 7.4.4 acceptance checks above pass.
+Implement **7.4.4.2 — Imported Model Instance Binding**. Trace asset registration/loading and scene assignment so imported model identity, source node, mesh, skin, and converted GPU mesh resources remain explicitly associated. Do not infer these relationships from mesh IDs or names.
+
