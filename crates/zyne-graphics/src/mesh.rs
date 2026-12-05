@@ -59,7 +59,10 @@ impl MeshBounds {
 
     /// Transforms all eight corners by a column-major affine matrix.
     pub(crate) fn transformed_by_matrix(self, matrix: [[f32; 4]; 4]) -> Self {
-        let mut result = Self { min: [f32::INFINITY; 3], max: [f32::NEG_INFINITY; 3] };
+        let mut result = Self {
+            min: [f32::INFINITY; 3],
+            max: [f32::NEG_INFINITY; 3],
+        };
         for x in [self.min[0], self.max[0]] {
             for y in [self.min[1], self.max[1]] {
                 for z in [self.min[2], self.max[2]] {
@@ -68,7 +71,9 @@ impl MeshBounds {
                         matrix[0][1] * x + matrix[1][1] * y + matrix[2][1] * z + matrix[3][1],
                         matrix[0][2] * x + matrix[1][2] * y + matrix[2][2] * z + matrix[3][2],
                     ];
-                    for ((min_value, max_value), value) in result.min.iter_mut().zip(result.max.iter_mut()).zip(point) {
+                    for ((min_value, max_value), value) in
+                        result.min.iter_mut().zip(result.max.iter_mut()).zip(point)
+                    {
                         *min_value = min_value.min(value);
                         *max_value = max_value.max(value);
                     }
@@ -309,7 +314,8 @@ impl<'a> MeshRenderBatch<'a> {
     /// Returns the number of instances regardless of the transform representation.
     #[must_use]
     pub fn instance_count(&self) -> usize {
-        self.matrices.map_or(self.transforms.len(), <[[[f32; 4]; 4]]>::len)
+        self.matrices
+            .map_or(self.transforms.len(), <[[[f32; 4]; 4]]>::len)
     }
 
     /// Attaches a validated joint palette shared by every instance in this batch.
