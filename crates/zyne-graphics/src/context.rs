@@ -671,7 +671,7 @@ fn encode_scene_passes(
             .flat_map(|batch| batch.transforms().iter().copied())
             .collect::<Vec<_>>()
     });
-    let batch_matrices = mesh_batches.map(|batches| {
+    let batch_matrices = mesh_batches.filter(|batches| batches.iter().any(|batch| batch.matrices().is_some())).map(|batches| {
         batches
             .iter()
             .flat_map(|batch| {
