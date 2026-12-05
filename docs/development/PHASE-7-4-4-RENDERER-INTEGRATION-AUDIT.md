@@ -3,7 +3,7 @@
 **Date:** 2026-12-05  
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
-**Status:** Audit complete; implementation design required before renderer changes  
+**Status:** 7.4.4.1 accepted; 7.4.4.2 imported model binding is next  
 **Phase 7.4.3 accepted at:** `203eaa2ab7829212a09fdd3271b919c0664e4190`
 
 ## Scope
@@ -23,16 +23,16 @@ Trace the current path from imported glTF node/skin/animation data and scene hie
 
 Source: [world.rs](https://github.com/vivobook244/zyne-engine/blob/main/crates/zyne-scene/src/world.rs#L229-L340).
 
-### 2. Runtime renderer still submits local transforms
+### 2. Runtime renderer now submits hierarchy world matrices
 
-`crates/zyne-runtime/src/scene_renderer.rs` currently:
+The accepted 7.4.4.1 implementation in `crates/zyne-runtime/src/scene_renderer.rs`:
 
-- Calls `scene.entity_transform(entity_id)` while collecting mesh instances.
-- Groups instances by mesh/material/texture only.
-- Builds `MeshRenderBatch` from `&[Transform3d]`.
-- Calls the ordinary lit renderer without a joint palette.
+- Calls `scene.entity_world_transform(entity_id)` for mesh draw extraction.
+- Groups column-major affine matrices by mesh/material/texture.
+- Uses matrix-backed `MeshRenderBatch` constructors while preserving the original `Transform3d` constructors for legacy callers.
+- Still submits without an evaluated per-instance joint palette.
 
-The material and non-material render entry points both follow this local-transform path.
+Both material and non-material render entry points use the hierarchy world-matrix path. This is hierarchy-aware transform submission, not yet imported-model/animation binding or accepted animated character rendering.
 
 Sources:
 - [scene_renderer.rs — render submission](https://github.com/vivobook244/zyne-engine/blob/main/crates/zyne-runtime/src/scene_renderer.rs#L334-L428)
@@ -44,9 +44,9 @@ Sources:
 
 Source: [mesh.rs — MeshRenderBatch](https://github.com/vivobook244/zyne-engine/blob/main/crates/zyne-graphics/src/mesh.rs#L143-L253).
 
-The instance upload path currently converts `Transform3d` to model/normal matrices. A renderer integration that consumes `Scene::entity_world_transform` must preserve matrix-valued world transforms; decomposing them back into TRS could lose shear.
+The accepted 7.4.4.1 path uploads matrix-backed instances without TRS decomposition, computes inverse-transpose normal matrices for non-singular affine bases, and calculates shadow bounds from transformed AABB corners. Transform-only batches retain their legacy normal-matrix path.
 
-Source: [pipeline.rs — instance conversion](https://github.com/vivobook244/zyne-engine/blob/main/crates/zyne-graphics/src/pipeline.rs#L1000-L1049).
+Source: [pipeline.rs — instance conversion](https://github.com/vivobook244/zyne-engine/blob/main/crates/zyne-graphics/src/pipeline.rs#L1000-L1049), [context.rs — scene passes](https://github.com/vivobook244/zyne-engine/blob/main/crates/zyne-graphics/src/context.rs#L647-L724).
 
 ### 4. glTF import data is renderer-neutral but has no demonstrated runtime scene binding
 
@@ -70,7 +70,7 @@ Source: [scene_renderer.rs](https://github.com/vivobook244/zyne-engine/blob/main
 
 1. Define a renderer-neutral model/skin instance binding that preserves imported-asset identity and source node/mesh/skin indices. Do not infer these relationships from mesh resource IDs or names.
 2. Define how imported model data and converted GPU mesh resources are retained and resolved together at runtime. Avoid adding wgpu types to `zyne-assets` or `zyne-scene`.
-3. Extract each scene entity's world matrix and compose it with the imported model-node hierarchy exactly once. Preserve affine matrices/shear end-to-end.
+3. **7.4.4.1 accepted:** scene entity world matrices reach GPU instance upload without TRS decomposition; affine shear is preserved. Still required: compose the scene entity transform with imported model-node hierarchy exactly once.
 4. Evaluate animation channels against the imported source-node-ordered base pose, propagate imported node hierarchy, then evaluate the skin palette using the correct mesh node.
 5. Give each skinned draw instance an unambiguous palette owner. Instances with different poses/skins must never be grouped into a batch sharing the wrong palette.
 6. Keep unskinned meshes on the existing behavior and avoid regressions to material/texture grouping and shadow rendering.
@@ -78,16 +78,23 @@ Source: [scene_renderer.rs](https://github.com/vivobook244/zyne-engine/blob/main
 
 ## Recommended implementation order
 
-- **7.4.4.1 — Matrix-preserving world-transform render extraction:** introduce a renderer-facing instance matrix path and verify nested scene parents render at the composed world transform without losing shear.
+- **7.4.4.1 — Matrix-preserving world-transform render extraction: ACCEPTED.** Matrix-backed batches, world-matrix scene extraction, affine bounds, inverse-transpose normals, and regression tests are implemented.
 - **7.4.4.2 — Imported model instance binding:** establish explicit renderer-neutral association between scene instances, imported node/mesh/skin metadata, and converted mesh resources.
 - **7.4.4.3 — Per-instance pose and joint-palette submission:** evaluate each instance pose, compute the correct mesh-local palette, and submit isolated palette batches.
 - **7.4.4.4 — Multi-instance GPU and visual acceptance:** prove different poses remain isolated and geometry/shadows agree on a physical GPU.
 
-These are proposed implementation slices, not accepted subphases. Confirm exact public API and ownership after reviewing existing asset-loading/application entry points.
+7.4.4.1 is accepted; 7.4.4.2–7.4.4.4 remain planned implementation slices. Confirm exact public API and ownership after reviewing existing asset-loading/application entry points.
+
+## 7.4.4.1 implementation and validation checkpoint
+
+- Accepted code validation head: `049dac8b25fffaa4bcdada81d94fa95596bcfef1`.
+- CI #997 succeeded on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47471801646)); formatting, strict Clippy, workspace tests, workspace check, and headless lifecycle smoke passed on both platforms.
+- Regression tests cover a nested parent/child transform whose composed basis contains shear, affine AABB bounds, and inverse-transpose normals.
+- 7.4.4.1 is accepted; complete 7.4.4 remains in progress.
 
 ## Explicit non-claims
 
-- No hierarchy-aware animated scene rendering is currently wired into `SceneMeshRenderer`.
-- No per-entity imported model/skin instance binding is currently carried by the scene draw extraction.
-- No multi-instance animation palette isolation or animated character showcase is accepted.
-- Phase 7.4.3 GPU vertex deformation remains accepted independently; this audit does not reopen it.
+- Imported model identity, source node/mesh/skin binding is not yet carried from asset registration into scene draw submission.
+- No evaluated per-instance animation pose or joint palette is currently attached to each entity draw.
+- Different animated poses/skins are not yet isolated through draw submission; no animated character showcase or physical-GPU animated visual acceptance is claimed.
+- Phase 7.4.3 GPU vertex deformation remains accepted independently; this work does not reopen it.
