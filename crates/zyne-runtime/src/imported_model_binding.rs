@@ -510,7 +510,6 @@ mod tests {
     fn rejects_mismatched_skin_and_primitive_mapping() {
         let (imported, assets, model_id, mesh_id) = fixture();
         let entity_id = SceneEntityId::new();
-        let mut bindings = ImportedModelBindingRegistry::new();
         let wrong_skin = ImportedModelInstanceBinding::new(
             entity_id,
             model_id,
