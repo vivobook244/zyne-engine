@@ -897,6 +897,76 @@ fn multiply_affine_matrices(left: [[f32; 4]; 4], right: [[f32; 4]; 4]) -> [[f32;
     }
     result
 }
+#[cfg(test)]
+mod imported_model_matrix_tests {
+    use super::multiply_affine_matrices;
+
+    #[test]
+    fn composes_entity_and_node_translation_in_column_vector_order() {
+        let entity_world = [
+            [1.0, 0.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [10.0, 20.0, 30.0, 1.0],
+        ];
+        let node_global = [
+            [1.0, 0.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [1.0, 2.0, 3.0, 1.0],
+        ];
+
+        let combined = multiply_affine_matrices(entity_world, node_global);
+
+        assert_eq!(combined[3], [11.0, 22.0, 33.0, 1.0]);
+    }
+
+    #[test]
+    fn composes_node_translation_through_entity_scale_and_rotation_basis() {
+        let entity_world = [
+            [0.0, 2.0, 0.0, 0.0],
+            [-3.0, 0.0, 0.0, 0.0],
+            [0.0, 0.0, 4.0, 0.0],
+            [5.0, 6.0, 7.0, 1.0],
+        ];
+        let node_global = [
+            [1.0, 0.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [2.0, 3.0, 4.0, 1.0],
+        ];
+
+        let combined = multiply_affine_matrices(entity_world, node_global);
+
+        assert_eq!(combined[3], [-4.0, 10.0, 23.0, 1.0]);
+        assert_eq!(combined[0], entity_world[0]);
+        assert_eq!(combined[1], entity_world[1]);
+        assert_eq!(combined[2], entity_world[2]);
+    }
+
+    #[test]
+    fn matrix_composition_preserves_affine_shear() {
+        let entity_world = [
+            [1.0, 0.25, 0.0, 0.0],
+            [0.5, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [0.0, 0.0, 0.0, 1.0],
+        ];
+        let node_global = [
+            [1.0, 0.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [2.0, 3.0, 4.0, 1.0],
+        ];
+
+        let combined = multiply_affine_matrices(entity_world, node_global);
+
+        assert_eq!(combined[0], entity_world[0]);
+        assert_eq!(combined[1], entity_world[1]);
+        assert_eq!(combined[3], [3.5, 3.0, 4.0, 1.0]);
+    }
+}
+
 fn collect_scene_lighting(scene: &Scene) -> LightingData {
     let mut lighting = LightingData::with_ambient([0.30, 0.30, 0.32]);
     for entity_id in scene.entity_ids() {
