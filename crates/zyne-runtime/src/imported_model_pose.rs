@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use zyne_assets::{ImportedAnimation, ImportedAnimationChannel, ImportedAsset};
+use zyne_assets::{ImportedAnimation, ImportedAsset};
 use zyne_math::Transform3d;
 
 use crate::{LocalPoseEvaluationError, evaluate_local_pose};
@@ -49,6 +49,11 @@ impl ImportedModelPose {
     /// Creates the exact imported bind pose without decomposing node matrices.
     ///
     /// The resulting snapshot is independent and can be owned by one scene entity.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ImportedModelPoseError::NodeIndexMismatch`] when imported node
+    /// indices do not match their source-order array positions.
     pub fn bind_pose(asset: &ImportedAsset) -> Result<Self, ImportedModelPoseError> {
         let mut local_transforms = Vec::with_capacity(asset.nodes.len());
         for (array_index, node) in asset.nodes.iter().enumerate() {
@@ -68,6 +73,12 @@ impl ImportedModelPose {
     /// Unanimated nodes retain their exact matrices, including shear. A node
     /// targeted by TRS animation must have a decomposable, shear-free base matrix.
     /// The input snapshot is not mutated when evaluation fails.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the pose and asset node counts differ, an animation
+    /// target is out of range, an animated base matrix cannot be decomposed, or
+    /// channel evaluation fails.
     pub fn evaluate(
         &self,
         asset: &ImportedAsset,
