@@ -666,15 +666,27 @@ fn encode_scene_passes(
     let joint_palette_offsets = cube_pipeline.update_joint_palettes(device, queue, mesh_batches)?;
 
     let batch_transforms = mesh_batches.map(|batches| {
-        batches.iter().flat_map(|batch| batch.transforms().iter().copied()).collect::<Vec<_>>()
+        batches
+            .iter()
+            .flat_map(|batch| batch.transforms().iter().copied())
+            .collect::<Vec<_>>()
     });
     let batch_matrices = mesh_batches.map(|batches| {
-        batches.iter().flat_map(|batch| {
-            batch.matrices().map_or_else(
-                || batch.transforms().iter().map(Transform3d::to_matrix).collect::<Vec<_>>(),
-                |matrices| matrices.to_vec(),
-            )
-        }).collect::<Vec<_>>()
+        batches
+            .iter()
+            .flat_map(|batch| {
+                batch.matrices().map_or_else(
+                    || {
+                        batch
+                            .transforms()
+                            .iter()
+                            .map(Transform3d::to_matrix)
+                            .collect::<Vec<_>>()
+                    },
+                    |matrices| matrices.to_vec(),
+                )
+            })
+            .collect::<Vec<_>>()
     });
     let frame_transforms = batch_transforms.as_deref().or(transforms);
     let frame_matrices = batch_matrices.as_deref();
@@ -684,7 +696,9 @@ fn encode_scene_passes(
             if let Some(matrices) = batch.matrices() {
                 for matrix in matrices {
                     let world_bounds = batch.mesh().bounds().transformed_by_matrix(*matrix);
-                    bounds = Some(bounds.map_or(world_bounds, |current: MeshBounds| current.union(world_bounds)));
+                    bounds = Some(bounds.map_or(world_bounds, |current: MeshBounds| {
+                        current.union(world_bounds)
+                    }));
                 }
             } else {
                 merge_transformed_bounds(&mut bounds, batch.mesh().bounds(), batch.transforms());
@@ -706,7 +720,8 @@ fn encode_scene_passes(
         bounds
     };
     cube_pipeline.update_shadow_camera(queue, lighting, shadow_bounds);
-    let instance_count = cube_pipeline.update_instances(device, queue, frame_transforms, frame_matrices)?;
+    let instance_count =
+        cube_pipeline.update_instances(device, queue, frame_transforms, frame_matrices)?;
 
     let mut batch_ranges = Vec::new();
     if let Some(batches) = mesh_batches {
