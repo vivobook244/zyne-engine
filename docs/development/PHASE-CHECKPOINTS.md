@@ -288,4 +288,17 @@ Detailed tracker: [Phase 7.4 — GPU Skeletal Skinning](PHASE-7-4-GPU-SKELETAL-S
 - Legacy `Transform3d` batch constructors and transform-only normal handling remain available.
 - Added tests for hierarchy composition with shear, affine transformed bounds, and inverse-transpose normal matrices.
 - **7.4.4.1 ACCEPTED.** No physical-GPU animated-character visual acceptance is claimed; no animation pose/palette is yet bound to each scene entity draw.
-- Next: **7.4.4.2 Imported Model Instance Binding** — connect imported asset/node/mesh/skin identity to scene instances and GPU mesh resources without guessing from resource IDs or names.
+- **7.4.4.2 Imported Model Instance Binding: ACCEPTED — 2026-12-05.** Code validation head `8650d8c392788bbf2fc27064fd52b06f4d42b82b`; CI #1006 succeeded on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47475351003)).
+- Added explicit runtime binding types for model resource identity, scene entity identity, source node/mesh/skin indices, and converted primitive mesh resource IDs. Registry validation covers source/resource mismatches, primitive count, duplicate entities, and independent instances sharing one model.
+- Scope limit: the registry is not yet consumed by `SceneMeshRenderer`; evaluated poses, joint-palette draw submission/isolation, and physical-GPU animated visual acceptance remain open.
+- **Next: 7.4.4.3 Per-instance Pose and Joint-palette Submission.** Resolve each registered entity/model binding into the correct evaluated pose and mesh-local palette, then submit palette-isolated batches.
+
+
+## Phase 7.4.4.2 — Imported Model Instance Binding (2026-12-05)
+
+- Detailed tracker: [Phase 7.4 — GPU Skeletal Skinning](PHASE-7-4-GPU-SKELETAL-SKINNING.md); renderer integration audit: [Phase 7.4.4 Renderer Integration Audit](PHASE-7-4-4-RENDERER-INTEGRATION-AUDIT.md).
+- Accepted code validation head: `8650d8c392788bbf2fc27064fd52b06f4d42b82b`.
+- CI #1006 succeeded on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47475351003)); both platforms passed workspace metadata validation, formatting, strict Clippy, workspace tests, workspace check, and headless lifecycle smoke.
+- Runtime now provides explicit `ImportedModelInstanceBinding`, `ImportedModelNodeBinding`, and `ImportedModelBindingRegistry` APIs. Bindings preserve scene entity/model identity, imported source node/mesh/skin indices, and converted primitive mesh resource IDs.
+- Tests cover explicit source mapping, two entities referencing one model, duplicate registration, skin and primitive mismatch, wrong resource kinds, and unknown source indices.
+- **7.4.4.2 ACCEPTED.** The registry is not yet wired into `SceneMeshRenderer`; no per-instance pose/palette submission or animated-character visual acceptance is claimed. Next: **7.4.4.3 — Per-instance Pose and Joint-palette Submission**.
