@@ -74,8 +74,8 @@ impl MeshBounds {
                     for ((min_value, max_value), value) in
                         result.min.iter_mut().zip(result.max.iter_mut()).zip(point)
                     {
-                        *min_value = min_value.min(value);
-                        *max_value = max_value.max(value);
+                        *min_value = (*min_value).min(value);
+                        *max_value = (*max_value).max(value);
                     }
                 }
             }
