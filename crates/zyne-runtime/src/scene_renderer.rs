@@ -778,11 +778,18 @@ fn collect_scene_mesh_material_world_instances(
     validate_scene_asset_registry_references(scene, registry)?;
     let mut instances = Vec::new();
     for entity_id in scene.entity_ids() {
-        let Some(matrix) = scene.entity_world_transform(entity_id) else { continue; };
-        let Some(references) = scene.entity_asset_references(entity_id) else { continue; };
+        let Some(matrix) = scene.entity_world_transform(entity_id) else {
+            continue;
+        };
+        let Some(references) = scene.entity_asset_references(entity_id) else {
+            continue;
+        };
         let material_id = scene.entity_material_reference(entity_id);
         for resource_id in references {
-            if registry.find(*resource_id).is_some_and(|metadata| metadata.kind() == ResourceKind::Mesh) {
+            if registry
+                .find(*resource_id)
+                .is_some_and(|metadata| metadata.kind() == ResourceKind::Mesh)
+            {
                 instances.push((*resource_id, material_id, matrix));
             }
         }
@@ -879,10 +886,9 @@ mod tests {
 
     use super::{
         RevisionedGpu, collect_scene_material_references, collect_scene_mesh_instances,
-        collect_scene_mesh_world_instances,
-        collect_scene_mesh_material_instances, collect_scene_texture_references,
-        remove_cached_resource, retain_active_resources, sync_revisioned_gpu,
-        sync_revisioned_resources,
+        collect_scene_mesh_material_instances, collect_scene_mesh_world_instances,
+        collect_scene_texture_references, remove_cached_resource, retain_active_resources,
+        sync_revisioned_gpu, sync_revisioned_resources,
     };
     use std::collections::{HashMap, HashSet};
 
@@ -1324,12 +1330,7 @@ mod tests {
         let parent = scene
             .spawn_entity(
                 "Parent",
-                Transform3d::new(
-                    [2.0, 0.0, 0.0],
-                    [0.0, 0.0, 0.0, 1.0],
-                    [2.0, 1.0, 1.0],
-                )
-                .unwrap(),
+                Transform3d::new([2.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [2.0, 1.0, 1.0]).unwrap(),
             )
             .unwrap();
         let child = scene
@@ -1337,12 +1338,7 @@ mod tests {
                 "Child",
                 Transform3d::new(
                     [0.0, 1.0, 0.0],
-                    [
-                        0.0,
-                        0.0,
-                        0.382_683_43,
-                        0.923_879_5,
-                    ],
+                    [0.0, 0.0, 0.382_683_43, 0.923_879_5],
                     [1.0; 3],
                 )
                 .unwrap(),
@@ -1352,12 +1348,7 @@ mod tests {
 
         let mesh_id = ResourceId::new();
         let mut registry = AssetRegistry::new();
-        register(
-            &mut registry,
-            mesh_id,
-            ResourceKind::Mesh,
-            "hierarchy.mesh",
-        );
+        register(&mut registry, mesh_id, ResourceKind::Mesh, "hierarchy.mesh");
         scene
             .set_entity_asset_references(child, &[mesh_id])
             .unwrap();
@@ -1366,9 +1357,8 @@ mod tests {
         assert_eq!(instances.len(), 1);
         assert_eq!(instances[0].0, mesh_id);
         let matrix = instances[0].1;
-        let column_dot = matrix[0][0] * matrix[1][0]
-            + matrix[0][1] * matrix[1][1]
-            + matrix[0][2] * matrix[1][2];
+        let column_dot =
+            matrix[0][0] * matrix[1][0] + matrix[0][1] * matrix[1][1] + matrix[0][2] * matrix[1][2];
         assert!(
             column_dot.abs() > 0.1,
             "composed non-uniform scale and rotation should preserve shear"
