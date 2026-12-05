@@ -144,6 +144,7 @@ impl GpuMaterial {
 pub struct MeshRenderBatch<'a> {
     mesh: &'a GpuMesh,
     transforms: &'a [Transform3d],
+    matrices: Option<&'a [[[f32; 4]; 4]]>,
     material: Option<&'a GpuMaterial>,
     texture: Option<&'a super::texture::GpuTexture>,
     joint_palette: Option<&'a JointPalette>,
@@ -156,6 +157,7 @@ impl<'a> MeshRenderBatch<'a> {
         Self {
             mesh,
             transforms,
+            matrices: None,
             material: None,
             texture: None,
             joint_palette: None,
@@ -209,6 +211,84 @@ impl<'a> MeshRenderBatch<'a> {
             texture: Some(texture),
             joint_palette: None,
         }
+    }
+
+    /// Creates a batch using column-major affine instance matrices.
+    /// Matrices are kept intact so hierarchy composition can preserve shear.
+    #[must_use]
+    pub const fn with_matrices(mesh: &'a GpuMesh, matrices: &'a [[[f32; 4]; 4]]) -> Self {
+        Self {
+            mesh,
+            transforms: &[],
+            matrices: Some(matrices),
+            material: None,
+            texture: None,
+            joint_palette: None,
+        }
+    }
+
+    /// Creates a matrix batch with an explicit GPU material.
+    #[must_use]
+    pub const fn with_material_and_matrices(
+        mesh: &'a GpuMesh,
+        matrices: &'a [[[f32; 4]; 4]],
+        material: &'a GpuMaterial,
+    ) -> Self {
+        Self {
+            mesh,
+            transforms: &[],
+            matrices: Some(matrices),
+            material: Some(material),
+            texture: None,
+            joint_palette: None,
+        }
+    }
+
+    /// Creates a matrix batch with an explicit GPU texture.
+    #[must_use]
+    pub const fn with_texture_and_matrices(
+        mesh: &'a GpuMesh,
+        matrices: &'a [[[f32; 4]; 4]],
+        texture: &'a super::texture::GpuTexture,
+    ) -> Self {
+        Self {
+            mesh,
+            transforms: &[],
+            matrices: Some(matrices),
+            material: None,
+            texture: Some(texture),
+            joint_palette: None,
+        }
+    }
+
+    /// Creates a matrix batch with explicit material and diffuse texture.
+    #[must_use]
+    pub const fn with_material_texture_and_matrices(
+        mesh: &'a GpuMesh,
+        matrices: &'a [[[f32; 4]; 4]],
+        material: &'a GpuMaterial,
+        texture: &'a super::texture::GpuTexture,
+    ) -> Self {
+        Self {
+            mesh,
+            transforms: &[],
+            matrices: Some(matrices),
+            material: Some(material),
+            texture: Some(texture),
+            joint_palette: None,
+        }
+    }
+
+    /// Returns affine matrices when this batch uses matrix-preserving instances.
+    #[must_use]
+    pub const fn matrices(&self) -> Option<&'a [[[f32; 4]; 4]]> {
+        self.matrices
+    }
+
+    /// Returns the number of instances regardless of the transform representation.
+    #[must_use]
+    pub fn instance_count(&self) -> usize {
+        self.matrices.map_or(self.transforms.len(), <[[[f32; 4]; 4]]>::len)
     }
 
     /// Attaches a validated joint palette shared by every instance in this batch.
