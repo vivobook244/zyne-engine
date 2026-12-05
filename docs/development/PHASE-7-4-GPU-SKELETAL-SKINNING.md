@@ -1,6 +1,6 @@
 # Phase 7.4 — GPU Skeletal Skinning
 
-**Status:** 7.4.1 and 7.4.2 accepted; 7.4.3 implemented pending local/GPU validation; 7.4.4 open  
+**Status:** 7.4.1–7.4.3 accepted; 7.4.4 in progress  
 **Checkpoint date:** 2026-12-04  
 **Branch:** `main`
 
@@ -14,7 +14,7 @@ Connect the imported glTF skin data and evaluated CPU animation pose to the rend
 |---|---|---|
 | 7.4.1 | CPU joint-palette evaluation | **ACCEPTED** |
 | 7.4.2 | Preserve joint influences through mesh conversion and GPU vertex layout | **ACCEPTED** |
-| 7.4.3 | GPU vertex skinning | **IMPLEMENTED — PENDING ACCEPTANCE** |
+| 7.4.3 | GPU vertex skinning | **ACCEPTED — 2026-12-05** |
 | 7.4.4 | Hierarchy-aware animated renderer integration and visual validation | **OPEN** |
 
 ## 7.4.1 — CPU Joint-Palette Evaluation
@@ -61,7 +61,7 @@ Explicit scope limits:
 
 ## 7.4.3 — GPU Vertex Skinning
 
-**Status: IMPLEMENTED — PENDING ACCEPTANCE (2026-12-04)**
+**Status: ACCEPTED — 2026-12-05**
 
 Implemented:
 - Added public JointPalette / JointPaletteError in crates/zyne-graphics/src/skinning.rs.
@@ -75,16 +75,12 @@ Implemented:
 
 Validation:
 - CI #961 succeeded on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47310285326)).
-- Both CI platforms passed formatting, strict Clippy, workspace tests (**347 passed, 0 failed, 2 ignored**), workspace check, and headless lifecycle smoke.
-- The GPU pixel-readback regression remains ignored by default because it requires a headless GPU adapter; CI success does not mean this GPU test executed.
-- User-confirmed Kali validation and explicit GPU readback are still pending.
+- Follow-up Clippy correction: commit `203eaa2ab7829212a09fdd3271b919c0664e4190`; CI #963 succeeded on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47464460088)).
+- User-confirmed Kali validation at `203eaa2`: formatting, strict locked workspace Clippy, workspace tests (**347 passed, 0 failed, 2 ignored**), workspace check, and `git diff --check` all passed.
+- User explicitly ran the ignored headless GPU regression `headless_scene_pass_applies_joint_skinning_to_pixel_output`; result: **1 passed, 0 failed**. The readback verified the expected translated pixel and absence at the original position.
+- The default ignored status remains intentional because this regression requires a headless GPU adapter; it was separately executed successfully on the user's GPU-capable Kali host.
 
-Acceptance still required:
-- Pull the current main and run the complete local validation suite.
-- Run the GPU regression explicitly on a GPU-capable host:
-  cargo test -p zyne-graphics headless_scene_pass_applies_joint_skinning_to_pixel_output -- --ignored --nocapture
-- Confirm the translated pixel appears at the expected readback location and the original center is no longer covered.
-- Keep the unskinned path and existing renderer regressions passing.
+Acceptance: all 7.4.3 implementation, CI, local validation, and explicit GPU readback gates are satisfied. **7.4.3 is ACCEPTED (2026-12-05).**
 
 Explicit scope limits:
 - Runtime scene extraction does not yet supply a distinct evaluated palette for each entity/skin instance.
@@ -94,14 +90,27 @@ Explicit scope limits:
 
 ## 7.4.4 — Hierarchy-aware Animated Renderer Integration
 
-**Status: OPEN — DEPENDS ON 7.4.3**
+**Status: IN PROGRESS — AUDIT / DESIGN**
 
-- Extract the correct world transform from scene hierarchy for mesh instances.
-- Connect evaluated local pose, joint palette, mesh-node transform, and per-instance skin resources to draw submission.
-- Handle multiple mesh instances/skin bindings without sharing the wrong palette.
-- Verify animated geometry and matching shadows in a physical-GPU showcase.
-- Keep renderer-neutral animation and asset data independent from wgpu-specific implementation where practical.
+Objective: connect imported scene hierarchy, evaluated animation poses, skin bindings, mesh-node transforms, and per-instance joint palettes to actual draw submission.
+
+Required work:
+- Audit the scene hierarchy/world-transform API and current renderer extraction; identify the authoritative source of world matrices.
+- Trace how imported node, mesh, skin, and animation identities survive asset registration and scene entity assignment.
+- Define per-entity/per-skin palette ownership so separate animated instances cannot share an incorrect palette; preserve batching for compatible instances where safe.
+- Evaluate the pose for the correct imported node set, compute the mesh-local joint palette, and attach it to the corresponding draw batch.
+- Ensure model/world transform composition is correct and avoid applying the mesh-node transform twice.
+- Verify lit and shadow passes use the same animated deformation.
+- Add deterministic CPU/runtime tests for hierarchy transforms, multiple instances/skins, missing bindings, and palette isolation, plus GPU readback or showcase coverage where practical.
+- Preserve the existing unskinned rendering path and renderer-neutral asset/animation types.
+
+Acceptance:
+- A hierarchy-driven animated mesh renders at the expected world transform.
+- Two instances with different poses/skins render independently without palette leakage.
+- Geometry and shadows follow the same pose.
+- Existing unskinned rendering regressions remain green.
+- CI and user local validation pass; physical-GPU visual review is recorded before claiming animated character rendering.
 
 ## Next action
 
-After 7.4.3 CI and local/GPU validation are accepted, begin 7.4.4 by connecting hierarchy-aware scene transforms and evaluated per-instance palettes to renderer submission.
+Complete the focused source/data-flow audit before changing renderer APIs. Do not claim animated character rendering until the 7.4.4 acceptance checks above pass.
