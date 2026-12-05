@@ -108,3 +108,26 @@ Source: [scene_renderer.rs](https://github.com/vivobook244/zyne-engine/blob/main
 - Validation covers model/mesh resource kinds, source node/mesh/skin consistency, primitive count, missing resources, duplicate entity registration, and multiple entities referencing one model.
 - The binding registry is not yet consumed by `SceneMeshRenderer`; pose evaluation, joint-palette attachment, palette isolation, and geometry/shadow visual acceptance remain open for 7.4.4.3–7.4.4.4.
 - **7.4.4.2 ACCEPTED.** Next: **7.4.4.3 — Per-instance Pose and Joint-palette Submission**.
+
+
+## 7.4.4.3 implementation audit — in progress (2026-12-05)
+
+The first implementation pass re-checked the exact runtime, asset, scene, and graphics contracts at the 7.4.4.2 accepted head. The following integration gaps must be addressed explicitly rather than inferred:
+
+1. **The current draw extractor cannot resolve imported models.** `SceneMeshRenderer` only sees generic entity `ResourceId` references, filters them to `ResourceKind::Mesh`, and groups by mesh/material/texture. It does not accept or query `ImportedModelBindingRegistry`, imported model data, or per-entity animation state.
+2. **The binding is sufficient to resolve source primitive identity, but not sufficient to evaluate a pose by itself.** The renderer integration must receive the corresponding `ImportedAsset` data and a pose owned by the exact `SceneEntityId`. The model `ResourceId` must remain explicit; do not infer it from converted primitive mesh IDs.
+3. **There is a representation mismatch in the existing pose APIs.** `ImportedNode` preserves a column-major `local_transform` matrix, while `evaluate_local_pose` consumes `Transform3d` base poses. No matrix-to-TRS conversion API exists in `zyne-math`. The integration must not silently decompose arbitrary affine matrices and lose shear. A matrix-preserving pose snapshot/evaluation path is required; any TRS decomposition should be limited to nodes proven to have a decomposable TRS basis and must return a typed error for unsupported shear.
+4. **Palette evaluation is already matrix-based.** `evaluate_joint_palette` accepts the complete source-node-ordered local matrix pose and returns a mesh-local palette in skin joint order. Its documented model-transform contract is `inverse(global_mesh) * global_joint * inverse_bind`; callers apply the mesh node's global transform separately. Compose the scene entity world matrix with the imported mesh-node global matrix exactly once.
+5. **Graphics has palette attachment but lacks a matrix-plus-palette convenience constructor.** `MeshRenderBatch::with_joint_palette` is palette-isolated only when a batch is isolated; existing matrix-backed constructors start without a palette. Add compatible matrix/material/texture-plus-palette construction or an equivalent builder without changing legacy constructors.
+6. **Material identity remains entity-level.** Current scene data supplies one material reference per entity, while imported primitives carry source material indices. This phase must preserve current entity-level material behavior unless an explicit primitive-material resource mapping is introduced; do not treat source material indices as `ResourceId` values.
+
+### Required 7.4.4.3 implementation sequence
+
+- Add a renderer-neutral per-instance pose snapshot keyed by `SceneEntityId`, retaining source-node order and complete affine local matrices. The bind pose must be constructible directly from `ImportedAsset::nodes` without TRS conversion.
+- Add deterministic hierarchy-global evaluation for imported nodes and compose each model node with its owning scene entity world matrix exactly once.
+- Resolve each `ImportedModelNodeBinding` into primitive mesh draw records; validate the binding against the explicit model asset and registry before draw extraction.
+- For skinned nodes, evaluate the palette from that instance's exact pose and source skin, then emit an isolated matrix-backed draw batch carrying that palette. Do not merge different instance/skin palettes.
+- Keep unskinned nodes on the current matrix-backed path and preserve entity material/texture resolution.
+- Add CPU tests first for bind-pose extraction, nested imported hierarchy, scene/model transform composition, two entities with different poses, multiple mesh nodes/skins, and invalid/missing bindings. Then add GPU geometry/shadow submission coverage.
+
+This audit is a design checkpoint only. It does not mark any 7.4.4.3 implementation item accepted and does not claim animated model rendering.
