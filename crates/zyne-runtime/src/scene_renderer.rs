@@ -327,6 +327,52 @@ impl SceneMeshRenderer {
         Ok(uploaded)
     }
 
+    /// Uploads converted primitive meshes referenced by active imported-model bindings.
+    ///
+    /// Imported primitive mesh IDs are not ordinary scene mesh references, so
+    /// they must be synchronized explicitly before calling render_imported_models.
+    /// Shared primitive resources are uploaded only once, even when multiple
+    /// entities reference the same imported model.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when a bound primitive has no loaded CPU mesh data or
+    /// its GPU upload fails.
+    pub fn sync_imported_model_meshes(
+        &mut self,
+        graphics: &GraphicsContext,
+        scene: &Scene,
+        bindings: &ImportedModelBindingRegistry,
+        mesh_cache: &AssetCache<MeshData>,
+    ) -> Result<usize, SceneRenderError> {
+        let mut active_meshes = HashSet::new();
+        for entity_id in scene.entity_ids() {
+            let Some(binding) = bindings.get(entity_id) else {
+                continue;
+            };
+            for node in binding.nodes() {
+                active_meshes.extend(node.primitive_mesh_ids().iter().copied());
+            }
+        }
+
+        let mut uploaded = 0;
+        for resource_id in active_meshes {
+            let revision = mesh_cache
+                .revision(resource_id)
+                .ok_or(SceneRenderError::MissingAssetRevision { resource_id })?;
+            let created = sync_revisioned_gpu(&mut self.meshes, resource_id, revision, || {
+                let data = mesh_cache
+                    .get(resource_id)
+                    .ok_or(SceneRenderError::MissingCpuMesh { resource_id })?;
+                graphics
+                    .create_mesh(data)
+                    .map_err(SceneRenderError::Graphics)
+            })?;
+            uploaded += usize::from(created);
+        }
+        Ok(uploaded)
+    }
+
     /// Draws scene mesh instances using their persistent material assignments.
     ///
     /// Instances are grouped by mesh and material so shared combinations use
