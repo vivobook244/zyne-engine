@@ -141,7 +141,6 @@ impl ImportedModelPose {
     }
 }
 
-
 /// Registry of independent imported-model pose snapshots keyed by scene entity.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ImportedModelPoseRegistry {
@@ -188,8 +187,8 @@ impl ImportedModelPoseRegistry {
         if self.by_entity.contains_key(&entity_id) {
             return Err(ImportedModelPoseRegistryError::EntityAlreadyRegistered { entity_id });
         }
-        let pose = ImportedModelPose::bind_pose(asset)
-            .map_err(ImportedModelPoseRegistryError::Pose)?;
+        let pose =
+            ImportedModelPose::bind_pose(asset).map_err(ImportedModelPoseRegistryError::Pose)?;
         self.by_entity.insert(entity_id, pose);
         Ok(())
     }
@@ -230,9 +229,10 @@ impl ImportedModelPoseRegistry {
         animation: &ImportedAnimation,
         time_seconds: f32,
     ) -> Result<(), ImportedModelPoseRegistryError> {
-        let current = self.by_entity.get(&entity_id).ok_or(
-            ImportedModelPoseRegistryError::EntityNotRegistered { entity_id },
-        )?;
+        let current = self
+            .by_entity
+            .get(&entity_id)
+            .ok_or(ImportedModelPoseRegistryError::EntityNotRegistered { entity_id })?;
         let evaluated = current
             .evaluate(asset, animation, time_seconds)
             .map_err(ImportedModelPoseRegistryError::Pose)?;
@@ -480,8 +480,14 @@ mod tests {
             .evaluate(second, &imported, &translation_clip(8.0), 0.0)
             .unwrap();
 
-        assert_eq!(registry.get(first).unwrap().local_transforms()[0][3][0], 3.0);
-        assert_eq!(registry.get(second).unwrap().local_transforms()[0][3][0], 8.0);
+        assert_eq!(
+            registry.get(first).unwrap().local_transforms()[0][3][0],
+            3.0
+        );
+        assert_eq!(
+            registry.get(second).unwrap().local_transforms()[0][3][0],
+            8.0
+        );
     }
 
     #[test]
