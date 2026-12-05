@@ -57,31 +57,52 @@ impl fmt::Display for JointPaletteEvaluationError {
 
 impl std::error::Error for JointPaletteEvaluationError {}
 
-/// Builds skin matrices in the skin's joint order from a complete local node pose.
+
+/// Evaluates every imported node's global matrix from a complete local pose.
 ///
 /// Matrices use the importer's column-major layout and multiply column vectors.
-/// The returned mesh-local palette is
-/// `inverse(global_mesh) * global_joint * inverse_bind`; callers apply the
-/// mesh node's global transform separately as the model transform.
-///
-/// `local_transforms` must be in source-node order and contain the evaluated
-/// local matrix for every node. Supplying matrices rather than decomposed TRS
-/// preserves valid affine transforms (including shear) from imported nodes.
+/// Parent relationships are resolved independently of source array traversal order.
+/// All affine components are preserved; no TRS decomposition is performed.
 ///
 /// # Errors
 ///
-/// Returns an error for mismatched or invalid node data, hierarchy cycles,
-/// invalid skin references, malformed inverse-bind data, singular mesh
-/// transforms, or non-finite matrix results. No partial palette is returned.
-pub fn evaluate_joint_palette(
+/// Returns an error for mismatched node data, invalid parent references,
+/// hierarchy cycles, non-finite input matrices, or non-finite composed results.
+pub fn evaluate_node_global_transforms(
     nodes: &[ImportedNode],
     local_transforms: &[[[f32; 4]; 4]],
-    skin: &ImportedSkin,
-    mesh_node_index: usize,
 ) -> Result<Vec<[[f32; 4]; 4]>, JointPaletteEvaluationError> {
     use JointPaletteEvaluationError as Error;
 
-    validate_inputs(nodes, local_transforms, skin, mesh_node_index)?;
+    if local_transforms.len() != nodes.len() {
+        return Err(Error::LocalTransformCountMismatch {
+            expected: nodes.len(),
+            actual: local_transforms.len(),
+        });
+    }
+
+    for (array_index, node) in nodes.iter().enumerate() {
+        if node.index != array_index {
+            return Err(Error::NodeIndexMismatch {
+                array_index,
+                node_index: node.index,
+            });
+        }
+        if let Some(parent_index) = node.parent_index {
+            if parent_index >= nodes.len() {
+                return Err(Error::ParentOutOfRange {
+                    node_index: array_index,
+                    parent_index,
+                });
+            }
+        }
+        if !matrix_is_finite(&local_transforms[array_index]) {
+            return Err(Error::NonFiniteInputMatrix {
+                node_index: Some(array_index),
+                matrix_index: None,
+            });
+        }
+    }
 
     let mut globals = vec![None; nodes.len()];
     for start in 0..nodes.len() {
@@ -124,24 +145,50 @@ pub fn evaluate_joint_palette(
         }
     }
 
-    let mesh_global =
-        globals[mesh_node_index]
-            .as_ref()
-            .ok_or(Error::GlobalTransformUnavailable {
-                node_index: mesh_node_index,
-            })?;
+    globals
+        .into_iter()
+        .enumerate()
+        .map(|(node_index, global)| {
+            global.ok_or(Error::GlobalTransformUnavailable { node_index })
+        })
+        .collect()
+}
+
+/// Builds skin matrices in the skin's joint order from a complete local node pose.
+///
+/// Matrices use the importer's column-major layout and multiply column vectors.
+/// The returned mesh-local palette is
+/// `inverse(global_mesh) * global_joint * inverse_bind`; callers apply the
+/// mesh node's global transform separately as the model transform.
+///
+/// `local_transforms` must be in source-node order and contain the evaluated
+/// local matrix for every node. Supplying matrices rather than decomposed TRS
+/// preserves valid affine transforms (including shear) from imported nodes.
+///
+/// # Errors
+///
+/// Returns an error for mismatched or invalid node data, hierarchy cycles,
+/// invalid skin references, malformed inverse-bind data, singular mesh
+/// transforms, or non-finite matrix results. No partial palette is returned.
+pub fn evaluate_joint_palette(
+    nodes: &[ImportedNode],
+    local_transforms: &[[[f32; 4]; 4]],
+    skin: &ImportedSkin,
+    mesh_node_index: usize,
+) -> Result<Vec<[[f32; 4]; 4]>, JointPaletteEvaluationError> {
+    use JointPaletteEvaluationError as Error;
+
+    validate_inputs(nodes, local_transforms, skin, mesh_node_index)?;
+
+    let globals = evaluate_node_global_transforms(nodes, local_transforms)?;
+    let mesh_global = &globals[mesh_node_index];
     let inverse_mesh = inverse(mesh_global).ok_or(Error::SingularMeshTransform)?;
 
     skin.joints
         .iter()
         .zip(&skin.inverse_bind_matrices)
         .map(|(&joint_node_index, inverse_bind)| {
-            let joint_global =
-                globals[joint_node_index]
-                    .as_ref()
-                    .ok_or(Error::GlobalTransformUnavailable {
-                        node_index: joint_node_index,
-                    })?;
+            let joint_global = &globals[joint_node_index];
             let mesh_local_joint = multiply(&inverse_mesh, joint_global);
             let palette_matrix = multiply(&mesh_local_joint, inverse_bind);
             if matrix_is_finite(&palette_matrix) {
@@ -334,6 +381,46 @@ mod tests {
             skeleton_root: None,
             inverse_bind_matrices,
         }
+    }
+
+    #[test]
+    fn evaluates_node_globals_for_out_of_order_parent_chains_and_preserves_shear() {
+        let nodes = [
+            node(0, Some(2)),
+            node(1, Some(0)),
+            node(2, None),
+        ];
+        let mut locals = [
+            matrix([0.0, 3.0, 0.0]),
+            matrix([0.0, 0.0, 4.0]),
+            matrix([2.0, 0.0, 0.0]),
+        ];
+        locals[0][1][0] = 0.25;
+
+        let globals = super::evaluate_node_global_transforms(&nodes, &locals)
+            .expect("out-of-order hierarchy should evaluate");
+
+        assert_eq!(globals[0][3], [2.0, 3.0, 0.0, 1.0]);
+        assert_eq!(globals[1][3], [2.0, 3.0, 4.0, 1.0]);
+        assert_eq!(globals[0][1][0], 0.25);
+    }
+
+    #[test]
+    fn node_global_evaluation_rejects_cycles_and_invalid_parent_indices() {
+        let cycle = [node(0, Some(1)), node(1, Some(0))];
+        assert_eq!(
+            super::evaluate_node_global_transforms(&cycle, &[matrix([0.0; 3]); 2]),
+            Err(Error::HierarchyCycle { node_index: 0 })
+        );
+
+        let invalid_parent = [node(0, Some(4))];
+        assert_eq!(
+            super::evaluate_node_global_transforms(&invalid_parent, &[matrix([0.0; 3])]),
+            Err(Error::ParentOutOfRange {
+                node_index: 0,
+                parent_index: 4
+            })
+        );
     }
 
     #[test]
