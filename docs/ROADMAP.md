@@ -166,3 +166,10 @@ The detailed tracker is [Phase 7.4 — GPU Skeletal Skinning](development/PHASE-
 - A headless GPU regression checks two distinct palettes in the same geometry frame. Source audit confirms the same per-batch dynamic offset is bound by both shadow and HDR geometry passes, using shared WGSL skin deformation.
 - Direct shadow-map readback for multiple skinned batches and physical-GPU visual review remain outstanding. Phase 7.4.4 is not complete.
 
+
+
+## Phase 7.4.4.3 shadow regression checkpoint — 2026-12-07
+
+The independent skinned-caster shadow pixel regression is now implemented. CI #1060 succeeded on Ubuntu and Windows at `264543faebe9b6a654f8406eb7cbd42f8c745fd4` ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47743019944)). The test uses two distinct joint palettes and checks their separate shadow positions on the receiver. Because this GPU pixel test is ignored in normal CI, the green CI result does not prove it executed. Explicit GPU execution and physical-GPU animated-model review remain pending.
+
+**Next: Phase 7.4.4.4 — GPU and visual acceptance.** Full Phase 7.4.4 remains incomplete until geometry/shadow behavior is reviewed on a GPU-capable host.
