@@ -141,3 +141,15 @@ This audit is a design checkpoint only. It does not mark any 7.4.4.3 implementat
 - The GPU pixel regression `headless_scene_pass_isolates_joint_skinning_palettes_per_batch` exercises two distinct palettes in one frame and verifies both geometry outputs. It does **not** yet read back the shadow map for both skinned batches.
 - **Not accepted as complete visual parity:** add a focused GPU shadow readback regression for independently posed skinned casters, then perform physical-GPU review. CI headless lifecycle smoke is not evidence that ignored GPU pixel tests ran.
 
+
+
+## 7.4.4.3 independently skinned shadow regression — 2026-12-07
+
+- Added `headless_scene_pass_casts_independently_skinned_directional_shadows_into_pixel_output` in `crates/zyne-graphics/src/context.rs`.
+- The regression submits two casters sharing geometry but using distinct joint palettes with opposite X translations. It samples the receiver at the two expected shadow positions and a separate lit position.
+- CI #1059 stopped at formatting on both platforms; the formatting-only correction was committed as `264543f`.
+- CI #1060 succeeded on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47743019944)). This confirms formatting, strict Clippy, workspace tests, workspace check, and headless lifecycle smoke for the commit.
+- The pixel regression is explicitly ignored in normal CI because it requires a headless GPU adapter. CI #1060 therefore does **not** establish that this new GPU pixel test executed or passed on a physical GPU.
+- Shadow palette behavior now has a targeted GPU readback regression available for explicit execution on a GPU host; actual execution and physical-GPU visual review remain pending.
+
+**Next: 7.4.4.4 — GPU and visual acceptance.** Run the new ignored shadow test on a GPU-capable host, investigate any pixel mismatch, then review a real animated imported model through geometry and shadow passes. Keep 7.4.4.3 implementation accepted only at code/CI level; do not mark full 7.4.4 complete yet.
