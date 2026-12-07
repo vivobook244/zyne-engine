@@ -661,8 +661,9 @@ mod tests {
 
         let pose = ImportedModelPose::evaluate_from_bind_pose(&imported, &animation, 0.0)
             .expect("child animation should evaluate");
-        let globals = crate::evaluate_node_global_transforms(&imported.nodes, pose.local_transforms())
-            .expect("hierarchy should evaluate");
+        let globals =
+            crate::evaluate_node_global_transforms(&imported.nodes, pose.local_transforms())
+                .expect("hierarchy should evaluate");
 
         assert_eq!(pose.local_transforms()[0], root);
         assert_eq!(pose.local_transforms()[1][3], [0.0, 5.0, 0.0, 1.0]);
@@ -728,8 +729,14 @@ mod tests {
         registry
             .evaluate_from_bind_pose(second, &imported, &translation_clip(0, 8.0), 0.0)
             .unwrap();
-        assert_eq!(registry.get(first).unwrap().local_transforms()[0][3][0], 3.0);
-        assert_eq!(registry.get(second).unwrap().local_transforms()[0][3][0], 8.0);
+        assert_eq!(
+            registry.get(first).unwrap().local_transforms()[0][3][0],
+            3.0
+        );
+        assert_eq!(
+            registry.get(second).unwrap().local_transforms()[0][3][0],
+            8.0
+        );
     }
 
     #[test]
