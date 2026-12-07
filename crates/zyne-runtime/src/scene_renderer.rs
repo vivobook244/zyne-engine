@@ -1776,6 +1776,66 @@ mod tests {
     }
 
     #[test]
+    fn imported_resource_sync_reuses_unchanged_revisions_and_refreshes_changed_ones() {
+        let imported = ResourceId::new();
+        let unrelated = ResourceId::new();
+        let mut cache = HashMap::from([
+            (
+                imported,
+                RevisionedGpu {
+                    revision: 3,
+                    resource: "existing imported primitive",
+                },
+            ),
+            (
+                unrelated,
+                RevisionedGpu {
+                    revision: 9,
+                    resource: "ordinary scene mesh",
+                },
+            ),
+        ]);
+        let mut upload_count = 0;
+
+        let uploaded = sync_revisioned_resources_retaining_inactive(
+            &mut cache,
+            [(imported, 3)],
+            |_| {
+                upload_count += 1;
+                Ok::<_, &'static str>("unneeded upload")
+            },
+        )
+        .unwrap();
+
+        assert_eq!(uploaded, 0);
+        assert_eq!(upload_count, 0);
+        assert_eq!(
+            cache.get(&imported).unwrap().resource,
+            "existing imported primitive"
+        );
+        assert_eq!(cache.get(&unrelated).unwrap().resource, "ordinary scene mesh");
+
+        let uploaded = sync_revisioned_resources_retaining_inactive(
+            &mut cache,
+            [(imported, 4)],
+            |_| {
+                upload_count += 1;
+                Ok::<_, &'static str>("refreshed imported primitive")
+            },
+        )
+        .unwrap();
+
+        assert_eq!(uploaded, 1);
+        assert_eq!(upload_count, 1);
+        assert_eq!(cache.get(&imported).unwrap().revision, 4);
+        assert_eq!(
+            cache.get(&imported).unwrap().resource,
+            "refreshed imported primitive"
+        );
+        assert_eq!(cache.get(&unrelated).unwrap().resource, "ordinary scene mesh");
+    }
+
+    #[test]
     fn imported_resource_sync_keeps_unrelated_scene_mesh_allocations() {
         let imported = ResourceId::new();
         let ordinary_scene_mesh = ResourceId::new();
