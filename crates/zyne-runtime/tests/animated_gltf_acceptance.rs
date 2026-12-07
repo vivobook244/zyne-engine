@@ -6,9 +6,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use zyne_assets::import_gltf;
 use zyne_core::ResourceId;
-use zyne_runtime::{
-    ImportedModelInstanceBinding, ImportedModelNodeBinding, ImportedModelPose,
-};
+use zyne_runtime::{ImportedModelInstanceBinding, ImportedModelNodeBinding, ImportedModelPose};
 use zyne_scene::SceneEntityId;
 
 static NEXT_FIXTURE_ID: AtomicU64 = AtomicU64::new(0);
@@ -58,12 +56,8 @@ fn imports_and_evaluates_a_skinned_animated_gltf_into_a_joint_palette() {
     assert!(primitive.joint_indices.is_some());
     assert!(primitive.joint_weights.is_some());
 
-    let pose = ImportedModelPose::evaluate_from_bind_pose(
-        &imported,
-        &imported.animations[0],
-        1.0,
-    )
-    .expect("the imported animation should evaluate at its final key");
+    let pose = ImportedModelPose::evaluate_from_bind_pose(&imported, &imported.animations[0], 1.0)
+        .expect("the imported animation should evaluate at its final key");
 
     let entity_id = SceneEntityId::new();
     let binding = ImportedModelInstanceBinding::new(
