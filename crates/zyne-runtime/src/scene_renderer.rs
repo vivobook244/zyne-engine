@@ -1033,7 +1033,12 @@ mod active_imported_binding_tests {
         let model_id = ResourceId::new();
         let mesh_id = ResourceId::new();
         let mut assets = AssetRegistry::new();
-        register(&mut assets, model_id, ResourceKind::Model, "models/test.glb");
+        register(
+            &mut assets,
+            model_id,
+            ResourceKind::Model,
+            "models/test.glb",
+        );
         register(&mut assets, mesh_id, ResourceKind::Mesh, "meshes/test.mesh");
 
         let imported = ImportedAsset {
@@ -1083,12 +1088,7 @@ mod active_imported_binding_tests {
             ImportedModelInstanceBinding::new(
                 entity_id,
                 model_id,
-                vec![ImportedModelNodeBinding::new(
-                    0,
-                    0,
-                    None,
-                    vec![mesh_id],
-                )],
+                vec![ImportedModelNodeBinding::new(0, 0, None, vec![mesh_id])],
             )
         };
         let mut bindings = ImportedModelBindingRegistry::new();
