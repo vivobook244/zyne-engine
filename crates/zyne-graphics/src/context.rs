@@ -1030,20 +1030,10 @@ mod tests {
             let negative_palette = crate::JointPalette::new(&[identity_joint, negative_joint])
                 .expect("negative headless skinning palette should be valid");
             let batches = [
-                MeshRenderBatch::with_material_and_texture(
-                    &mesh,
-                    &transforms,
-                    &material,
-                    &texture,
-                )
-                .with_joint_palette(&positive_palette),
-                MeshRenderBatch::with_material_and_texture(
-                    &mesh,
-                    &transforms,
-                    &material,
-                    &texture,
-                )
-                .with_joint_palette(&negative_palette),
+                MeshRenderBatch::with_material_and_texture(&mesh, &transforms, &material, &texture)
+                    .with_joint_palette(&positive_palette),
+                MeshRenderBatch::with_material_and_texture(&mesh, &transforms, &material, &texture)
+                    .with_joint_palette(&negative_palette),
             ];
             let camera = Camera3d::new(
                 [0.0, 0.0, 3.0],
