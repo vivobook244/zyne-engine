@@ -66,6 +66,18 @@ fn collect_imported_primitive_mesh_ids<'a>(
     mesh_ids
 }
 
+/// Returns only imported-model bindings whose entities still belong to the scene.
+fn collect_active_imported_bindings<'a>(
+    scene: &Scene,
+    bindings: &'a ImportedModelBindingRegistry,
+) -> Vec<&'a ImportedModelInstanceBinding> {
+    scene
+        .entity_ids()
+        .into_iter()
+        .filter_map(|entity_id| bindings.get(entity_id))
+        .collect()
+}
+
 fn sync_revisioned_gpu<T, E>(
     cache: &mut HashMap<ResourceId, RevisionedGpu<T>>,
     resource_id: ResourceId,
@@ -390,10 +402,7 @@ impl SceneMeshRenderer {
         bindings: &ImportedModelBindingRegistry,
         mesh_cache: &AssetCache<MeshData>,
     ) -> Result<usize, SceneRenderError> {
-        let active_bindings = scene
-            .entity_ids()
-            .into_iter()
-            .filter_map(|entity_id| bindings.get(entity_id));
+        let active_bindings = collect_active_imported_bindings(scene, bindings);
         let required_meshes = collect_imported_primitive_mesh_ids(active_bindings);
 
         // Resolve every CPU-side dependency before issuing the first GPU upload.
@@ -988,6 +997,118 @@ fn multiply_affine_matrices(left: [[f32; 4]; 4], right: [[f32; 4]; 4]) -> [[f32;
     }
     result
 }
+#[cfg(test)]
+mod active_imported_binding_tests {
+    use zyne_assets::{
+        AssetMetadata, AssetRegistry, ImportedAsset, ImportedMesh, ImportedNode, ImportedPrimitive,
+        ImporterSettings, ProjectRelativePath, ResourceKind,
+    };
+    use zyne_core::ResourceId;
+    use zyne_math::Transform3d;
+    use zyne_scene::{Scene, SceneEntityId};
+
+    use crate::{
+        ImportedModelBindingRegistry, ImportedModelInstanceBinding, ImportedModelNodeBinding,
+    };
+
+    use super::collect_active_imported_bindings;
+
+    fn register(registry: &mut AssetRegistry, id: ResourceId, kind: ResourceKind, path: &str) {
+        registry
+            .register(
+                AssetMetadata::new(
+                    id,
+                    path,
+                    kind,
+                    ProjectRelativePath::new(path).unwrap(),
+                    ImporterSettings::new("test", 1).unwrap(),
+                )
+                .unwrap(),
+            )
+            .unwrap();
+    }
+
+    #[test]
+    fn ignores_despawned_and_unbound_entities_when_collecting_active_bindings() {
+        let model_id = ResourceId::new();
+        let mesh_id = ResourceId::new();
+        let mut assets = AssetRegistry::new();
+        register(&mut assets, model_id, ResourceKind::Model, "models/test.glb");
+        register(&mut assets, mesh_id, ResourceKind::Mesh, "meshes/test.mesh");
+
+        let imported = ImportedAsset {
+            meshes: vec![ImportedMesh {
+                index: 0,
+                name: None,
+                primitives: vec![ImportedPrimitive {
+                    index: 0,
+                    material_index: None,
+                    positions: vec![[0.0, 0.0, 0.0]; 3],
+                    normals: None,
+                    tex_coords_0: None,
+                    joint_indices: None,
+                    joint_weights: None,
+                    indices: vec![0, 1, 2],
+                }],
+            }],
+            nodes: vec![ImportedNode {
+                index: 0,
+                name: None,
+                parent_index: None,
+                children: Vec::new(),
+                local_transform: [
+                    [1.0, 0.0, 0.0, 0.0],
+                    [0.0, 1.0, 0.0, 0.0],
+                    [0.0, 0.0, 1.0, 0.0],
+                    [0.0, 0.0, 0.0, 1.0],
+                ],
+                mesh_index: Some(0),
+                skin_index: None,
+            }],
+            ..ImportedAsset::default()
+        };
+
+        let mut scene = Scene::new("Active Imported Bindings").unwrap();
+        let active_entity = scene
+            .spawn_entity("Active", Transform3d::identity())
+            .unwrap();
+        let despawned_entity = scene
+            .spawn_entity("Despawned", Transform3d::identity())
+            .unwrap();
+        let unbound_entity = scene
+            .spawn_entity("Unbound", Transform3d::identity())
+            .unwrap();
+
+        let make_binding = |entity_id: SceneEntityId| {
+            ImportedModelInstanceBinding::new(
+                entity_id,
+                model_id,
+                vec![ImportedModelNodeBinding::new(
+                    0,
+                    0,
+                    None,
+                    vec![mesh_id],
+                )],
+            )
+        };
+        let mut bindings = ImportedModelBindingRegistry::new();
+        bindings
+            .register(make_binding(active_entity), &imported, &assets)
+            .unwrap();
+        bindings
+            .register(make_binding(despawned_entity), &imported, &assets)
+            .unwrap();
+        scene.despawn_entity(despawned_entity);
+
+        let active = collect_active_imported_bindings(&scene, &bindings);
+
+        assert_eq!(active.len(), 1);
+        assert_eq!(active[0].entity_id(), active_entity);
+        assert_ne!(active[0].entity_id(), unbound_entity);
+        assert_eq!(bindings.len(), 2);
+    }
+}
+
 #[cfg(test)]
 mod imported_mesh_collection_tests {
     use zyne_core::ResourceId;
