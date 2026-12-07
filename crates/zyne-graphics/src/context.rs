@@ -1161,7 +1161,7 @@ mod tests {
     #[test]
     #[ignore = "requires a headless GPU adapter; run explicitly on a GPU host"]
     #[allow(clippy::too_many_lines)]
-    fn headless_scene_pass_casts_directional_shadow_into_pixel_output() {
+    fn headless_scene_pass_casts_independently_skinned_directional_shadows_into_pixel_output() {
         use std::sync::mpsc;
         use wgpu::util::DeviceExt;
         use wgpu::{DeviceDescriptor, Instance, MapMode, PollType, RequestAdapterOptions};
@@ -1272,9 +1272,12 @@ mod tests {
             // The small triangle sits one unit above the receiver. The light
             // rays travel diagonally (+X, -Z), shifting its shadow to +X.
             let caster_vertices = [
-                MeshVertex::new([-0.25, -0.25, 0.0], [1.0; 3], [0.0, 1.0], [0.0, 0.0, 1.0]),
-                MeshVertex::new([0.25, -0.25, 0.0], [1.0; 3], [1.0, 1.0], [0.0, 0.0, 1.0]),
-                MeshVertex::new([0.0, 0.25, 0.0], [1.0; 3], [0.5, 0.0], [0.0, 0.0, 1.0]),
+                MeshVertex::new([-0.25, -0.25, 0.0], [1.0; 3], [0.0, 1.0], [0.0, 0.0, 1.0])
+                    .with_joint_influences([1, 0, 0, 0, 0, 0, 0, 0], [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
+                MeshVertex::new([0.25, -0.25, 0.0], [1.0; 3], [1.0, 1.0], [0.0, 0.0, 1.0])
+                    .with_joint_influences([1, 0, 0, 0, 0, 0, 0, 0], [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
+                MeshVertex::new([0.0, 0.25, 0.0], [1.0; 3], [0.5, 0.0], [0.0, 0.0, 1.0])
+                    .with_joint_influences([1, 0, 0, 0, 0, 0, 0, 0], [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
             ];
             let caster_mesh = create_mesh(
                 "ZYNE Directional Shadow Caster",
@@ -1310,12 +1313,42 @@ mod tests {
                 &material,
                 &texture,
             );
-            let caster_batch = MeshRenderBatch::with_material_and_texture(
+            let identity_joint = [
+                [1.0, 0.0, 0.0, 0.0],
+                [0.0, 1.0, 0.0, 0.0],
+                [0.0, 0.0, 1.0, 0.0],
+                [0.0, 0.0, 0.0, 1.0],
+            ];
+            let positive_joint = [
+                [1.0, 0.0, 0.0, 0.0],
+                [0.0, 1.0, 0.0, 0.0],
+                [0.0, 0.0, 1.0, 0.0],
+                [0.5, 0.0, 0.0, 1.0],
+            ];
+            let negative_joint = [
+                [1.0, 0.0, 0.0, 0.0],
+                [0.0, 1.0, 0.0, 0.0],
+                [0.0, 0.0, 1.0, 0.0],
+                [-0.5, 0.0, 0.0, 1.0],
+            ];
+            let positive_palette = crate::JointPalette::new(&[identity_joint, positive_joint])
+                .expect("positive shadow skinning palette should be valid");
+            let negative_palette = crate::JointPalette::new(&[identity_joint, negative_joint])
+                .expect("negative shadow skinning palette should be valid");
+            let positive_caster_batch = MeshRenderBatch::with_material_and_texture(
                 &caster_mesh,
                 &caster_transforms,
                 &material,
                 &texture,
-            );
+            )
+            .with_joint_palette(&positive_palette);
+            let negative_caster_batch = MeshRenderBatch::with_material_and_texture(
+                &caster_mesh,
+                &caster_transforms,
+                &material,
+                &texture,
+            )
+            .with_joint_palette(&negative_palette);
 
             let camera = Camera3d::new(
                 [0.0, 0.0, 4.0],
@@ -1349,7 +1382,7 @@ mod tests {
                 Some(&camera),
                 None,
                 None,
-                Some(&[receiver_batch, caster_batch]),
+                Some(&[receiver_batch, negative_caster_batch, positive_caster_batch]),
                 Some(&lighting),
             )
             .expect("production shadow and scene passes should encode");
@@ -1397,9 +1430,9 @@ mod tests {
                 .expect("headless shadow map callback should run")
                 .expect("headless shadow readback should map");
 
-            // Pixel 42 is near the projected +X shadow center; pixel 20 is
-            // outside the caster and its shadow and should remain fully lit.
-            let (shadow_pixel, lit_pixel) = {
+            // Independent joint translations move the two caster shadows to
+            // opposite sides of the original projected shadow center.
+            let (negative_shadow_pixel, positive_shadow_pixel, lit_pixel) = {
                 let mapped = slice.get_mapped_range();
                 let pixel_at = |x: usize, y: usize| {
                     let offset = y * bytes_per_row as usize + x * 4;
@@ -1410,7 +1443,7 @@ mod tests {
                         mapped[offset + 3],
                     ]
                 };
-                (pixel_at(42, 32), pixel_at(20, 32))
+                (pixel_at(32, 32), pixel_at(52, 32), pixel_at(20, 32))
             };
             readback.unmap();
 
@@ -1418,10 +1451,15 @@ mod tests {
                 lit_pixel[0] > 80,
                 "unoccluded receiver pixel should remain directly illuminated, got {lit_pixel:?}"
             );
-            assert!(
-                lit_pixel[0] > shadow_pixel[0] + 40,
-                "occluded receiver pixel should be darker than the lit receiver pixel; shadow={shadow_pixel:?}, lit={lit_pixel:?}"
-            );
+            for (label, shadow_pixel) in [
+                ("negative-palette", negative_shadow_pixel),
+                ("positive-palette", positive_shadow_pixel),
+            ] {
+                assert!(
+                    lit_pixel[0] > shadow_pixel[0] + 40,
+                    "{label} caster should create an independently positioned shadow; shadow={shadow_pixel:?}, lit={lit_pixel:?}"
+                );
+            }
         });
     }
 
