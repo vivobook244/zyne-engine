@@ -131,3 +131,13 @@ The first implementation pass re-checked the exact runtime, asset, scene, and gr
 - Add CPU tests first for bind-pose extraction, nested imported hierarchy, scene/model transform composition, two entities with different poses, multiple mesh nodes/skins, and invalid/missing bindings. Then add GPU geometry/shadow submission coverage.
 
 This audit is a design checkpoint only. It does not mark any 7.4.4.3 implementation item accepted and does not claim animated model rendering.
+
+## 7.4.4.3 renderer palette-isolation audit — 2026-12-07
+
+- CI #1054 passed on Ubuntu and Windows at code head `355a7151bc74cb208161d136e676377e108bad9f` ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47738857876)).
+- Source audit confirms `CubePipeline::update_joint_palettes` writes one aligned storage-buffer slot for every submitted batch index and returns the matching dynamic offset. Empty/unskinned batches receive an empty palette slot, preserving index-to-batch correspondence.
+- `encode_scene_passes` builds `batch_ranges` with that batch-indexed offset. Both the directional shadow pass and HDR geometry pass bind the exact same offset for each corresponding range before drawing.
+- The WGSL `vs_shadow` and `vs_main` paths both call the shared `skin_vertex` function before applying the model matrix. This confirms implementation parity by source inspection.
+- The GPU pixel regression `headless_scene_pass_isolates_joint_skinning_palettes_per_batch` exercises two distinct palettes in one frame and verifies both geometry outputs. It does **not** yet read back the shadow map for both skinned batches.
+- **Not accepted as complete visual parity:** add a focused GPU shadow readback regression for independently posed skinned casters, then perform physical-GPU review. CI headless lifecycle smoke is not evidence that ignored GPU pixel tests ran.
+
