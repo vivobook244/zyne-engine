@@ -1797,15 +1797,12 @@ mod tests {
         ]);
         let mut upload_count = 0;
 
-        let uploaded = sync_revisioned_resources_retaining_inactive(
-            &mut cache,
-            [(imported, 3)],
-            |_| {
+        let uploaded =
+            sync_revisioned_resources_retaining_inactive(&mut cache, [(imported, 3)], |_| {
                 upload_count += 1;
                 Ok::<_, &'static str>("unneeded upload")
-            },
-        )
-        .unwrap();
+            })
+            .unwrap();
 
         assert_eq!(uploaded, 0);
         assert_eq!(upload_count, 0);
@@ -1813,17 +1810,17 @@ mod tests {
             cache.get(&imported).unwrap().resource,
             "existing imported primitive"
         );
-        assert_eq!(cache.get(&unrelated).unwrap().resource, "ordinary scene mesh");
+        assert_eq!(
+            cache.get(&unrelated).unwrap().resource,
+            "ordinary scene mesh"
+        );
 
-        let uploaded = sync_revisioned_resources_retaining_inactive(
-            &mut cache,
-            [(imported, 4)],
-            |_| {
+        let uploaded =
+            sync_revisioned_resources_retaining_inactive(&mut cache, [(imported, 4)], |_| {
                 upload_count += 1;
                 Ok::<_, &'static str>("refreshed imported primitive")
-            },
-        )
-        .unwrap();
+            })
+            .unwrap();
 
         assert_eq!(uploaded, 1);
         assert_eq!(upload_count, 1);
