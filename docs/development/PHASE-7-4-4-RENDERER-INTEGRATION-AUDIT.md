@@ -153,3 +153,13 @@ This audit is a design checkpoint only. It does not mark any 7.4.4.3 implementat
 - Shadow palette behavior now has a targeted GPU readback regression available for explicit execution on a GPU host; actual execution and physical-GPU visual review remain pending.
 
 **Next: 7.4.4.4 — GPU and visual acceptance.** Run the new ignored shadow test on a GPU-capable host, investigate any pixel mismatch, then review a real animated imported model through geometry and shadow passes. Keep 7.4.4.3 implementation accepted only at code/CI level; do not mark full 7.4.4 complete yet.
+
+## 7.4.4.4 Mesa GPU regression execution — 2026-12-07
+
+- Added a dedicated gpu-pixel-regressions GitHub Actions job using Mesa lavapipe through Vulkan in .github/workflows/rust.yml.
+- CI #1065 succeeded at 068928bc9b30e24f2155b64e74424142c87b7121 on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47747559864)).
+- The software-GPU job explicitly ran both ignored pixel regressions: headless_scene_pass_isolates_joint_skinning_palettes_per_batch (1 passed) and headless_scene_pass_casts_independently_skinned_directional_shadows_into_pixel_output (1 passed).
+- Workspace metadata, formatting, strict Clippy, workspace tests, workspace check, and headless lifecycle smoke also passed on Ubuntu and Windows.
+- This is actual GPU API execution and pixel readback on a Vulkan software adapter; it is not a substitute for physical-GPU driver coverage or visual review of a real animated imported model.
+
+Next: physical-GPU animated-model acceptance. Capture geometry and directional-shadow output for a real imported animated model on a GPU-capable host. Keep full Phase 7.4.4 open until that evidence is recorded.
