@@ -157,3 +157,12 @@ The detailed tracker is [Phase 7.4 — GPU Skeletal Skinning](development/PHASE-
 - Added explicit runtime bindings from `SceneEntityId` to imported model resource identity, source node/mesh/skin indices, and converted primitive mesh resource IDs. Registry validation rejects invalid source/resource relationships and duplicate entity bindings while allowing independent entities to reference one model.
 - Scope limit: the registry is not yet consumed by `SceneMeshRenderer`; evaluated per-instance poses, joint-palette submission/isolation, and physical-GPU animated-character visual acceptance remain open.
 - **Next: 7.4.4.3 — Per-instance Pose and Joint-palette Submission.**
+
+
+### 7.4.4.3 — Per-instance Pose and Joint-palette Submission: IMPLEMENTED; visual validation pending (2026-12-07)
+
+- CI #1054 succeeded on Ubuntu and Windows at `355a7151bc74cb208161d136e676377e108bad9f`.
+- Imported model binding, per-entity matrix-preserving pose evaluation, hierarchy globals, primitive draw resolution, isolated joint palettes, imported GPU mesh synchronization, and combined sync/render entry point are implemented.
+- A headless GPU regression checks two distinct palettes in the same geometry frame. Source audit confirms the same per-batch dynamic offset is bound by both shadow and HDR geometry passes, using shared WGSL skin deformation.
+- Direct shadow-map readback for multiple skinned batches and physical-GPU visual review remain outstanding. Phase 7.4.4 is not complete.
+
