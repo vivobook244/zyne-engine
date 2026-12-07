@@ -37,7 +37,7 @@ impl Drop for FixtureFile {
 }
 
 #[test]
-fn imports_and_evaluates_a_skinned_animated_gltf_into_a_joint_palette() {
+fn imported_animation_produces_independent_instance_joint_palettes() {
     let fixture = FixtureFile::new();
     let imported = import_gltf(fixture.path()).expect("real glTF fixture should import");
 
@@ -56,31 +56,51 @@ fn imports_and_evaluates_a_skinned_animated_gltf_into_a_joint_palette() {
     assert!(primitive.joint_indices.is_some());
     assert!(primitive.joint_weights.is_some());
 
-    let pose = ImportedModelPose::evaluate_from_bind_pose(&imported, &imported.animations[0], 1.0)
-        .expect("the imported animation should evaluate at its final key");
+    let bind_pose = ImportedModelPose::evaluate_from_bind_pose(&imported, &imported.animations[0], 0.0)
+        .expect("the imported animation should evaluate at its first key");
+    let animated_pose =
+        ImportedModelPose::evaluate_from_bind_pose(&imported, &imported.animations[0], 1.0)
+            .expect("the imported animation should evaluate at its final key");
 
-    let entity_id = SceneEntityId::new();
-    let binding = ImportedModelInstanceBinding::new(
-        entity_id,
-        ResourceId::new(),
-        vec![ImportedModelNodeBinding::new(
-            0,
-            0,
-            Some(0),
-            vec![ResourceId::new()],
-        )],
-    );
-    let draws = binding
-        .resolve_primitive_draws(&imported, &pose)
-        .expect("the evaluated imported model should resolve into a draw");
+    let create_binding = || {
+        let entity_id = SceneEntityId::new();
+        let binding = ImportedModelInstanceBinding::new(
+            entity_id,
+            ResourceId::new(),
+            vec![ImportedModelNodeBinding::new(
+                0,
+                0,
+                Some(0),
+                vec![ResourceId::new()],
+            )],
+        );
+        (entity_id, binding)
+    };
+    let (bind_entity_id, bind_binding) = create_binding();
+    let (animated_entity_id, animated_binding) = create_binding();
 
-    assert_eq!(draws.len(), 1);
-    assert_eq!(draws[0].entity_id(), entity_id);
-    assert_eq!(draws[0].source_node_index(), 0);
-    assert_eq!(draws[0].source_skin_index(), Some(0));
-    let palette = draws[0]
+    let bind_draws = bind_binding
+        .resolve_primitive_draws(&imported, &bind_pose)
+        .expect("the first instance should resolve its bind pose");
+    let animated_draws = animated_binding
+        .resolve_primitive_draws(&imported, &animated_pose)
+        .expect("the second instance should resolve its animated pose");
+
+    assert_eq!(bind_draws.len(), 1);
+    assert_eq!(animated_draws.len(), 1);
+    assert_eq!(bind_draws[0].entity_id(), bind_entity_id);
+    assert_eq!(animated_draws[0].entity_id(), animated_entity_id);
+    assert_eq!(animated_draws[0].source_node_index(), 0);
+    assert_eq!(animated_draws[0].source_skin_index(), Some(0));
+
+    let bind_palette = bind_draws[0]
         .joint_palette()
-        .expect("the skinned draw should own a joint palette");
-    assert_eq!(palette.len(), 1);
-    assert!((palette[0][3][1] - 0.5).abs() < 1.0e-5);
+        .expect("the bind-pose draw should own a joint palette");
+    let animated_palette = animated_draws[0]
+        .joint_palette()
+        .expect("the animated draw should own a joint palette");
+    assert_eq!(bind_palette.len(), 1);
+    assert_eq!(animated_palette.len(), 1);
+    assert!(bind_palette[0][3][1].abs() < 1.0e-5);
+    assert!((animated_palette[0][3][1] - 0.5).abs() < 1.0e-5);
 }
