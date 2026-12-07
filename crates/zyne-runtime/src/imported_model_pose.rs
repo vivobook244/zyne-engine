@@ -612,6 +612,127 @@ mod tests {
         );
     }
     #[test]
+    fn bind_pose_animation_preserves_parent_hierarchy_and_untargeted_shear() {
+        use zyne_assets::{
+            AnimationInterpolation, AnimationTargetPath, ImportedAnimationChannel,
+            ImportedAnimationOutputs, ImportedVector3Keyframe,
+        };
+
+        let root = [
+            [1.0, 0.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [10.0, 0.0, 0.0, 1.0],
+        ];
+        let child = [
+            [1.0, 0.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [0.0, 2.0, 0.0, 1.0],
+        ];
+        let shear = [
+            [1.0, 0.0, 0.0, 0.0],
+            [0.25, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [4.0, 5.0, 6.0, 1.0],
+        ];
+        let mut child_node = node(1, child);
+        child_node.parent_index = Some(0);
+        let mut root_node = node(0, root);
+        root_node.children = vec![1];
+        let imported = asset(vec![root_node, child_node, node(2, shear)]);
+        let animation = ImportedAnimation {
+            index: 0,
+            name: Some("Move child".to_owned()),
+            channels: vec![ImportedAnimationChannel {
+                index: 0,
+                sampler_index: 0,
+                target_node_index: 1,
+                target_path: AnimationTargetPath::Translation,
+                interpolation: AnimationInterpolation::Linear,
+                key_times: vec![0.0],
+                outputs: ImportedAnimationOutputs::Vector3(vec![ImportedVector3Keyframe {
+                    in_tangent: None,
+                    value: [0.0, 5.0, 0.0],
+                    out_tangent: None,
+                }]),
+            }],
+        };
+
+        let pose = ImportedModelPose::evaluate_from_bind_pose(&imported, &animation, 0.0)
+            .expect("child animation should evaluate");
+        let globals = crate::evaluate_node_global_transforms(&imported.nodes, pose.local_transforms())
+            .expect("hierarchy should evaluate");
+
+        assert_eq!(pose.local_transforms()[0], root);
+        assert_eq!(pose.local_transforms()[1][3], [0.0, 5.0, 0.0, 1.0]);
+        assert_eq!(pose.local_transforms()[2], shear);
+        assert_eq!(globals[1][3], [10.0, 5.0, 0.0, 1.0]);
+    }
+
+    #[test]
+    fn bind_pose_registry_evaluation_is_transactional_and_instance_local() {
+        use zyne_assets::{
+            AnimationInterpolation, AnimationTargetPath, ImportedAnimationChannel,
+            ImportedAnimationOutputs, ImportedVector3Keyframe,
+        };
+        use zyne_scene::SceneEntityId;
+
+        fn translation_clip(node_index: usize, x: f32) -> ImportedAnimation {
+            ImportedAnimation {
+                index: 0,
+                name: None,
+                channels: vec![ImportedAnimationChannel {
+                    index: 0,
+                    sampler_index: 0,
+                    target_node_index: node_index,
+                    target_path: AnimationTargetPath::Translation,
+                    interpolation: AnimationInterpolation::Linear,
+                    key_times: vec![0.0],
+                    outputs: ImportedAnimationOutputs::Vector3(vec![ImportedVector3Keyframe {
+                        in_tangent: None,
+                        value: [x, 0.0, 0.0],
+                        out_tangent: None,
+                    }]),
+                }],
+            }
+        }
+
+        let identity = [
+            [1.0, 0.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [0.0, 0.0, 0.0, 1.0],
+        ];
+        let imported = asset(vec![node(0, identity)]);
+        let first = SceneEntityId::new();
+        let second = SceneEntityId::new();
+        let mut registry = super::ImportedModelPoseRegistry::new();
+        registry.register_bind_pose(first, &imported).unwrap();
+        registry.register_bind_pose(second, &imported).unwrap();
+
+        registry
+            .evaluate_from_bind_pose(first, &imported, &translation_clip(0, 3.0), 0.0)
+            .unwrap();
+        let first_before_failure = registry.get(first).unwrap().clone();
+        let second_bind_pose = registry.get(second).unwrap().clone();
+
+        assert!(
+            registry
+                .evaluate_from_bind_pose(first, &imported, &translation_clip(4, 9.0), 0.0)
+                .is_err()
+        );
+        assert_eq!(registry.get(first), Some(&first_before_failure));
+        assert_eq!(registry.get(second), Some(&second_bind_pose));
+
+        registry
+            .evaluate_from_bind_pose(second, &imported, &translation_clip(0, 8.0), 0.0)
+            .unwrap();
+        assert_eq!(registry.get(first).unwrap().local_transforms()[0][3][0], 3.0);
+        assert_eq!(registry.get(second).unwrap().local_transforms()[0][3][0], 8.0);
+    }
+
+    #[test]
     fn bind_pose_evaluation_prevents_previous_clip_properties_from_leaking() {
         use zyne_assets::{
             AnimationInterpolation, AnimationTargetPath, ImportedAnimationChannel,
