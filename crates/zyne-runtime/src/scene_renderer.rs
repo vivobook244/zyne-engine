@@ -1766,10 +1766,7 @@ mod tests {
         assert_eq!(attempts, vec![first, second]);
         assert_eq!(cache.len(), 2);
         assert_eq!(cache.get(&first).unwrap().revision, 1);
-        assert_eq!(
-            cache.get(&first).unwrap().resource,
-            "first old allocation"
-        );
+        assert_eq!(cache.get(&first).unwrap().resource, "first old allocation");
         assert_eq!(cache.get(&second).unwrap().revision, 1);
         assert_eq!(
             cache.get(&second).unwrap().resource,
@@ -1789,12 +1786,11 @@ mod tests {
             },
         )]);
 
-        let uploaded = sync_revisioned_resources_retaining_inactive(
-            &mut cache,
-            [(imported, 1)],
-            |_| Ok::<_, &'static str>("imported primitive mesh"),
-        )
-        .unwrap();
+        let uploaded =
+            sync_revisioned_resources_retaining_inactive(&mut cache, [(imported, 1)], |_| {
+                Ok::<_, &'static str>("imported primitive mesh")
+            })
+            .unwrap();
 
         assert_eq!(uploaded, 1);
         assert_eq!(cache.len(), 2);
