@@ -163,3 +163,14 @@ This audit is a design checkpoint only. It does not mark any 7.4.4.3 implementat
 - This is actual GPU API execution and pixel readback on a Vulkan software adapter; it is not a substitute for physical-GPU driver coverage or visual review of a real animated imported model.
 
 Next: physical-GPU animated-model acceptance. Capture geometry and directional-shadow output for a real imported animated model on a GPU-capable host. Keep full Phase 7.4.4 open until that evidence is recorded.
+
+
+## 7.4.4.4 physical GPU regression validation — 2026-12-07
+
+- Added temporary adapter diagnostics to both explicit GPU pixel regressions in commit `ff306d4970d918164f4c7f56694560bbbc62ba1d`.
+- CI #1070 succeeded on Ubuntu, Windows, and the Mesa lavapipe GPU pixel regression job ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47758272335)). All three jobs passed.
+- User-confirmed Kali execution of `headless_scene_pass_isolates_joint_skinning_palettes_per_batch`: 1 passed, 0 failed. wgpu reported `Intel(R) UHD Graphics 770 (ADL-S GT1)`, `IntegratedGpu`, Vulkan, Intel open-source Mesa driver 26.0.8-1.
+- User-confirmed Kali execution of `headless_scene_pass_casts_independently_skinned_directional_shadows_into_pixel_output`: 1 passed, 0 failed, with the same physical Intel UHD 770 adapter.
+- This closes physical-GPU execution for both targeted palette-isolation and independently skinned directional-shadow pixel regressions. It does **not** yet constitute visual acceptance of a real imported animated glTF model.
+
+**Next: real imported animated glTF visual acceptance.** Add or use a reproducible animated glTF sample and a runtime showcase path that loads it, advances an animation clip, and presents its skinned geometry and directional shadows on the physical GPU. Record model/license provenance and inspect at least multiple animation poses. Full Phase 7.4.4 remains open until this visual review is captured and accepted.
