@@ -323,3 +323,12 @@ Detailed tracker: [Phase 7.4 — GPU Skeletal Skinning](PHASE-7-4-GPU-SKELETAL-S
 - CI #1060 succeeded on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47743019944)).
 - The new pixel test remains ignored by normal CI because it requires a headless GPU adapter. Its actual GPU execution and physical-GPU visual review remain pending.
 - **Next: 7.4.4.4 — GPU and visual acceptance.** Do not mark full 7.4.4 complete until explicit GPU execution and animated-model review are recorded.
+
+## 7.4.4.4 — Mesa GPU pixel regressions (2026-12-07)
+
+- Added a dedicated Mesa lavapipe/Vulkan CI job to explicitly execute both ignored GPU pixel regressions.
+- CI #1065 passed on Ubuntu and Windows at 068928bc9b30e24f2155b64e74424142c87b7121 ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47747559864)).
+- Per-batch joint-palette geometry isolation: 1 passed.
+- Independently skinned directional shadow pixel regression: 1 passed.
+- Workspace formatting, strict Clippy, tests, check, and headless lifecycle smoke passed on both platforms.
+- Software Vulkan pixel validation is now recorded; physical-GPU driver validation and review of a real animated imported model remain outstanding. Full Phase 7.4.4 is not yet accepted.
