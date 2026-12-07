@@ -162,3 +162,13 @@ Acceptance: **7.4.4.2 is ACCEPTED.** This is the explicit runtime binding founda
 
 Implement **7.4.4.3 — Per-instance Pose and Joint-palette Submission**. Resolve the registered model binding for each scene entity, evaluate its pose and mesh-local joint palette, and submit isolated palette batches. Keep unskinned submissions unchanged and ensure the mesh-node/world transform is composed exactly once.
 
+## 7.4.4.3 — Renderer Palette Isolation Audit (2026-12-07)
+
+CI #1054 passed on Ubuntu and Windows at `355a7151bc74cb208161d136e676377e108bad9f`.
+
+Source inspection confirms the renderer creates one aligned joint-palette storage slot per batch index, including empty slots for unskinned batches. The resulting batch-specific dynamic offset is carried into `batch_ranges` and bound for both the directional shadow draw and HDR geometry draw. Both WGSL vertex entry points use the shared `skin_vertex` function.
+
+The two-palette headless geometry pixel regression verifies independent geometry deformation in one frame. It does not yet read back shadow-map pixels for multiple independently posed skinned casters. Therefore shadow parity is **source-audited but not yet GPU-readback validated**. Physical-GPU animated character review also remains pending.
+
+Next: add a shadow-map readback regression with at least two skinned batches using distinct palettes; keep 7.4.4.3/7.4.4 incomplete until that test and physical-GPU review are recorded.
+
