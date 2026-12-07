@@ -915,6 +915,9 @@ mod tests {
                     "GPU pixel regression requires a headless adapter; test was explicitly enabled but no adapter is available: {error}"
                 ),
             };
+
+            println!("ZYNE selected wgpu adapter: {:?}", adapter.get_info());
+
             let (device, queue) = adapter
                 .request_device(&DeviceDescriptor {
                     label: Some("ZYNE Headless Scene Render Test Device"),
@@ -1189,6 +1192,9 @@ mod tests {
                     "GPU shadow regression requires a headless adapter; test was explicitly enabled but no adapter is available: {error}"
                 ),
             };
+
+            println!("ZYNE selected wgpu adapter: {:?}", adapter.get_info());
+
             let (device, queue) = adapter
                 .request_device(&DeviceDescriptor {
                     label: Some("ZYNE Headless Shadow Test Device"),
