@@ -46,3 +46,32 @@ jobs:
         run: cargo check --locked --workspace
       - name: Run headless lifecycle smoke example
         run: cargo run --locked -p zyne-runtime --example headless_smoke
+
+  gpu-pixel-regressions:
+    name: GPU pixel regressions (Mesa lavapipe)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install Vulkan software adapter
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes mesa-vulkan-drivers vulkan-tools
+          mkdir -p /tmp/xdg-runtime
+          chmod 700 /tmp/xdg-runtime
+          vulkaninfo --summary
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache dependencies
+        uses: Swatinem/rust-cache@v2
+      - name: Test per-batch joint-palette isolation
+        env:
+          WGPU_BACKEND: vulkan
+          XDG_RUNTIME_DIR: /tmp/xdg-runtime
+        run: cargo test --locked -p zyne-graphics headless_scene_pass_isolates_joint_skinning_palettes_per_batch -- --ignored --nocapture
+      - name: Test independently skinned directional shadows
+        env:
+          WGPU_BACKEND: vulkan
+          XDG_RUNTIME_DIR: /tmp/xdg-runtime
+        run: cargo test --locked -p zyne-graphics headless_scene_pass_casts_independently_skinned_directional_shadows_into_pixel_output -- --ignored --nocapture
