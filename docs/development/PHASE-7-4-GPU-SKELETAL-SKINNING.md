@@ -172,3 +172,13 @@ The two-palette headless geometry pixel regression verifies independent geometry
 
 Next: add a shadow-map readback regression with at least two skinned batches using distinct palettes; keep 7.4.4.3/7.4.4 incomplete until that test and physical-GPU review are recorded.
 
+
+
+
+## 7.4.4.3 shadow regression and validation checkpoint (2026-12-07)
+
+Added a focused ignored GPU pixel regression, `headless_scene_pass_casts_independently_skinned_directional_shadows_into_pixel_output`. Two caster batches share one mesh but carry distinct joint palettes translated in opposite X directions; the test checks both expected receiver shadow positions and an unoccluded control pixel.
+
+The first CI run (#1059) failed only because three chained vertex-influence calls needed rustfmt formatting. Commit `264543f` corrected formatting. CI #1060 then succeeded on both Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47743019944)). Normal CI skips this ignored GPU test, so this result does not claim the pixel assertions ran.
+
+**Next: 7.4.4.4 — GPU and visual acceptance.** Explicitly run the ignored regression on a GPU-capable host and review a real animated imported model through both geometry and shadow passes. Full 7.4.4 remains incomplete until this evidence is recorded.
