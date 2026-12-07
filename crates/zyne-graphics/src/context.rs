@@ -1273,11 +1273,20 @@ mod tests {
             // rays travel diagonally (+X, -Z), shifting its shadow to +X.
             let caster_vertices = [
                 MeshVertex::new([-0.25, -0.25, 0.0], [1.0; 3], [0.0, 1.0], [0.0, 0.0, 1.0])
-                    .with_joint_influences([1, 0, 0, 0, 0, 0, 0, 0], [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
+                    .with_joint_influences(
+                        [1, 0, 0, 0, 0, 0, 0, 0],
+                        [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                    ),
                 MeshVertex::new([0.25, -0.25, 0.0], [1.0; 3], [1.0, 1.0], [0.0, 0.0, 1.0])
-                    .with_joint_influences([1, 0, 0, 0, 0, 0, 0, 0], [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
+                    .with_joint_influences(
+                        [1, 0, 0, 0, 0, 0, 0, 0],
+                        [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                    ),
                 MeshVertex::new([0.0, 0.25, 0.0], [1.0; 3], [0.5, 0.0], [0.0, 0.0, 1.0])
-                    .with_joint_influences([1, 0, 0, 0, 0, 0, 0, 0], [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
+                    .with_joint_influences(
+                        [1, 0, 0, 0, 0, 0, 0, 0],
+                        [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                    ),
             ];
             let caster_mesh = create_mesh(
                 "ZYNE Directional Shadow Caster",
