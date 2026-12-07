@@ -193,3 +193,17 @@ A dedicated GitHub Actions job now installs Mesa Vulkan software drivers and exp
 - Ubuntu and Windows workspace validation also passed, including formatting, strict Clippy, tests, check, and headless lifecycle smoke.
 
 This closes the software-GPU regression gap for palette isolation and independently skinned directional shadows. It does not establish compatibility on physical GPU drivers or visual correctness for a real imported animated model. Next: physical-GPU animated-model acceptance; full 7.4.4 remains open.
+
+
+## 7.4.4.4 — Physical GPU regression validation (2026-12-07)
+
+The two explicit ignored GPU pixel regressions were run locally on the user's Kali host after adding adapter diagnostics in commit `ff306d4970d918164f4c7f56694560bbbc62ba1d`.
+
+- `headless_scene_pass_isolates_joint_skinning_palettes_per_batch`: 1 passed, 0 failed.
+- `headless_scene_pass_casts_independently_skinned_directional_shadows_into_pixel_output`: 1 passed, 0 failed.
+- Both runs reported wgpu adapter `Intel(R) UHD Graphics 770 (ADL-S GT1)`, device type `IntegratedGpu`, backend Vulkan, Intel open-source Mesa driver 26.0.8-1. This is physical-GPU execution, not llvmpipe/lavapipe.
+- CI #1070 passed all three jobs: Ubuntu workspace, Windows workspace, and Mesa lavapipe GPU pixel regressions ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47758272335)).
+
+The targeted geometry palette-isolation and skinned directional-shadow pixel regressions now have both software-Vulkan CI coverage and physical Intel GPU execution evidence.
+
+**Still open:** review a real imported animated glTF model at multiple animation poses through both geometry and directional-shadow passes on the physical GPU. The repository currently contains no checked-in `.gltf`/`.glb` sample asset, so the next implementation task is to establish a reproducible, properly licensed sample asset and a showcase execution path. Do not mark full Phase 7.4.4 accepted until this visual review is recorded.
