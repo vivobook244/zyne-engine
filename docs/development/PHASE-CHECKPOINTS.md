@@ -302,3 +302,14 @@ Detailed tracker: [Phase 7.4 — GPU Skeletal Skinning](PHASE-7-4-GPU-SKELETAL-S
 - Runtime now provides explicit `ImportedModelInstanceBinding`, `ImportedModelNodeBinding`, and `ImportedModelBindingRegistry` APIs. Bindings preserve scene entity/model identity, imported source node/mesh/skin indices, and converted primitive mesh resource IDs.
 - Tests cover explicit source mapping, two entities referencing one model, duplicate registration, skin and primitive mismatch, wrong resource kinds, and unknown source indices.
 - **7.4.4.2 ACCEPTED.** The registry is not yet wired into `SceneMeshRenderer`; no per-instance pose/palette submission or animated-character visual acceptance is claimed. Next: **7.4.4.3 — Per-instance Pose and Joint-palette Submission**.
+
+
+### 7.4.4.3 — Per-instance Pose and Joint-palette Submission: IMPLEMENTED; shadow GPU validation pending (2026-12-07)
+
+- CI #1054 succeeded on Ubuntu and Windows at code head `355a7151bc74cb208161d136e676377e108bad9f` ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47738857876)).
+- Runtime resolves imported model bindings and per-entity poses into primitive draw records, composes scene entity world and imported node global matrices once, and attaches an isolated palette to each skinned primitive batch.
+- Imported primitive mesh synchronization is revision-aware, deduplicated, staged before cache commit, and retains unrelated ordinary scene mesh allocations.
+- GPU regression `headless_scene_pass_isolates_joint_skinning_palettes_per_batch` verifies two distinct palette deformations in the same geometry frame.
+- Source audit confirms the same batch dynamic palette offset is bound in both shadow and HDR geometry passes, and both WGSL vertex entry points call shared `skin_vertex`.
+- Remaining: direct shadow-map readback for multiple skinned batches and physical-GPU visual review. Do not mark 7.4.4.3 or 7.4.4 complete yet.
+
