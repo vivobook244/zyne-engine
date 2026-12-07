@@ -653,9 +653,7 @@ mod tests {
         let translated = bind_pose
             .evaluate(&imported, &translation_clip, 0.0)
             .unwrap();
-        let cumulative = translated
-            .evaluate(&imported, &scale_clip, 0.0)
-            .unwrap();
+        let cumulative = translated.evaluate(&imported, &scale_clip, 0.0).unwrap();
         assert_eq!(cumulative.local_transforms()[0][3][0], 3.0);
 
         let switched =
@@ -681,6 +679,4 @@ mod tests {
             2.0
         );
     }
-
-
 }
