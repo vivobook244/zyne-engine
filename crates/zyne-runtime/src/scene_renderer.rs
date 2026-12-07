@@ -1829,7 +1829,10 @@ mod tests {
             cache.get(&imported).unwrap().resource,
             "refreshed imported primitive"
         );
-        assert_eq!(cache.get(&unrelated).unwrap().resource, "ordinary scene mesh");
+        assert_eq!(
+            cache.get(&unrelated).unwrap().resource,
+            "ordinary scene mesh"
+        );
     }
 
     #[test]
