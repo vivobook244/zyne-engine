@@ -887,7 +887,7 @@ mod tests {
     #[test]
     #[ignore = "requires a headless GPU adapter; run explicitly on a GPU host"]
     #[allow(clippy::too_many_lines)]
-    fn headless_scene_pass_applies_joint_skinning_to_pixel_output() {
+    fn headless_scene_pass_isolates_joint_skinning_palettes_per_batch() {
         use std::sync::mpsc;
         use wgpu::util::DeviceExt;
         use wgpu::{DeviceDescriptor, Instance, MapMode, PollType, RequestAdapterOptions};
@@ -1013,17 +1013,38 @@ mod tests {
                 [0.0, 0.0, 1.0, 0.0],
                 [0.0, 0.0, 0.0, 1.0],
             ];
-            let translated_joint = [
+            let positive_joint = [
                 [1.0, 0.0, 0.0, 0.0],
                 [0.0, 1.0, 0.0, 0.0],
                 [0.0, 0.0, 1.0, 0.0],
                 [1.0, 0.0, 0.0, 1.0],
             ];
-            let palette = crate::JointPalette::new(&[identity_joint, translated_joint])
-                .expect("headless skinning palette should be valid");
-            let batch =
-                MeshRenderBatch::with_material_and_texture(&mesh, &transforms, &material, &texture)
-                    .with_joint_palette(&palette);
+            let negative_joint = [
+                [1.0, 0.0, 0.0, 0.0],
+                [0.0, 1.0, 0.0, 0.0],
+                [0.0, 0.0, 1.0, 0.0],
+                [-1.0, 0.0, 0.0, 1.0],
+            ];
+            let positive_palette = crate::JointPalette::new(&[identity_joint, positive_joint])
+                .expect("positive headless skinning palette should be valid");
+            let negative_palette = crate::JointPalette::new(&[identity_joint, negative_joint])
+                .expect("negative headless skinning palette should be valid");
+            let batches = [
+                MeshRenderBatch::with_material_and_texture(
+                    &mesh,
+                    &transforms,
+                    &material,
+                    &texture,
+                )
+                .with_joint_palette(&positive_palette),
+                MeshRenderBatch::with_material_and_texture(
+                    &mesh,
+                    &transforms,
+                    &material,
+                    &texture,
+                )
+                .with_joint_palette(&negative_palette),
+            ];
             let camera = Camera3d::new(
                 [0.0, 0.0, 3.0],
                 [0.0, 0.0, 0.0],
@@ -1065,7 +1086,7 @@ mod tests {
                 Some(&camera),
                 None,
                 None,
-                Some(&[batch]),
+                Some(&batches),
                 Some(&lighting),
             )
             .expect("production scene passes should encode");
@@ -1112,7 +1133,7 @@ mod tests {
                 .recv()
                 .expect("headless scene map callback should run")
                 .expect("headless scene readback should map");
-            let (unskinned_center_pixel, translated_joint_pixel) = {
+            let (center_pixel, negative_palette_pixel, positive_palette_pixel) = {
                 let mapped = slice.get_mapped_range();
                 let pixel_at = |x: usize, y: usize| {
                     let offset = y * bytes_per_row as usize + x * 4;
@@ -1125,21 +1146,25 @@ mod tests {
                 };
                 (
                     pixel_at(WIDTH as usize / 2, HEIGHT as usize / 2),
+                    pixel_at(WIDTH as usize / 2 - 13, HEIGHT as usize / 2),
                     pixel_at(WIDTH as usize / 2 + 13, HEIGHT as usize / 2),
                 )
             };
             readback.unmap();
 
             assert!(
-                unskinned_center_pixel[0] < 32,
-                "joint translation should move the triangle away from its original center, got {unskinned_center_pixel:?}"
+                center_pixel[0] < 32,
+                "independent joint translations should leave the original center clear, got {center_pixel:?}"
             );
-            assert!(
-                translated_joint_pixel[0] > 80
-                    && translated_joint_pixel[1] < 32
-                    && translated_joint_pixel[2] < 32,
-                "GPU skinning should move the illuminated red triangle to the translated pixel, got {translated_joint_pixel:?}"
-            );
+            for (label, pixel) in [
+                ("negative", negative_palette_pixel),
+                ("positive", positive_palette_pixel),
+            ] {
+                assert!(
+                    pixel[0] > 80 && pixel[1] < 32 && pixel[2] < 32,
+                    "{label} batch should render its own skinned red triangle, got {pixel:?}"
+                );
+            }
         });
     }
 
