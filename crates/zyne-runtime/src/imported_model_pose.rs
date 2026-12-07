@@ -134,6 +134,24 @@ impl ImportedModelPose {
         })
     }
 
+    /// Evaluates an imported animation from the asset's exact bind pose.
+    ///
+    /// Unlike the current-pose evaluation method, this does not inherit transforms
+    /// from a previously evaluated clip. Untargeted nodes retain their exact
+    /// imported matrices, including shear.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the bind pose is invalid or animation evaluation
+    /// fails.
+    pub fn evaluate_from_bind_pose(
+        asset: &ImportedAsset,
+        animation: &ImportedAnimation,
+        time_seconds: f32,
+    ) -> Result<Self, ImportedModelPoseError> {
+        Self::bind_pose(asset)?.evaluate(asset, animation, time_seconds)
+    }
+
     /// Returns all local matrices in imported source-node order.
     #[must_use]
     pub fn local_transforms(&self) -> &[[[f32; 4]; 4]] {
@@ -235,6 +253,32 @@ impl ImportedModelPoseRegistry {
             .ok_or(ImportedModelPoseRegistryError::EntityNotRegistered { entity_id })?;
         let evaluated = current
             .evaluate(asset, animation, time_seconds)
+            .map_err(ImportedModelPoseRegistryError::Pose)?;
+        self.by_entity.insert(entity_id, evaluated);
+        Ok(())
+    }
+
+    /// Evaluates and commits an animation from the imported asset's bind pose.
+    ///
+    /// This is the explicit clip-switching path: properties not targeted by the
+    /// new clip return to their imported bind-pose values rather than inheriting
+    /// values from the entity's previously evaluated clip.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the entity is not registered or bind-pose animation
+    /// evaluation fails. On failure, the entity's previous pose remains unchanged.
+    pub fn evaluate_from_bind_pose(
+        &mut self,
+        entity_id: SceneEntityId,
+        asset: &ImportedAsset,
+        animation: &ImportedAnimation,
+        time_seconds: f32,
+    ) -> Result<(), ImportedModelPoseRegistryError> {
+        if !self.by_entity.contains_key(&entity_id) {
+            return Err(ImportedModelPoseRegistryError::EntityNotRegistered { entity_id });
+        }
+        let evaluated = ImportedModelPose::evaluate_from_bind_pose(asset, animation, time_seconds)
             .map_err(ImportedModelPoseRegistryError::Pose)?;
         self.by_entity.insert(entity_id, evaluated);
         Ok(())
@@ -567,4 +611,76 @@ mod tests {
             Err(ImportedModelPoseError::AnimatedShearUnsupported { node_index: 0 })
         );
     }
+    #[test]
+    fn bind_pose_evaluation_prevents_previous_clip_properties_from_leaking() {
+        use zyne_assets::{
+            AnimationInterpolation, AnimationTargetPath, ImportedAnimationChannel,
+            ImportedAnimationOutputs, ImportedVector3Keyframe,
+        };
+        use zyne_scene::SceneEntityId;
+
+        fn vector_clip(path: AnimationTargetPath, value: [f32; 3]) -> ImportedAnimation {
+            ImportedAnimation {
+                index: 0,
+                name: None,
+                channels: vec![ImportedAnimationChannel {
+                    index: 0,
+                    sampler_index: 0,
+                    target_node_index: 0,
+                    target_path: path,
+                    interpolation: AnimationInterpolation::Linear,
+                    key_times: vec![0.0],
+                    outputs: ImportedAnimationOutputs::Vector3(vec![ImportedVector3Keyframe {
+                        in_tangent: None,
+                        value,
+                        out_tangent: None,
+                    }]),
+                }],
+            }
+        }
+
+        let bind = [
+            [1.0, 0.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [1.0, 0.0, 0.0, 1.0],
+        ];
+        let imported = asset(vec![node(0, bind)]);
+        let translation_clip = vector_clip(AnimationTargetPath::Translation, [3.0, 0.0, 0.0]);
+        let scale_clip = vector_clip(AnimationTargetPath::Scale, [2.0, 2.0, 2.0]);
+
+        let bind_pose = ImportedModelPose::bind_pose(&imported).unwrap();
+        let translated = bind_pose
+            .evaluate(&imported, &translation_clip, 0.0)
+            .unwrap();
+        let cumulative = translated
+            .evaluate(&imported, &scale_clip, 0.0)
+            .unwrap();
+        assert_eq!(cumulative.local_transforms()[0][3][0], 3.0);
+
+        let switched =
+            ImportedModelPose::evaluate_from_bind_pose(&imported, &scale_clip, 0.0).unwrap();
+        assert_eq!(switched.local_transforms()[0][3][0], 1.0);
+        assert_eq!(switched.local_transforms()[0][0][0], 2.0);
+
+        let entity = SceneEntityId::new();
+        let mut registry = super::ImportedModelPoseRegistry::new();
+        registry.register_bind_pose(entity, &imported).unwrap();
+        registry
+            .evaluate(entity, &imported, &translation_clip, 0.0)
+            .unwrap();
+        registry
+            .evaluate_from_bind_pose(entity, &imported, &scale_clip, 0.0)
+            .unwrap();
+        assert_eq!(
+            registry.get(entity).unwrap().local_transforms()[0][3][0],
+            1.0
+        );
+        assert_eq!(
+            registry.get(entity).unwrap().local_transforms()[0][0][0],
+            2.0
+        );
+    }
+
+
 }
