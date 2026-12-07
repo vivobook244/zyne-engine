@@ -1357,6 +1357,7 @@ mod tests {
         collect_scene_mesh_material_instances, collect_scene_mesh_world_instances,
         collect_scene_texture_references, remove_cached_resource, retain_active_resources,
         sync_revisioned_gpu, sync_revisioned_resources,
+        sync_revisioned_resources_retaining_inactive,
     };
     use std::collections::{HashMap, HashSet};
 
