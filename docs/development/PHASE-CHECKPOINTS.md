@@ -313,3 +313,13 @@ Detailed tracker: [Phase 7.4 — GPU Skeletal Skinning](PHASE-7-4-GPU-SKELETAL-S
 - Source audit confirms the same batch dynamic palette offset is bound in both shadow and HDR geometry passes, and both WGSL vertex entry points call shared `skin_vertex`.
 - Remaining: direct shadow-map readback for multiple skinned batches and physical-GPU visual review. Do not mark 7.4.4.3 or 7.4.4 complete yet.
 
+
+
+
+## 7.4.4.3 — Skinned Shadow Palette Regression (2026-12-07)
+
+- Added `headless_scene_pass_casts_independently_skinned_directional_shadows_into_pixel_output`, exercising two skinned casters with distinct opposing joint palettes and checking two shadowed receiver pixels plus a lit control pixel.
+- Formatting correction: CI #1059 failed only at `cargo fmt --all -- --check` on Ubuntu and Windows; commit `264543f` fixed the three formatting differences.
+- CI #1060 succeeded on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47743019944)).
+- The new pixel test remains ignored by normal CI because it requires a headless GPU adapter. Its actual GPU execution and physical-GPU visual review remain pending.
+- **Next: 7.4.4.4 — GPU and visual acceptance.** Do not mark full 7.4.4 complete until explicit GPU execution and animated-model review are recorded.
