@@ -173,3 +173,9 @@ The detailed tracker is [Phase 7.4 — GPU Skeletal Skinning](development/PHASE-
 The independent skinned-caster shadow pixel regression is now implemented. CI #1060 succeeded on Ubuntu and Windows at `264543faebe9b6a654f8406eb7cbd42f8c745fd4` ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47743019944)). The test uses two distinct joint palettes and checks their separate shadow positions on the receiver. Because this GPU pixel test is ignored in normal CI, the green CI result does not prove it executed. Explicit GPU execution and physical-GPU animated-model review remain pending.
 
 **Next: Phase 7.4.4.4 — GPU and visual acceptance.** Full Phase 7.4.4 remains incomplete until geometry/shadow behavior is reviewed on a GPU-capable host.
+
+## Phase 7.4.4.4 software-GPU validation checkpoint — 2026-12-07
+
+CI #1065 passed at 068928bc9b30e24f2155b64e74424142c87b7121 on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47747559864)). A dedicated Mesa lavapipe/Vulkan job explicitly executed both ignored pixel regressions: per-batch joint-palette geometry isolation (1 passed) and independently skinned directional-shadow output (1 passed). Standard workspace validation also passed on both platforms.
+
+This closes the software-GPU regression checkpoint. Next: physical-GPU animated imported-model acceptance, including geometry deformation and directional shadows. Software rendering does not replace real GPU driver/visual validation; full Phase 7.4.4 remains open.
