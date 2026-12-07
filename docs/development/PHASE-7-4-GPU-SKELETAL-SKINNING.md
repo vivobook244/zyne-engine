@@ -182,3 +182,14 @@ Added a focused ignored GPU pixel regression, `headless_scene_pass_casts_indepen
 The first CI run (#1059) failed only because three chained vertex-influence calls needed rustfmt formatting. Commit `264543f` corrected formatting. CI #1060 then succeeded on both Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47743019944)). Normal CI skips this ignored GPU test, so this result does not claim the pixel assertions ran.
 
 **Next: 7.4.4.4 — GPU and visual acceptance.** Explicitly run the ignored regression on a GPU-capable host and review a real animated imported model through both geometry and shadow passes. Full 7.4.4 remains incomplete until this evidence is recorded.
+
+## 7.4.4.4 — Mesa GPU pixel regression execution (2026-12-07)
+
+A dedicated GitHub Actions job now installs Mesa Vulkan software drivers and explicitly runs the two previously ignored GPU pixel regressions. CI #1065 passed on Ubuntu and Windows at 068928bc9b30e24f2155b64e74424142c87b7121 ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47747559864)).
+
+- headless_scene_pass_isolates_joint_skinning_palettes_per_batch: 1 passed.
+- headless_scene_pass_casts_independently_skinned_directional_shadows_into_pixel_output: 1 passed.
+- Both tests ran explicitly with the Vulkan backend on Mesa lavapipe; their pixel assertions were not skipped.
+- Ubuntu and Windows workspace validation also passed, including formatting, strict Clippy, tests, check, and headless lifecycle smoke.
+
+This closes the software-GPU regression gap for palette isolation and independently skinned directional shadows. It does not establish compatibility on physical GPU drivers or visual correctness for a real imported animated model. Next: physical-GPU animated-model acceptance; full 7.4.4 remains open.
