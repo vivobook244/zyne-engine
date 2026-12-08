@@ -70,6 +70,12 @@ jobs:
           WGPU_BACKEND: vulkan
           XDG_RUNTIME_DIR: /tmp/xdg-runtime
         run: cargo test --locked -p zyne-graphics headless_scene_pass_isolates_joint_skinning_palettes_per_batch -- --ignored --nocapture
+
+      - name: Test animated glTF instance pixel output
+        env:
+          WGPU_BACKEND: vulkan
+          XDG_RUNTIME_DIR: /tmp/xdg-runtime
+        run: cargo test --locked -p zyne-runtime --test animated_gltf_acceptance headless_animated_gltf_instances_render_independent_poses_to_pixels -- --ignored --nocapture
       - name: Test independently skinned directional shadows
         env:
           WGPU_BACKEND: vulkan
