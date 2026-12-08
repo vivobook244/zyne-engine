@@ -380,7 +380,11 @@ mod tests {
         }
     }
 
-    fn register_pose(poses: &mut ImportedModelPoseRegistry, entity: SceneEntityId, asset: &ImportedAsset) {
+    fn register_pose(
+        poses: &mut ImportedModelPoseRegistry,
+        entity: SceneEntityId,
+        asset: &ImportedAsset,
+    ) {
         poses.register_bind_pose(entity, asset).expect("bind pose registration");
     }
 
