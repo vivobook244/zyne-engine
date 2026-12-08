@@ -108,6 +108,7 @@ fn imported_animation_produces_independent_instance_joint_palettes() {
 
 #[test]
 #[ignore = "requires a headless GPU adapter; run explicitly on a GPU host"]
+#[allow(clippy::too_many_lines)]
 fn headless_animated_gltf_instances_render_independent_poses_to_pixels() {
     use zyne_graphics::{HeadlessGraphicsContext, JointPalette, LightingData, MeshRenderBatch};
     use zyne_runtime::{Camera3d, imported_primitive_to_mesh_data};
