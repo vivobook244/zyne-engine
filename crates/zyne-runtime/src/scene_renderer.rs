@@ -17,8 +17,9 @@ use zyne_math::Camera3d;
 use zyne_scene::{Scene, SceneEntityId};
 
 use crate::{
-    ImportedModelBindingRegistry, ImportedModelDrawResolutionError, ImportedModelInstanceBinding,
-    ImportedModelPoseRegistry, SceneMaterialResolutionIssue, SceneTextureResolutionIssue,
+    ImportedModelAnimationError, ImportedModelAnimationRegistry, ImportedModelBindingRegistry,
+    ImportedModelDrawResolutionError, ImportedModelInstanceBinding, ImportedModelPoseRegistry,
+    SceneMaterialResolutionIssue, SceneTextureResolutionIssue,
 };
 
 /// Engine contract for applications that render a live ECS scene.
@@ -31,6 +32,85 @@ pub trait SceneEngine: Engine {
 
     /// Returns loaded CPU mesh data referenced by the scene.
     fn mesh_cache(&self) -> &AssetCache<MeshData>;
+}
+
+/// Borrowed animation resources exposed by a scene engine for one runtime update.
+pub struct SceneAnimationData<'a> {
+    scene: &'a Scene,
+    bindings: &'a ImportedModelBindingRegistry,
+    imported_asset_cache: &'a AssetCache<ImportedAsset>,
+    animations: &'a mut ImportedModelAnimationRegistry,
+    poses: &'a mut ImportedModelPoseRegistry,
+}
+
+impl<'a> SceneAnimationData<'a> {
+    /// Creates an animation update view from the engine-owned scene resources.
+    #[must_use]
+    pub fn new(
+        scene: &'a Scene,
+        bindings: &'a ImportedModelBindingRegistry,
+        imported_asset_cache: &'a AssetCache<ImportedAsset>,
+        animations: &'a mut ImportedModelAnimationRegistry,
+        poses: &'a mut ImportedModelPoseRegistry,
+    ) -> Self {
+        Self {
+            scene,
+            bindings,
+            imported_asset_cache,
+            animations,
+            poses,
+        }
+    }
+
+    /// Advances every registered live entity controller and removes stale poses.
+    ///
+    /// Imported assets are resolved through each entity's explicit model binding.
+    /// Entities sharing one imported asset still retain independent playback clocks.
+    ///
+    /// # Errors
+    ///
+    /// Returns an animation error when a live controller has no usable model
+    /// binding or loaded imported asset, the delta is invalid, or pose evaluation fails.
+    pub fn update(&mut self, delta_seconds: f32) -> Result<(), ImportedModelAnimationError> {
+        let live_entities = self.scene.entity_ids();
+        let assets_by_entity = live_entities
+            .iter()
+            .filter_map(|entity_id| {
+                if self.animations.get(*entity_id).is_none() {
+                    return None;
+                }
+                let binding = self.bindings.get(*entity_id)?;
+                let asset = self.imported_asset_cache.get(binding.model_resource_id())?;
+                Some((*entity_id, asset))
+            })
+            .collect::<Vec<_>>();
+
+        self.animations.update_all(
+            &live_entities,
+            &assets_by_entity,
+            self.poses,
+            delta_seconds,
+        )
+    }
+}
+
+/// Scene engine contract that opts into runtime-managed imported-model animation.
+pub trait SceneAnimationEngine: SceneEngine {
+    /// Returns disjoint borrowed access to scene animation resources.
+    fn scene_animation_data(&mut self) -> SceneAnimationData<'_>;
+
+    /// Advances animation after the variable-update callback and before rendering.
+    ///
+    /// # Errors
+    ///
+    /// Returns an animation error if a controller cannot resolve its imported
+    /// asset or if playback/pose evaluation fails.
+    fn update_scene_animations(
+        &mut self,
+        delta_seconds: f32,
+    ) -> Result<(), ImportedModelAnimationError> {
+        self.scene_animation_data().update(delta_seconds)
+    }
 }
 
 /// Extended scene-engine contract for applications that render assigned materials.
