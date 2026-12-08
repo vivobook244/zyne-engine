@@ -107,12 +107,7 @@ fn register_instance(
             ImportedModelInstanceBinding::new(
                 entity_id,
                 model_id,
-                vec![ImportedModelNodeBinding::new(
-                    0,
-                    0,
-                    None,
-                    vec![mesh_id],
-                )],
+                vec![ImportedModelNodeBinding::new(0, 0, None, vec![mesh_id])],
             ),
             imported,
             assets,
@@ -121,7 +116,8 @@ fn register_instance(
 }
 
 #[test]
-fn scene_animation_data_resolves_shared_assets_updates_independent_instances_and_prunes_despawned_entities() {
+fn scene_animation_data_resolves_shared_assets_updates_independent_instances_and_prunes_despawned_entities()
+{
     let imported = animated_asset();
     let model_id = ResourceId::new();
     let mesh_id = ResourceId::new();
@@ -165,8 +161,12 @@ fn scene_animation_data_resolves_shared_assets_updates_independent_instances_and
     poses.register_bind_pose(second, &imported).unwrap();
 
     let mut animations = ImportedModelAnimationRegistry::new();
-    animations.register(first, &imported, 0, &mut poses).unwrap();
-    animations.register(second, &imported, 0, &mut poses).unwrap();
+    animations
+        .register(first, &imported, 0, &mut poses)
+        .unwrap();
+    animations
+        .register(second, &imported, 0, &mut poses)
+        .unwrap();
     animations.set_speed(second, 2.0).unwrap();
     animations.play(first).unwrap();
     animations.play(second).unwrap();
