@@ -238,8 +238,10 @@ fn scene_animation_data_rejects_live_controller_without_model_binding_or_loaded_
 
     assert_eq!(
         result,
-        Err(zyne_runtime::ImportedModelAnimationError::AnimationAssetNotProvided {
-            entity_id: entity,
-        })
+        Err(
+            zyne_runtime::ImportedModelAnimationError::AnimationAssetNotProvided {
+                entity_id: entity,
+            }
+        )
     );
 }
