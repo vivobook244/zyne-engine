@@ -208,3 +208,38 @@ fn scene_animation_data_resolves_shared_assets_updates_independent_instances_and
     assert!(animations.get(first).is_some());
     assert!(poses.get(first).is_some());
 }
+
+#[test]
+fn scene_animation_data_rejects_live_controller_without_model_binding_or_loaded_asset() {
+    let imported = animated_asset();
+    let mut scene = Scene::new("Missing scene animation asset").unwrap();
+    let entity = scene
+        .spawn_entity("Animated entity", Transform3d::identity())
+        .unwrap();
+
+    let mut poses = ImportedModelPoseRegistry::new();
+    poses.register_bind_pose(entity, &imported).unwrap();
+    let mut animations = ImportedModelAnimationRegistry::new();
+    animations
+        .register(entity, &imported, 0, &mut poses)
+        .unwrap();
+
+    let bindings = ImportedModelBindingRegistry::new();
+    let imported_cache = AssetCache::<ImportedAsset>::new(ResourceKind::Model);
+
+    let result = SceneAnimationData::new(
+        &scene,
+        &bindings,
+        &imported_cache,
+        &mut animations,
+        &mut poses,
+    )
+    .update(0.25);
+
+    assert_eq!(
+        result,
+        Err(zyne_runtime::ImportedModelAnimationError::AnimationAssetNotProvided {
+            entity_id: entity,
+        })
+    );
+}
