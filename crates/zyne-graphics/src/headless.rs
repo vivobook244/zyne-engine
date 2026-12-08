@@ -3,8 +3,8 @@
 use std::sync::mpsc;
 
 use wgpu::{
-    Adapter, AdapterInfo, Device, DeviceDescriptor, Instance, MapMode, PollType,
-    PowerPreference, Queue, RequestAdapterOptions, TextureUsages,
+    Adapter, AdapterInfo, Device, DeviceDescriptor, Instance, MapMode, PollType, PowerPreference,
+    Queue, RequestAdapterOptions, TextureUsages,
 };
 use zyne_math::{Camera3d, Transform3d};
 
@@ -140,17 +140,26 @@ impl HeadlessGraphicsContext {
         }
 
         use wgpu::util::DeviceExt;
-        let vertex_buffer = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("ZYNE Headless Mesh Vertices"),
-            contents: bytemuck::cast_slice(data.vertices()),
-            usage: wgpu::BufferUsages::VERTEX,
-        });
-        let index_buffer = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("ZYNE Headless Mesh Indices"),
-            contents: bytemuck::cast_slice(data.indices()),
-            usage: wgpu::BufferUsages::INDEX,
-        });
-        Ok(GpuMesh::new(vertex_buffer, index_buffer, index_count, data.bounds()))
+        let vertex_buffer = self
+            .device
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("ZYNE Headless Mesh Vertices"),
+                contents: bytemuck::cast_slice(data.vertices()),
+                usage: wgpu::BufferUsages::VERTEX,
+            });
+        let index_buffer = self
+            .device
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("ZYNE Headless Mesh Indices"),
+                contents: bytemuck::cast_slice(data.indices()),
+                usage: wgpu::BufferUsages::INDEX,
+            });
+        Ok(GpuMesh::new(
+            vertex_buffer,
+            index_buffer,
+            index_count,
+            data.bounds(),
+        ))
     }
 
     /// Renders batches through the production shadow and scene passes and reads
@@ -166,7 +175,8 @@ impl HeadlessGraphicsContext {
         lighting: &LightingData,
     ) -> Result<Vec<u8>, GraphicsError> {
         let bytes_per_row = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
-        let padded_bytes_per_row = self.width
+        let padded_bytes_per_row = self
+            .width
             .checked_mul(4)
             .and_then(|row| row.checked_add(bytes_per_row - 1))
             .map(|row| row / bytes_per_row * bytes_per_row)
@@ -181,9 +191,11 @@ impl HeadlessGraphicsContext {
             mapped_at_creation: false,
         });
 
-        let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("ZYNE Headless Render Encoder"),
-        });
+        let mut encoder = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("ZYNE Headless Render Encoder"),
+            });
         encode_scene_passes(
             &self.device,
             &self.queue,
@@ -239,7 +251,10 @@ impl HeadlessGraphicsContext {
         let row_bytes = self.width as usize * 4;
         let padded_row_bytes = padded_bytes_per_row as usize;
         let mut pixels = Vec::with_capacity(row_bytes * self.height as usize);
-        for row in mapped.chunks_exact(padded_row_bytes).take(self.height as usize) {
+        for row in mapped
+            .chunks_exact(padded_row_bytes)
+            .take(self.height as usize)
+        {
             pixels.extend_from_slice(&row[..row_bytes]);
         }
         drop(mapped);
