@@ -291,7 +291,7 @@ impl ImportedModelPoseRegistry {
 
     /// Removes pose snapshots for entities that are no longer live in the scene.
     ///
-    /// The supplied IDs are normally obtained from Scene::entity_ids() after
+    /// The supplied IDs are normally obtained from `Scene::entity_ids()` after
     /// the engine's variable-update callback has completed.
     pub fn retain_entities(&mut self, live_entities: &[SceneEntityId]) {
         self.by_entity
