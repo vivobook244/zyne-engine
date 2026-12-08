@@ -206,7 +206,7 @@ The two explicit ignored GPU pixel regressions were run locally on the user's Ka
 
 The targeted geometry palette-isolation and skinned directional-shadow pixel regressions now have both software-Vulkan CI coverage and physical Intel GPU execution evidence.
 
-**Still open:** review a real imported animated glTF model at multiple animation poses through both geometry and directional-shadow passes on the physical GPU. The repository currently contains no checked-in `.gltf`/`.glb` sample asset, so the next implementation task is to establish a reproducible, properly licensed sample asset and a showcase execution path. Do not mark full Phase 7.4.4 accepted until this visual review is recorded.
+**Status at the time of this 2026-12-07 checkpoint:** no checked-in sample asset or showcase path existed yet. This was superseded by the 2026-12-08 Animated Fox showcase checkpoint below. Physical-GPU visual review is still required before accepting full Phase 7.4.4.
 
 
 ## 7.4.5 — Animation Pose Semantics (2026-12-08)
@@ -249,7 +249,7 @@ Acceptance: **7.4.5 ACCEPTED.**
 
 Explicit scope limits:
 - No animation blending, state machine, IK, retargeting, motion matching, or editor UI.
-- This subphase does not close 7.4.4.4. A checked-in, properly licensed animated glTF sample, reproducible showcase path, and physical-GPU visual review at multiple poses through geometry and directional-shadow passes are still required for 7.4.4 visual acceptance.
+- This subphase does not close 7.4.4.4. The Fox sample and reproducible showcase are now implemented; physical-GPU visual review at multiple poses through geometry and directional-shadow passes remains required for 7.4.4 visual acceptance.
 
 
 ## 7.4.4.4 — Animated Fox showcase implementation checkpoint (2026-12-08)

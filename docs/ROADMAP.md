@@ -185,7 +185,7 @@ This closes the software-GPU regression checkpoint. Next: physical-GPU animated 
 
 The source audit found the planned pose semantics already implemented at `f68c3d1`; no redundant code changes were made. Current-pose evaluation, explicit bind-pose evaluation for clip replacement, preservation of untargeted affine matrices, hierarchy/instance regressions, transactional pose updates, and controller clip-switch behavior are covered by existing runtime code and tests. CI #1118 passed on Ubuntu, Windows, and Mesa lavapipe GPU regressions. User-confirmed Kali validation is pending before 7.4.5 can be marked accepted.
 
-**Remaining Phase 7.4.4.4 gate:** add a properly licensed checked-in animated glTF sample and reproducible showcase, then record physical-GPU review of initial, middle, and final animation poses through geometry and directional-shadow passes. 7.4.5 does not replace or waive this visual acceptance requirement.
+**Remaining Phase 7.4.4.4 gate:** the attributed Fox GLB and reproducible showcase are now checked in; record physical-GPU review of initial, middle, and final animation poses through geometry and directional-shadow passes. 7.4.5 does not replace or waive this visual acceptance requirement.
 
 
 ## Phase 7.4.4.4 — Animated Fox showcase implementation (2026-12-08)

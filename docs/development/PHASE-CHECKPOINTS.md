@@ -343,7 +343,7 @@ Detailed tracker: [Phase 7.4 — GPU Skeletal Skinning](PHASE-7-4-GPU-SKELETAL-S
 - CI #1118 succeeded on Ubuntu, Windows, and Mesa lavapipe GPU pixel regressions ([run](https://github.com/vivobook244/zyne-engine/actions/runs/48014713824)).
 - **7.4.5 ACCEPTED — 2026-12-08.** User-confirmed Kali validation passed at `37c2faf`; CI #1119 succeeded on Ubuntu, Windows, and Mesa lavapipe ([run](https://github.com/vivobook244/zyne-engine/actions/runs/48022787661)).
 - Explicitly excluded: blending, state machines, IK, retargeting, motion matching, and editor UI.
-- 7.4.4.4 remains open for a checked-in, properly licensed animated glTF sample, a reproducible showcase, and physical-GPU review of multiple poses through geometry and directional-shadow passes.
+- 7.4.4.4 now has a checked-in, attributed Fox GLB and reproducible showcase; physical-GPU review of multiple poses through geometry and directional-shadow passes remains pending.
 
 
 ## Phase 7.4.4.4 — Animated Fox showcase implementation (2026-12-08)
