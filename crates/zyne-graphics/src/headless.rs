@@ -1,0 +1,262 @@
+//! Surface-free GPU rendering for deterministic pixel-level acceptance tests.
+
+use std::sync::mpsc;
+
+use wgpu::{
+    Adapter, AdapterInfo, Device, DeviceDescriptor, Instance, MapMode, PollType,
+    PowerPreference, Queue, RequestAdapterOptions, TextureUsages,
+};
+use zyne_math::{Camera3d, Transform3d};
+
+use crate::{
+    GraphicsError, LightingData, MeshData, MeshRenderBatch,
+    context::{create_depth_texture, encode_scene_passes},
+    mesh::GpuMesh,
+    pipeline::CubePipeline,
+};
+
+/// Owns a headless GPU device and an offscreen color target.
+///
+/// This is useful for render validation in CI and for applications that need
+/// GPU output without creating a native window or presentation surface.
+pub struct HeadlessGraphicsContext {
+    _instance: Instance,
+    adapter: Adapter,
+    adapter_info: AdapterInfo,
+    device: Device,
+    queue: Queue,
+    width: u32,
+    height: u32,
+    target: wgpu::Texture,
+    target_view: wgpu::TextureView,
+    _depth_texture: wgpu::Texture,
+    depth_view: wgpu::TextureView,
+    pipeline: CubePipeline,
+}
+
+impl HeadlessGraphicsContext {
+    /// Requests a headless adapter and creates an offscreen RGBA8 target.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when dimensions are zero or the adapter/device cannot
+    /// be initialized.
+    pub fn new(width: u32, height: u32) -> Result<Self, GraphicsError> {
+        if width == 0 || height == 0 {
+            return Err(GraphicsError::ZeroSizedSurface);
+        }
+
+        pollster::block_on(async {
+            let instance = Instance::default();
+            let adapter = instance
+                .request_adapter(&RequestAdapterOptions {
+                    power_preference: PowerPreference::LowPower,
+                    compatible_surface: None,
+                    force_fallback_adapter: false,
+                })
+                .await
+                .map_err(|error| GraphicsError::AdapterRequest(error.to_string()))?;
+            let adapter_info = adapter.get_info();
+            let (device, queue) = adapter
+                .request_device(&DeviceDescriptor {
+                    label: Some("ZYNE Headless Graphics Device"),
+                    required_features: wgpu::Features::empty(),
+                    required_limits: wgpu::Limits::downlevel_defaults(),
+                    ..Default::default()
+                })
+                .await
+                .map_err(|error| GraphicsError::DeviceRequest(error.to_string()))?;
+
+            let target = device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("ZYNE Headless Color Target"),
+                size: wgpu::Extent3d {
+                    width,
+                    height,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Rgba8Unorm,
+                usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
+                view_formats: &[],
+            });
+            let target_view = target.create_view(&wgpu::TextureViewDescriptor::default());
+            let (depth_texture, depth_view) = create_depth_texture(&device, width, height);
+            let pipeline = CubePipeline::new(&device, &queue, wgpu::TextureFormat::Rgba8Unorm);
+
+            Ok(Self {
+                _instance: instance,
+                adapter,
+                adapter_info,
+                device,
+                queue,
+                width,
+                height,
+                target,
+                target_view,
+                _depth_texture: depth_texture,
+                depth_view,
+                pipeline,
+            })
+        })
+    }
+
+    /// Returns details about the selected headless adapter.
+    #[must_use]
+    pub const fn adapter_info(&self) -> &AdapterInfo {
+        &self.adapter_info
+    }
+
+    /// Returns the adapter used by this context.
+    #[must_use]
+    pub const fn adapter(&self) -> &Adapter {
+        &self.adapter
+    }
+
+    /// Uploads mesh data for use by this context.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the mesh exceeds the device's buffer limits.
+    pub fn create_mesh(&self, data: &MeshData) -> Result<GpuMesh, GraphicsError> {
+        let vertex_count =
+            u64::try_from(data.vertices().len()).map_err(|_| GraphicsError::MeshBufferTooLarge)?;
+        let vertex_stride = u64::try_from(std::mem::size_of::<crate::MeshVertex>())
+            .map_err(|_| GraphicsError::MeshBufferTooLarge)?;
+        let vertex_size = vertex_count
+            .checked_mul(vertex_stride)
+            .ok_or(GraphicsError::MeshBufferTooLarge)?;
+        let index_count =
+            u32::try_from(data.indices().len()).map_err(|_| GraphicsError::MeshBufferTooLarge)?;
+        let index_size = u64::try_from(data.indices().len())
+            .map_err(|_| GraphicsError::MeshBufferTooLarge)?
+            .checked_mul(std::mem::size_of::<u32>() as u64)
+            .ok_or(GraphicsError::MeshBufferTooLarge)?;
+        if vertex_size > self.device.limits().max_buffer_size
+            || index_size > self.device.limits().max_buffer_size
+        {
+            return Err(GraphicsError::MeshBufferTooLarge);
+        }
+
+        use wgpu::util::DeviceExt;
+        let vertex_buffer = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("ZYNE Headless Mesh Vertices"),
+            contents: bytemuck::cast_slice(data.vertices()),
+            usage: wgpu::BufferUsages::VERTEX,
+        });
+        let index_buffer = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("ZYNE Headless Mesh Indices"),
+            contents: bytemuck::cast_slice(data.indices()),
+            usage: wgpu::BufferUsages::INDEX,
+        });
+        Ok(GpuMesh::new(vertex_buffer, index_buffer, index_count, data.bounds()))
+    }
+
+    /// Renders batches through the production shadow and scene passes and reads
+    /// back tightly packed row-major RGBA8 pixels.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when scene encoding fails or GPU readback cannot complete.
+    pub fn render_and_read_pixels(
+        &mut self,
+        camera: Option<&Camera3d>,
+        batches: &[MeshRenderBatch<'_>],
+        lighting: &LightingData,
+    ) -> Result<Vec<u8>, GraphicsError> {
+        let bytes_per_row = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+        let padded_bytes_per_row = self.width
+            .checked_mul(4)
+            .and_then(|row| row.checked_add(bytes_per_row - 1))
+            .map(|row| row / bytes_per_row * bytes_per_row)
+            .ok_or(GraphicsError::MeshBufferTooLarge)?;
+        let readback_size = u64::from(padded_bytes_per_row)
+            .checked_mul(u64::from(self.height))
+            .ok_or(GraphicsError::MeshBufferTooLarge)?;
+        let readback = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("ZYNE Headless Pixel Readback"),
+            size: readback_size,
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+
+        let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("ZYNE Headless Render Encoder"),
+        });
+        encode_scene_passes(
+            &self.device,
+            &self.queue,
+            &mut self.pipeline,
+            &mut encoder,
+            &self.target_view,
+            &self.depth_view,
+            self.width,
+            self.height,
+            camera,
+            None,
+            None,
+            Some(batches),
+            Some(lighting),
+        )?;
+        encoder.copy_texture_to_buffer(
+            wgpu::TexelCopyTextureInfo {
+                texture: &self.target,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::TexelCopyBufferInfo {
+                buffer: &readback,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(padded_bytes_per_row),
+                    rows_per_image: Some(self.height),
+                },
+            },
+            wgpu::Extent3d {
+                width: self.width,
+                height: self.height,
+                depth_or_array_layers: 1,
+            },
+        );
+        self.queue.submit([encoder.finish()]);
+
+        let slice = readback.slice(..);
+        let (sender, receiver) = mpsc::channel();
+        slice.map_async(MapMode::Read, move |result| {
+            let _ = sender.send(result);
+        });
+        self.device
+            .poll(PollType::Wait)
+            .map_err(|error| GraphicsError::DeviceRequest(error.to_string()))?;
+        receiver
+            .recv()
+            .map_err(|error| GraphicsError::DeviceRequest(error.to_string()))?
+            .map_err(|error| GraphicsError::DeviceRequest(error.to_string()))?;
+
+        let mapped = slice.get_mapped_range();
+        let row_bytes = self.width as usize * 4;
+        let padded_row_bytes = padded_bytes_per_row as usize;
+        let mut pixels = Vec::with_capacity(row_bytes * self.height as usize);
+        for row in mapped.chunks_exact(padded_row_bytes).take(self.height as usize) {
+            pixels.extend_from_slice(&row[..row_bytes]);
+        }
+        drop(mapped);
+        readback.unmap();
+        Ok(pixels)
+    }
+
+    /// Renders a single non-instanced mesh using the supplied transform.
+    pub fn render_mesh_and_read_pixels(
+        &mut self,
+        camera: Option<&Camera3d>,
+        mesh: &GpuMesh,
+        transform: &Transform3d,
+        lighting: &LightingData,
+    ) -> Result<Vec<u8>, GraphicsError> {
+        let transforms = [*transform];
+        let batches = [MeshRenderBatch::new(mesh, &transforms)];
+        self.render_and_read_pixels(camera, &batches, lighting)
+    }
+}
