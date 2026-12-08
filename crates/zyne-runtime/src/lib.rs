@@ -56,8 +56,9 @@ pub use scene_materials::{
 };
 pub use scene_physics::ScenePhysicsEngine;
 pub use scene_renderer::{
-    SceneAnimationData, SceneAnimationEngine, SceneEngine, SceneMaterialEngine,
-    SceneMaterialRenderer, SceneMeshRenderer, SceneRenderError, SceneTextureEngine,
+    SceneAnimatedModelEngine, SceneAnimationData, SceneAnimationEngine, SceneEngine,
+    SceneMaterialEngine, SceneMaterialRenderer, SceneMeshRenderer, SceneRenderError,
+    SceneTextureEngine,
 };
 
 pub use zyne_assets::AssetRegistry;

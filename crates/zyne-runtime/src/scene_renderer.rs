@@ -119,6 +119,22 @@ pub trait SceneTextureEngine: SceneMaterialEngine {
     fn texture_cache(&self) -> &AssetCache<TextureData>;
 }
 
+/// Engine contract for rendering imported animated models in the application loop.
+///
+/// The imported asset map is a stable render lookup keyed by model resource ID.
+/// The animation update path separately uses the typed imported-asset cache exposed
+/// by the engine's `SceneAnimationData`.
+pub trait SceneAnimatedModelEngine: SceneAnimationEngine + SceneTextureEngine {
+    /// Returns imported CPU model data keyed by persistent model resource identity.
+    fn imported_model_assets(&self) -> &HashMap<ResourceId, ImportedAsset>;
+
+    /// Returns the validated scene-entity to imported-model bindings.
+    fn imported_model_bindings(&self) -> &ImportedModelBindingRegistry;
+
+    /// Returns the latest evaluated local-pose snapshot for each bound entity.
+    fn imported_model_poses(&self) -> &ImportedModelPoseRegistry;
+}
+
 /// GPU allocation paired with the CPU asset revision used to create it.
 struct RevisionedGpu<T> {
     revision: u64,
