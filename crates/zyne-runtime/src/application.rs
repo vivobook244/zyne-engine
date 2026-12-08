@@ -13,8 +13,9 @@ use zyne_platform::{
 };
 
 use crate::{
-    ApplicationConfig, EventQueue, InputState, SceneEngine, SceneMaterialEngine,
-    SceneMaterialRenderer, SceneMeshRenderer, ScenePhysicsEngine, SceneTextureEngine,
+    ApplicationConfig, EventQueue, InputState, SceneAnimationEngine, SceneEngine,
+    SceneMaterialEngine, SceneMaterialRenderer, SceneMeshRenderer, ScenePhysicsEngine,
+    SceneTextureEngine,
 };
 
 const MAX_FIXED_UPDATES_PER_FRAME: u32 = 8;
@@ -23,6 +24,7 @@ type SceneRenderHook<E> =
     Box<dyn FnMut(&E, &mut GraphicsContext, Option<&Camera3d>) -> ZyneResult<()>>;
 type SceneFixedUpdateHook<E> =
     Box<dyn FnMut(&mut E, &EngineContext, f32, &InputState) -> ZyneResult<()>>;
+type SceneAnimationUpdateHook<E> = Box<dyn FnMut(&mut E, f32) -> ZyneResult<()>>;
 
 /// Owns the desktop application configuration and starts the runtime loop.
 #[derive(Debug, Clone)]
@@ -215,7 +217,27 @@ impl Application {
                     .map_err(|error| ZyneError::Subsystem(error.to_string()))?;
                 engine.on_physics_events(context, events)
             });
-        self.run_with_hooks(engine, Some(render_hook), Some(fixed_update_hook))
+        self.run_with_hooks(engine, Some(render_hook), Some(fixed_update_hook), None)
+    }
+
+    /// Runs a scene engine with automatic imported-model animation updates.
+    ///
+    /// Animation controllers advance using the variable frame delta after
+    /// Engine::on_update_with_input succeeds and before render extraction begins.
+    /// The engine explicitly supplies its scene, imported-model bindings, loaded
+    /// imported assets, animation controllers, and pose registry.
+    ///
+    /// # Errors
+    ///
+    /// Returns the first runtime, animation, graphics, or platform error.
+    pub fn run_scene_with_animations<E: SceneAnimationEngine>(self, engine: E) -> ZyneResult<()> {
+        let animation_hook: SceneAnimationUpdateHook<E> =
+            Box::new(|engine, delta_seconds| {
+                engine
+                    .update_scene_animations(delta_seconds)
+                    .map_err(|error| ZyneError::Subsystem(error.to_string()))
+            });
+        self.run_with_hooks(engine, None, None, Some(animation_hook))
     }
 
     fn run_with_render_hook<E: Engine>(
@@ -223,7 +245,7 @@ impl Application {
         engine: E,
         render_hook: Option<SceneRenderHook<E>>,
     ) -> ZyneResult<()> {
-        self.run_with_hooks(engine, render_hook, None)
+        self.run_with_hooks(engine, render_hook, None, None)
     }
 
     fn run_with_hooks<E: Engine>(
@@ -231,6 +253,7 @@ impl Application {
         engine: E,
         render_hook: Option<SceneRenderHook<E>>,
         fixed_update_hook: Option<SceneFixedUpdateHook<E>>,
+        animation_update_hook: Option<SceneAnimationUpdateHook<E>>,
     ) -> ZyneResult<()> {
         let context = EngineContext::new(self.config.engine().clone())?;
         let fixed_delta = 1.0 / f64::from(self.config.engine().fixed_timestep_hz);
@@ -241,6 +264,7 @@ impl Application {
             graphics: None,
             render_hook,
             fixed_update_hook,
+            animation_update_hook,
             events: EventQueue::new(),
             input: InputState::new(),
             started: false,
@@ -296,6 +320,7 @@ struct RuntimeState<E> {
     graphics: Option<GraphicsContext>,
     render_hook: Option<SceneRenderHook<E>>,
     fixed_update_hook: Option<SceneFixedUpdateHook<E>>,
+    animation_update_hook: Option<SceneAnimationUpdateHook<E>>,
     events: EventQueue,
     input: InputState,
     started: bool,
@@ -504,6 +529,20 @@ fn update_runtime<E: Engine>(state: &mut RuntimeState<E>) -> ZyneResult<()> {
         "variable update callback completed"
     );
 
+    let animation_update_result = {
+        let RuntimeState {
+            engine,
+            animation_update_hook,
+            ..
+        } = state;
+        if let Some(animation_update_hook) = animation_update_hook.as_mut() {
+            animation_update_hook(engine, frame_delta_seconds)
+        } else {
+            Ok(())
+        }
+    };
+    animation_update_result?;
+
     let render_started = Instant::now();
     render_runtime_frame(state)?;
     tracing::trace!(
@@ -633,6 +672,45 @@ mod tests {
     }
 
     #[test]
+    fn animation_update_runs_after_variable_update() {
+        let callbacks = Rc::new(RefCell::new(Vec::new()));
+        let context = EngineContext::new(EngineConfig::default())
+            .expect("test engine configuration should be valid");
+        let now = Instant::now();
+        let last_frame = now
+            .checked_sub(Duration::from_millis(20))
+            .expect("20 ms should fit before the current instant");
+        let mut state = RuntimeState {
+            engine: RecordingEngine {
+                callbacks: Rc::clone(&callbacks),
+            },
+            context,
+            graphics: None,
+            render_hook: None,
+            fixed_update_hook: None,
+            animation_update_hook: Some(Box::new(|engine, _delta| {
+                engine.callbacks.borrow_mut().push("animation");
+                Ok(())
+            })),
+            events: EventQueue::new(),
+            input: InputState::new(),
+            started: true,
+            suspended: false,
+            failure: None,
+            last_frame: Some(last_frame),
+            next_frame: Some(now),
+            accumulator: 0.0,
+            fixed_delta: 1.0,
+            frame_interval: Duration::from_secs(1),
+            max_frame_delta: 0.1,
+        };
+
+        update_runtime(&mut state).expect("runtime update should succeed");
+
+        assert_eq!(*callbacks.borrow(), ["variable", "animation"]);
+    }
+
+    #[test]
     fn rejects_invalid_configuration_before_running() {
         let config = ApplicationConfig::with_window_config(
             EngineConfig::default(),
@@ -681,6 +759,7 @@ mod tests {
                 engine.callbacks.borrow_mut().push("physics");
                 Ok(())
             })),
+            animation_update_hook: None,
             events: EventQueue::new(),
             input: InputState::new(),
             started: true,
