@@ -332,3 +332,15 @@ Detailed tracker: [Phase 7.4 — GPU Skeletal Skinning](PHASE-7-4-GPU-SKELETAL-S
 - Independently skinned directional shadow pixel regression: 1 passed.
 - Workspace formatting, strict Clippy, tests, check, and headless lifecycle smoke passed on both platforms.
 - Software Vulkan pixel validation is now recorded; physical-GPU driver validation and review of a real animated imported model remain outstanding. Full Phase 7.4.4 is not yet accepted.
+
+
+## Phase 7.4.5 — Animation Pose Semantics implementation audit (2026-12-08)
+
+- Existing implementation audited at `f68c3d1a6b31421530ac36bc5e3138329e5e98ba`; no duplicate feature implementation was needed.
+- `ImportedModelPose::evaluate()` retains current-pose semantics; `evaluate_from_bind_pose()` provides explicit clip-replacement semantics while preserving exact untargeted imported matrices.
+- Existing regressions cover parent/child hierarchy evaluation, untargeted shear preservation, independent entity poses over one shared asset, transactional failure behavior, and preventing previous-clip properties from leaking into a new bind-pose evaluation.
+- `ImportedModelAnimationRegistry` uses bind-pose evaluation for register, seek, switch, and update; controller/playback changes are staged and committed only after successful pose evaluation.
+- CI #1118 succeeded on Ubuntu, Windows, and Mesa lavapipe GPU pixel regressions ([run](https://github.com/vivobook244/zyne-engine/actions/runs/48014713824)).
+- **Status: implementation and source audit complete; user local validation pending.** Do not mark 7.4.5 accepted until the user confirms the standard Kali validation suite at the current main head.
+- Explicitly excluded: blending, state machines, IK, retargeting, motion matching, and editor UI.
+- 7.4.4.4 remains open for a checked-in, properly licensed animated glTF sample, a reproducible showcase, and physical-GPU review of multiple poses through geometry and directional-shadow passes.

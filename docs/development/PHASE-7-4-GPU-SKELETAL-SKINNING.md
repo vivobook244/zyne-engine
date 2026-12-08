@@ -1,6 +1,6 @@
 # Phase 7.4 — GPU Skeletal Skinning
 
-**Status:** 7.4.1–7.4.3 and 7.4.4.1–7.4.4.2 accepted; 7.4.4.3 next
+**Status:** 7.4.1–7.4.3 and 7.4.4.1–7.4.4.2 accepted; 7.4.4.3 implemented; 7.4.4.4 visual showcase pending; 7.4.5 implemented, local acceptance pending
 
 Phase 7.4.4 source/data-flow findings are recorded in [Renderer Integration Audit](PHASE-7-4-4-RENDERER-INTEGRATION-AUDIT.md).  
 **Checkpoint date:** 2026-12-04  
@@ -207,3 +207,48 @@ The two explicit ignored GPU pixel regressions were run locally on the user's Ka
 The targeted geometry palette-isolation and skinned directional-shadow pixel regressions now have both software-Vulkan CI coverage and physical Intel GPU execution evidence.
 
 **Still open:** review a real imported animated glTF model at multiple animation poses through both geometry and directional-shadow passes on the physical GPU. The repository currently contains no checked-in `.gltf`/`.glb` sample asset, so the next implementation task is to establish a reproducible, properly licensed sample asset and a showcase execution path. Do not mark full Phase 7.4.4 accepted until this visual review is recorded.
+
+
+## 7.4.5 — Animation Pose Semantics (2026-12-08)
+
+**Status: IMPLEMENTED; source audit and CI verified; user local validation pending.**
+
+This subphase was audited against the existing runtime implementation at `f68c3d1a6b31421530ac36bc5e3138329e5e98ba`. No duplicate implementation was added: the required semantics and regression coverage already exist.
+
+### 7.4.5.1 — Current-pose and bind-pose evaluation contract
+
+Implemented in `crates/zyne-runtime/src/imported_model_pose.rs`:
+- `ImportedModelPose::evaluate()` evaluates channels over the snapshot's current local pose. Properties not targeted by the clip retain their current-pose values.
+- `ImportedModelPose::evaluate_from_bind_pose()` explicitly starts from the imported asset's exact bind pose. Untargeted nodes retain their imported matrices, including shear.
+- Untargeted matrices remain matrix-preserving; TRS animation targeting a sheared base matrix returns `AnimatedShearUnsupported` rather than silently decomposing or losing affine data.
+- Target-node and pose-shape errors are reported; evaluation produces a new snapshot and does not mutate its source.
+
+### 7.4.5.2 — Hierarchy and instance regression coverage
+
+Existing tests cover:
+- Parent/child local pose evaluation followed by hierarchy global-transform evaluation.
+- Preservation of untargeted node matrices, including shear.
+- Two scene entities referencing the same imported asset while retaining independent pose snapshots.
+- Transactional registry behavior: a failed evaluation leaves the previous pose unchanged and does not affect another entity.
+
+### 7.4.5.3 — Clip-switch and playback validation
+
+Existing runtime/controller behavior and tests cover:
+- Explicit bind-pose evaluation prevents properties from a previous clip leaking into a new clip.
+- `ImportedModelAnimationRegistry::switch_clip()` evaluates the new clip from bind pose at time zero and commits the new controller only after pose evaluation succeeds.
+- Controller `seek()` and `update()` evaluate the selected clip from bind pose at the requested/current playback time, avoiding frame-to-frame accumulation.
+- Failed playback or pose evaluation does not commit staged playback state or a partial pose.
+
+Validation:
+- Source audit: `ImportedModelPose::evaluate`, `evaluate_from_bind_pose`, `ImportedModelPoseRegistry::evaluate`, `evaluate_from_bind_pose`, and `ImportedModelAnimationRegistry::{register, seek, switch_clip, update}`.
+- CI #1118 succeeded at `f68c3d1` on Ubuntu, Windows, and the Mesa lavapipe GPU pixel-regression job ([run](https://github.com/vivobook244/zyne-engine/actions/runs/48014713824)).
+- User local validation at this exact documentation/code head is pending.
+
+Acceptance gate:
+- Implementation and regression coverage are present.
+- CI is green on all three jobs.
+- User-confirmed Kali formatting, strict locked workspace Clippy, locked workspace tests, locked workspace check, and `git diff --check` remain required before marking 7.4.5 **ACCEPTED**.
+
+Explicit scope limits:
+- No animation blending, state machine, IK, retargeting, motion matching, or editor UI.
+- This subphase does not close 7.4.4.4. A checked-in, properly licensed animated glTF sample, reproducible showcase path, and physical-GPU visual review at multiple poses through geometry and directional-shadow passes are still required for 7.4.4 visual acceptance.

@@ -3,7 +3,7 @@
 **Last reconciled:** 2026-12-05  
 **Repository:** `vivobook244/zyne-engine`  
 **Active branch:** `main`  
-**Documentation update:** Phase 5 remains closed. Phase 6 collision/trigger detection and kinematic showcase acceptance are complete as of 2026-12-02. Phase 7.4.4.1 matrix-preserving renderer extraction and 7.4.4.2 imported model instance binding were accepted on 2026-12-05; CI #1006 passed on Ubuntu and Windows.
+**Documentation update:** Phase 5 remains closed. Phase 6 collision/trigger detection and kinematic showcase acceptance are complete as of 2026-12-02. Phase 7.4.4.1–7.4.4.2 are accepted; 7.4.4.3 per-instance pose/palette submission is implemented with GPU geometry/shadow regression coverage; 7.4.4.4 real animated-model visual review remains open. Phase 7.4.5 pose semantics are implemented and source-audited; user local validation is pending.
 
 This is the master roadmap and status index for Phases 0–11. Whenever a phase or subphase is passed, record the transition in its tracker or the latest active-work Markdown file, including date, commit, validation evidence, and remaining limitations. The consolidated historical index is [docs/development/PHASE-CHECKPOINTS.md](development/PHASE-CHECKPOINTS.md); update it alongside the detailed tracker so phase history can be traced from one place.
 
@@ -36,7 +36,7 @@ The initial architecture audit and first collision/trigger slice are recorded in
 | 4 | Asset & Resource Pipeline | PARTIAL — 4.1–4.4 complete; 4.5 partial | [Phase 4 tracker](development/PHASE-4-ASSETS-RESOURCES.md); explicit missing-mesh-reference reporting remains open |
 | 5 | Materials, Lighting & Environment | **COMPLETED — 2026-12-01** | [Phase 5.5.4 tracker](development/PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md); [Phase 5 lighting/shadow closure](development/PHASE-5-LIGHTING-SHADOW-REGRESSION.md) |
 | 6 | Physics & Collision | **COMPLETED — 2026-12-02** | [Phase 6 tracker](development/PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](development/PHASE-6-COLLISION-HARDENING-AUDIT.md); CI #826 and user-reported Kali validation/showcase acceptance |
-| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1 hierarchy core, 7.2.1–7.2.7, 7.3.1–7.3.3, 7.4.1–7.4.3, and 7.4.4.1–7.4.4.2 accepted; 7.4.4.3 next** | [Phase 7 architecture audit](development/PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](development/PHASE-7-2-SKELETAL-ASSET-IMPORT.md); [Phase 7.3 tracker](development/PHASE-7-3-ANIMATION-RUNTIME.md); [Phase 7.4 tracker](development/PHASE-7-4-GPU-SKELETAL-SKINNING.md) |
+| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1 hierarchy core, 7.2.1–7.2.7, 7.3.1–7.3.3, 7.4.1–7.4.3, and 7.4.4.1–7.4.4.2 accepted; 7.4.4.3 implemented; 7.4.4.4 visual showcase pending; 7.4.5 implemented, local validation pending** | [Phase 7 architecture audit](development/PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](development/PHASE-7-2-SKELETAL-ASSET-IMPORT.md); [Phase 7.3 tracker](development/PHASE-7-3-ANIMATION-RUNTIME.md); [Phase 7.4 tracker](development/PHASE-7-4-GPU-SKELETAL-SKINNING.md) |
 | 8 | Camera & Gameplay Framework | PLANNED | Not started |
 | 9 | Audio & Visual Effects | PLANNED | Not started |
 | 10 | ZYNE Studio | PLANNED | Not started |
@@ -179,3 +179,10 @@ The independent skinned-caster shadow pixel regression is now implemented. CI #1
 CI #1065 passed at 068928bc9b30e24f2155b64e74424142c87b7121 on Ubuntu and Windows ([run](https://github.com/vivobook244/zyne-engine/actions/runs/47747559864)). A dedicated Mesa lavapipe/Vulkan job explicitly executed both ignored pixel regressions: per-batch joint-palette geometry isolation (1 passed) and independently skinned directional-shadow output (1 passed). Standard workspace validation also passed on both platforms.
 
 This closes the software-GPU regression checkpoint. Next: physical-GPU animated imported-model acceptance, including geometry deformation and directional shadows. Software rendering does not replace real GPU driver/visual validation; full Phase 7.4.4 remains open.
+
+
+## Phase 7.4.5 — Animation Pose Semantics audit checkpoint (2026-12-08)
+
+The source audit found the planned pose semantics already implemented at `f68c3d1`; no redundant code changes were made. Current-pose evaluation, explicit bind-pose evaluation for clip replacement, preservation of untargeted affine matrices, hierarchy/instance regressions, transactional pose updates, and controller clip-switch behavior are covered by existing runtime code and tests. CI #1118 passed on Ubuntu, Windows, and Mesa lavapipe GPU regressions. User-confirmed Kali validation is pending before 7.4.5 can be marked accepted.
+
+**Remaining Phase 7.4.4.4 gate:** add a properly licensed checked-in animated glTF sample and reproducible showcase, then record physical-GPU review of initial, middle, and final animation poses through geometry and directional-shadow passes. 7.4.5 does not replace or waive this visual acceptance requirement.
