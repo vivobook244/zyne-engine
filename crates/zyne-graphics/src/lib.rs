@@ -3,6 +3,7 @@
 
 mod context;
 mod error;
+mod headless;
 mod lighting;
 mod material;
 mod mesh;
@@ -13,6 +14,7 @@ mod texture;
 
 pub use context::GraphicsContext;
 pub use error::GraphicsError;
+pub use headless::HeadlessGraphicsContext;
 pub use lighting::{
     DirectionalLightData, LightingData, MAX_DIRECTIONAL_LIGHTS, MAX_POINT_LIGHTS, MAX_SPOT_LIGHTS,
     PointLightData, SpotLightData,
