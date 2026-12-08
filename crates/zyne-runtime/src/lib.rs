@@ -9,6 +9,7 @@ mod application_config;
 mod camera_controller;
 pub mod diagnostics;
 mod event_queue;
+mod imported_model_animation;
 mod imported_model_binding;
 mod imported_model_pose;
 mod joint_palette;
@@ -26,6 +27,9 @@ pub use application::Application;
 pub use application_config::ApplicationConfig;
 pub use camera_controller::OrbitCameraController;
 pub use event_queue::EventQueue;
+pub use imported_model_animation::{
+    ImportedModelAnimationController, ImportedModelAnimationError, ImportedModelAnimationRegistry,
+};
 pub use imported_model_binding::{
     ImportedModelBindingError, ImportedModelBindingRegistry, ImportedModelDrawResolutionError,
     ImportedModelInstanceBinding, ImportedModelNodeBinding, ImportedModelPrimitiveDraw,
