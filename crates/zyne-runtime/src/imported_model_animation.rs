@@ -1,6 +1,6 @@
 //! Per-entity animation playback controllers for imported glTF models.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 use zyne_assets::{ImportedAnimation, ImportedAsset};
@@ -22,6 +22,8 @@ pub enum ImportedModelAnimationError {
     ControllerNotRegistered { entity_id: SceneEntityId },
     /// The entity already has an animation controller.
     ControllerAlreadyRegistered { entity_id: SceneEntityId },
+    /// No imported asset was supplied for a live entity with an animation controller.
+    AnimationAssetNotProvided { entity_id: SceneEntityId },
     /// Playback timing rejected an operation.
     Playback(AnimationPlaybackError),
     /// Pose evaluation failed. Playback state is not committed on failure.
@@ -257,8 +259,48 @@ impl ImportedModelAnimationRegistry {
         Ok(())
     }
 
+    /// Advances every registered controller in scene creation order.
+    ///
+    /// Controllers and pose snapshots belonging to despawned entities are
+    /// removed before updates begin. The assets_by_entity slice supplies the
+    /// imported model asset for each animated entity; shared assets may be
+    /// referenced by multiple entities. Each entity update remains transactional,
+    /// although earlier entities in the same batch stay committed if a later
+    /// update fails.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when a live animated entity has no supplied asset, its
+    /// selected clip is missing, the frame delta is invalid, or pose evaluation
+    /// fails.
+    pub fn update_all(
+        &mut self,
+        live_entities: &[SceneEntityId],
+        assets_by_entity: &[(SceneEntityId, &ImportedAsset)],
+        poses: &mut ImportedModelPoseRegistry,
+        delta_seconds: f32,
+    ) -> Result<(), ImportedModelAnimationError> {
+        let live: HashSet<_> = live_entities.iter().copied().collect();
+        self.by_entity.retain(|entity_id, _| live.contains(entity_id));
+        poses.retain_entities(live_entities);
+
+        let assets: HashMap<_, _> = assets_by_entity.iter().copied().collect();
+        for entity_id in live_entities {
+            if !self.by_entity.contains_key(entity_id) {
+                continue;
+            }
+            let asset = assets
+                .get(entity_id)
+                .copied()
+                .ok_or(ImportedModelAnimationError::AnimationAssetNotProvided {
+                    entity_id: *entity_id,
+                })?;
+            self.update(*entity_id, asset, poses, delta_seconds)?;
+        }
+        Ok(())
+    }
+
     /// Removes and returns an entity's controller.
-    pub fn remove(&mut self, entity_id: SceneEntityId) -> Option<ImportedModelAnimationController> {
         self.by_entity.remove(&entity_id)
     }
 
@@ -469,6 +511,60 @@ mod tests {
             0.0
         );
         assert_eq!(poses.get(entity).unwrap(), &before);
+    }
+
+    #[test]
+    fn update_all_advances_live_entities_and_prunes_despawned_state() {
+        let asset = asset();
+        let first = SceneEntityId::new();
+        let second = SceneEntityId::new();
+        let mut poses = ImportedModelPoseRegistry::new();
+        register_pose(&mut poses, first, &asset);
+        register_pose(&mut poses, second, &asset);
+        let mut animations = ImportedModelAnimationRegistry::new();
+        animations.register(first, &asset, 0, &mut poses).unwrap();
+        animations.register(second, &asset, 0, &mut poses).unwrap();
+        animations.play(first).unwrap();
+        animations.play(second).unwrap();
+
+        animations
+            .update_all(
+                &[first, second],
+                &[(first, &asset), (second, &asset)],
+                &mut poses,
+                0.25,
+            )
+            .unwrap();
+        animations
+            .update_all(&[first], &[(first, &asset)], &mut poses, 0.25)
+            .unwrap();
+
+        assert_eq!(
+            animations.get(first).unwrap().playback().time_seconds(),
+            0.5
+        );
+        assert_eq!(poses.get(first).unwrap().local_transforms()[0][3][0], 5.0);
+        assert!(animations.get(second).is_none());
+        assert!(poses.get(second).is_none());
+        assert_eq!(animations.len(), 1);
+        assert_eq!(poses.len(), 1);
+    }
+
+    #[test]
+    fn update_all_rejects_missing_asset_for_live_animated_entity() {
+        let asset = asset();
+        let entity = SceneEntityId::new();
+        let mut poses = ImportedModelPoseRegistry::new();
+        register_pose(&mut poses, entity, &asset);
+        let mut animations = ImportedModelAnimationRegistry::new();
+        animations.register(entity, &asset, 0, &mut poses).unwrap();
+
+        assert_eq!(
+            animations.update_all(&[entity], &[], &mut poses, 0.1),
+            Err(ImportedModelAnimationError::AnimationAssetNotProvided {
+                entity_id: entity
+            })
+        );
     }
 
     #[test]
