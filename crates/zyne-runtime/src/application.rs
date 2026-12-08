@@ -766,10 +766,7 @@ mod tests {
         })
         .expect("animation and render callbacks should succeed");
 
-        assert_eq!(
-            *callbacks.borrow(),
-            ["animation", "render-extraction"]
-        );
+        assert_eq!(*callbacks.borrow(), ["animation", "render-extraction"]);
     }
 
     #[test]
