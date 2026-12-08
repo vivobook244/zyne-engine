@@ -76,9 +76,7 @@ impl<'a> SceneAnimationData<'a> {
         let assets_by_entity = live_entities
             .iter()
             .filter_map(|entity_id| {
-                if self.animations.get(*entity_id).is_none() {
-                    return None;
-                }
+                self.animations.get(*entity_id)?;
                 let binding = self.bindings.get(*entity_id)?;
                 let asset = self.imported_asset_cache.get(binding.model_resource_id())?;
                 Some((*entity_id, asset))
