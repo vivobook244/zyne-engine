@@ -566,7 +566,7 @@ impl GraphicsContext {
     }
 }
 
-fn create_depth_texture(
+pub(crate) fn create_depth_texture(
     device: &Device,
     width: u32,
     height: u32,
@@ -646,7 +646,7 @@ fn build_surface_configuration(
 
 /// Encodes the shared shadow and HDR scene passes for windowed and headless rendering.
 #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
-fn encode_scene_passes(
+pub(crate) fn encode_scene_passes(
     device: &Device,
     queue: &Queue,
     cube_pipeline: &mut CubePipeline,
