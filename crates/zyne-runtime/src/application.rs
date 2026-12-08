@@ -223,7 +223,7 @@ impl Application {
     /// Runs a scene engine with automatic imported-model animation updates.
     ///
     /// Animation controllers advance using the variable frame delta after
-    /// Engine::on_update_with_input succeeds and before render extraction begins.
+    /// `Engine::on_update_with_input` succeeds and before render extraction begins.
     /// The engine explicitly supplies its scene, imported-model bindings, loaded
     /// imported assets, animation controllers, and pose registry.
     ///
@@ -528,19 +528,7 @@ fn update_runtime<E: Engine>(state: &mut RuntimeState<E>) -> ZyneResult<()> {
         "variable update callback completed"
     );
 
-    let animation_update_result = {
-        let RuntimeState {
-            engine,
-            animation_update_hook,
-            ..
-        } = state;
-        if let Some(animation_update_hook) = animation_update_hook.as_mut() {
-            animation_update_hook(engine, frame_delta_seconds)
-        } else {
-            Ok(())
-        }
-    };
-    animation_update_result?;
+    update_scene_animations(state, frame_delta_seconds)?;
 
     let render_started = Instant::now();
     render_runtime_frame(state)?;
@@ -554,6 +542,21 @@ fn update_runtime<E: Engine>(state: &mut RuntimeState<E>) -> ZyneResult<()> {
     state.input.begin_frame();
     state.next_frame = Some(now + state.frame_interval);
 
+    Ok(())
+}
+
+fn update_scene_animations<E>(
+    state: &mut RuntimeState<E>,
+    delta_seconds: f32,
+) -> ZyneResult<()> {
+    let RuntimeState {
+        engine,
+        animation_update_hook,
+        ..
+    } = state;
+    if let Some(animation_update_hook) = animation_update_hook.as_mut() {
+        animation_update_hook(engine, delta_seconds)?;
+    }
     Ok(())
 }
 
