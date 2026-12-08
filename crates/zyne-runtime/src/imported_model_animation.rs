@@ -262,7 +262,7 @@ impl ImportedModelAnimationRegistry {
     /// Advances every registered controller in scene creation order.
     ///
     /// Controllers and pose snapshots belonging to despawned entities are
-    /// removed before updates begin. The assets_by_entity slice supplies the
+    /// removed before updates begin. The `assets_by_entity` slice supplies the
     /// imported model asset for each animated entity; shared assets may be
     /// referenced by multiple entities. Each entity update remains transactional,
     /// although earlier entities in the same batch stay committed if a later
