@@ -2,6 +2,7 @@
 
 use std::sync::mpsc;
 
+use wgpu::util::DeviceExt;
 use wgpu::{
     Adapter, AdapterInfo, Device, DeviceDescriptor, Instance, MapMode, PollType, PowerPreference,
     Queue, RequestAdapterOptions, TextureUsages,
@@ -139,7 +140,6 @@ impl HeadlessGraphicsContext {
             return Err(GraphicsError::MeshBufferTooLarge);
         }
 
-        use wgpu::util::DeviceExt;
         let vertex_buffer = self
             .device
             .create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -263,6 +263,10 @@ impl HeadlessGraphicsContext {
     }
 
     /// Renders a single non-instanced mesh using the supplied transform.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when rendering or GPU readback cannot complete.
     pub fn render_mesh_and_read_pixels(
         &mut self,
         camera: Option<&Camera3d>,
