@@ -231,12 +231,11 @@ impl Application {
     ///
     /// Returns the first runtime, animation, graphics, or platform error.
     pub fn run_scene_with_animations<E: SceneAnimationEngine>(self, engine: E) -> ZyneResult<()> {
-        let animation_hook: SceneAnimationUpdateHook<E> =
-            Box::new(|engine, delta_seconds| {
-                engine
-                    .update_scene_animations(delta_seconds)
-                    .map_err(|error| ZyneError::Subsystem(error.to_string()))
-            });
+        let animation_hook: SceneAnimationUpdateHook<E> = Box::new(|engine, delta_seconds| {
+            engine
+                .update_scene_animations(delta_seconds)
+                .map_err(|error| ZyneError::Subsystem(error.to_string()))
+        });
         self.run_with_hooks(engine, None, None, Some(animation_hook))
     }
 
