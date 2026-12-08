@@ -545,10 +545,7 @@ fn update_runtime<E: Engine>(state: &mut RuntimeState<E>) -> ZyneResult<()> {
     Ok(())
 }
 
-fn update_scene_animations<E>(
-    state: &mut RuntimeState<E>,
-    delta_seconds: f32,
-) -> ZyneResult<()> {
+fn update_scene_animations<E>(state: &mut RuntimeState<E>, delta_seconds: f32) -> ZyneResult<()> {
     let RuntimeState {
         engine,
         animation_update_hook,
