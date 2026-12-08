@@ -245,6 +245,7 @@ fn main() -> ZyneResult<()> {
     Application::new(ApplicationConfig::default())?.run_scene_with_animated_models(build_engine()?)
 }
 
+#[allow(clippy::too_many_lines)] // Keep the complete showcase setup readable in this runnable example.
 fn build_engine() -> ZyneResult<AnimatedModelShowcaseEngine> {
     let fox_path =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/showcase/fox/Fox.glb");
