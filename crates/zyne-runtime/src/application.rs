@@ -528,10 +528,8 @@ fn update_runtime<E: Engine>(state: &mut RuntimeState<E>) -> ZyneResult<()> {
         "variable update callback completed"
     );
 
-    update_scene_animations(state, frame_delta_seconds)?;
-
     let render_started = Instant::now();
-    render_runtime_frame(state)?;
+    update_scene_animations_then_render(state, frame_delta_seconds, render_runtime_frame)?;
     tracing::trace!(
         render_elapsed_ms = render_started.elapsed().as_secs_f64() * 1_000.0,
         "runtime frame rendered"
@@ -543,6 +541,15 @@ fn update_runtime<E: Engine>(state: &mut RuntimeState<E>) -> ZyneResult<()> {
     state.next_frame = Some(now + state.frame_interval);
 
     Ok(())
+}
+
+fn update_scene_animations_then_render<E>(
+    state: &mut RuntimeState<E>,
+    delta_seconds: f32,
+    render: impl FnOnce(&mut RuntimeState<E>) -> ZyneResult<()>,
+) -> ZyneResult<()> {
+    update_scene_animations(state, delta_seconds)?;
+    render(state)
 }
 
 fn update_scene_animations<E>(state: &mut RuntimeState<E>, delta_seconds: f32) -> ZyneResult<()> {
@@ -716,6 +723,52 @@ mod tests {
             (0.02..=0.1).contains(&deltas[0]),
             "animation hook should receive the capped variable frame delta, got {}",
             deltas[0]
+        );
+    }
+
+    #[test]
+    fn animation_update_precedes_render_extraction() {
+        let callbacks = Rc::new(RefCell::new(Vec::new()));
+        let context = EngineContext::new(EngineConfig::default())
+            .expect("test engine configuration should be valid");
+        let mut state = RuntimeState {
+            engine: RecordingEngine {
+                callbacks: Rc::clone(&callbacks),
+            },
+            context,
+            graphics: None,
+            render_hook: None,
+            fixed_update_hook: None,
+            animation_update_hook: Some(Box::new(|engine, _delta| {
+                engine.callbacks.borrow_mut().push("animation");
+                Ok(())
+            })),
+            events: EventQueue::new(),
+            input: InputState::new(),
+            started: true,
+            suspended: false,
+            failure: None,
+            last_frame: None,
+            next_frame: None,
+            accumulator: 0.0,
+            fixed_delta: 1.0,
+            frame_interval: Duration::from_secs(1),
+            max_frame_delta: 0.1,
+        };
+
+        update_scene_animations_then_render(&mut state, 0.016, |state| {
+            state
+                .engine
+                .callbacks
+                .borrow_mut()
+                .push("render-extraction");
+            Ok(())
+        })
+        .expect("animation and render callbacks should succeed");
+
+        assert_eq!(
+            *callbacks.borrow(),
+            ["animation", "render-extraction"]
         );
     }
 
