@@ -56,8 +56,9 @@ fn imported_animation_produces_independent_instance_joint_palettes() {
     assert!(primitive.joint_indices.is_some());
     assert!(primitive.joint_weights.is_some());
 
-    let bind_pose = ImportedModelPose::evaluate_from_bind_pose(&imported, &imported.animations[0], 0.0)
-        .expect("the imported animation should evaluate at its first key");
+    let bind_pose =
+        ImportedModelPose::evaluate_from_bind_pose(&imported, &imported.animations[0], 0.0)
+            .expect("the imported animation should evaluate at its first key");
     let animated_pose =
         ImportedModelPose::evaluate_from_bind_pose(&imported, &imported.animations[0], 1.0)
             .expect("the imported animation should evaluate at its final key");
