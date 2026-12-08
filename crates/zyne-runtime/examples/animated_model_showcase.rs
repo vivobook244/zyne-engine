@@ -172,7 +172,11 @@ impl Engine for AnimatedModelShowcaseEngine {
         Ok(())
     }
 
-    fn camera(&self, _context: &EngineContext, aspect_ratio: f32) -> Option<zyne_runtime::Camera3d> {
+    fn camera(
+        &self,
+        _context: &EngineContext,
+        aspect_ratio: f32,
+    ) -> Option<zyne_runtime::Camera3d> {
         self.camera_controller
             .camera_with_aspect_ratio(aspect_ratio)
             .ok()
@@ -238,13 +242,12 @@ impl SceneAnimatedModelEngine for AnimatedModelShowcaseEngine {
 
 fn main() -> ZyneResult<()> {
     zyne_runtime::diagnostics::init_logging()?;
-    Application::new(ApplicationConfig::default())?
-        .run_scene_with_animated_models(build_engine()?)
+    Application::new(ApplicationConfig::default())?.run_scene_with_animated_models(build_engine()?)
 }
 
 fn build_engine() -> ZyneResult<AnimatedModelShowcaseEngine> {
-    let fox_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../assets/showcase/fox/Fox.glb");
+    let fox_path =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/showcase/fox/Fox.glb");
     let fox_asset = import_gltf(&fox_path).map_err(subsystem_error)?;
     let animation_names = fox_asset
         .animations
@@ -264,9 +267,8 @@ fn build_engine() -> ZyneResult<AnimatedModelShowcaseEngine> {
         .images
         .first()
         .ok_or_else(|| subsystem_error("Fox GLB does not contain its expected albedo image"))?;
-    let fox_texture =
-        TextureData::from_imported_image(fox_image, TextureColorSpace::Srgb)
-            .map_err(subsystem_error)?;
+    let fox_texture = TextureData::from_imported_image(fox_image, TextureColorSpace::Srgb)
+        .map_err(subsystem_error)?;
 
     let ground_asset = ground_asset();
     let mut asset_registry = AssetRegistry::new();
@@ -294,12 +296,8 @@ fn build_engine() -> ZyneResult<AnimatedModelShowcaseEngine> {
         ground_asset.clone(),
     )?;
 
-    let fox_mesh_ids = register_imported_meshes(
-        &fox_asset,
-        "fox",
-        &mut asset_registry,
-        &mut mesh_cache,
-    )?;
+    let fox_mesh_ids =
+        register_imported_meshes(&fox_asset, "fox", &mut asset_registry, &mut mesh_cache)?;
     let ground_mesh_ids = register_imported_meshes(
         &ground_asset,
         "ground",
@@ -347,23 +345,15 @@ fn build_engine() -> ZyneResult<AnimatedModelShowcaseEngine> {
     let fox_entity = scene
         .spawn_entity(
             "Animated Fox",
-            Transform3d::new(
-                [0.0, 0.0, 0.0],
-                [0.0, 0.0, 0.0, 1.0],
-                [0.02, 0.02, 0.02],
-            )
-            .map_err(subsystem_error)?,
+            Transform3d::new([0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [0.02, 0.02, 0.02])
+                .map_err(subsystem_error)?,
         )
         .map_err(subsystem_error)?;
     let ground_entity = scene
         .spawn_entity(
             "Shadow Receiver Ground",
-            Transform3d::new(
-                [0.0, -0.035, 0.0],
-                [0.0, 0.0, 0.0, 1.0],
-                [1.0, 1.0, 1.0],
-            )
-            .map_err(subsystem_error)?,
+            Transform3d::new([0.0, -0.035, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0, 1.0, 1.0])
+                .map_err(subsystem_error)?,
         )
         .map_err(subsystem_error)?;
 
@@ -394,22 +384,14 @@ fn build_engine() -> ZyneResult<AnimatedModelShowcaseEngine> {
     let key_light_entity = scene
         .spawn_entity("Shadow Casting Key Light", Transform3d::identity())
         .map_err(subsystem_error)?;
-    let key_light = DirectionalLight::new(
-        [0.35, -0.8, -0.55],
-        [1.0, 0.96, 0.88],
-        2.2,
-    )
-    .map_err(subsystem_error)?;
+    let key_light = DirectionalLight::new([0.35, -0.8, -0.55], [1.0, 0.96, 0.88], 2.2)
+        .map_err(subsystem_error)?;
     scene.set_entity_directional_light(key_light_entity, Some(key_light));
     let fill_light_entity = scene
         .spawn_entity("Unshadowed Fill Light", Transform3d::identity())
         .map_err(subsystem_error)?;
-    let fill_light = DirectionalLight::new(
-        [-0.65, -0.25, 0.7],
-        [0.55, 0.68, 1.0],
-        0.38,
-    )
-    .map_err(subsystem_error)?;
+    let fill_light = DirectionalLight::new([-0.65, -0.25, 0.7], [0.55, 0.68, 1.0], 0.38)
+        .map_err(subsystem_error)?;
     scene.set_entity_directional_light(fill_light_entity, Some(fill_light));
 
     let fox_node_bindings = build_node_bindings(&fox_asset, &fox_mesh_ids)?;
@@ -424,11 +406,7 @@ fn build_engine() -> ZyneResult<AnimatedModelShowcaseEngine> {
         .map_err(subsystem_error)?;
     bindings
         .register(
-            ImportedModelInstanceBinding::new(
-                ground_entity,
-                ground_model_id,
-                ground_node_bindings,
-            ),
+            ImportedModelInstanceBinding::new(ground_entity, ground_model_id, ground_node_bindings),
             &ground_asset,
             &asset_registry,
         )
@@ -450,13 +428,10 @@ fn build_engine() -> ZyneResult<AnimatedModelShowcaseEngine> {
         .map_err(subsystem_error)?;
     animations.play(fox_entity).map_err(subsystem_error)?;
 
-    let imported_assets = HashMap::from([
-        (fox_model_id, fox_asset),
-        (ground_model_id, ground_asset),
-    ]);
+    let imported_assets =
+        HashMap::from([(fox_model_id, fox_asset), (ground_model_id, ground_asset)]);
     let camera_controller =
-        OrbitCameraController::new([0.0, 0.78, 0.0], 4.6, 16.0 / 9.0)
-            .map_err(subsystem_error)?;
+        OrbitCameraController::new([0.0, 0.78, 0.0], 4.6, 16.0 / 9.0).map_err(subsystem_error)?;
 
     Ok(AnimatedModelShowcaseEngine {
         camera_controller,
@@ -522,12 +497,7 @@ fn ground_asset() -> ImportedAsset {
                     [4.5, 0.0, -4.5],
                 ],
                 normals: Some(vec![[0.0, 1.0, 0.0]; 4]),
-                tex_coords_0: Some(vec![
-                    [0.0, 0.0],
-                    [0.0, 1.0],
-                    [1.0, 1.0],
-                    [1.0, 0.0],
-                ]),
+                tex_coords_0: Some(vec![[0.0, 0.0], [0.0, 1.0], [1.0, 1.0], [1.0, 0.0]]),
                 joint_indices: None,
                 joint_weights: None,
                 indices: vec![0, 1, 2, 0, 2, 3],
@@ -557,9 +527,7 @@ fn register_imported_model(
     asset: ImportedAsset,
 ) -> ZyneResult<()> {
     register_asset(registry, id, name, ResourceKind::Model, source_path)?;
-    cache
-        .begin_loading(registry, id)
-        .map_err(subsystem_error)?;
+    cache.begin_loading(registry, id).map_err(subsystem_error)?;
     cache
         .complete_loading(registry, id, asset)
         .map_err(subsystem_error)?;
@@ -600,9 +568,7 @@ fn register_mesh_data(
     data: MeshData,
 ) -> ZyneResult<()> {
     register_asset(registry, id, name, ResourceKind::Mesh, source_path)?;
-    cache
-        .begin_loading(registry, id)
-        .map_err(subsystem_error)?;
+    cache.begin_loading(registry, id).map_err(subsystem_error)?;
     cache
         .complete_loading(registry, id, data)
         .map_err(subsystem_error)?;
@@ -618,9 +584,7 @@ fn register_texture(
 ) -> ZyneResult<ResourceId> {
     let id = ResourceId::new();
     register_asset(registry, id, name, ResourceKind::Texture, source_path)?;
-    cache
-        .begin_loading(registry, id)
-        .map_err(subsystem_error)?;
+    cache.begin_loading(registry, id).map_err(subsystem_error)?;
     cache
         .complete_loading(registry, id, data)
         .map_err(subsystem_error)?;
@@ -636,9 +600,7 @@ fn register_material(
 ) -> ZyneResult<ResourceId> {
     let id = ResourceId::new();
     register_asset(registry, id, name, ResourceKind::Material, source_path)?;
-    cache
-        .begin_loading(registry, id)
-        .map_err(subsystem_error)?;
+    cache.begin_loading(registry, id).map_err(subsystem_error)?;
     cache
         .complete_loading(registry, id, material)
         .map_err(subsystem_error)?;

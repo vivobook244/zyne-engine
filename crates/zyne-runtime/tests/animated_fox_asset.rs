@@ -3,10 +3,7 @@ use std::path::PathBuf;
 use zyne_assets::import_gltf;
 use zyne_runtime::ImportedModelPose;
 
-fn poses_differ(
-    left: &[[[f32; 4]; 4]],
-    right: &[[[f32; 4]; 4]],
-) -> bool {
+fn poses_differ(left: &[[[f32; 4]; 4]], right: &[[[f32; 4]; 4]]) -> bool {
     left.iter().zip(right).any(|(left_node, right_node)| {
         left_node
             .iter()
@@ -29,8 +26,7 @@ fn assert_finite_pose(pose: &ImportedModelPose) {
 
 #[test]
 fn bundled_fox_glb_imports_and_evaluates_all_animation_cycles() {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../assets/showcase/fox/Fox.glb");
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/showcase/fox/Fox.glb");
     let imported = import_gltf(&path).expect("bundled Fox GLB should import");
 
     let animation_names = imported
