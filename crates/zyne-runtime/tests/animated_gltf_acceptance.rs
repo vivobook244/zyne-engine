@@ -175,14 +175,16 @@ fn headless_animated_gltf_instances_render_independent_poses_to_pixels() {
 
     let mut graphics =
         HeadlessGraphicsContext::new(WIDTH, HEIGHT).expect("headless GPU should initialize");
-    println!("ZYNE animated glTF GPU adapter: {:?}", graphics.adapter().get_info());
+    println!(
+        "ZYNE animated glTF GPU adapter: {:?}",
+        graphics.adapter().get_info()
+    );
     let gpu_mesh = graphics
         .create_mesh(&mesh_data)
         .expect("imported glTF primitive should upload");
 
     let batches = [
-        MeshRenderBatch::with_matrices(&gpu_mesh, &bind_matrices)
-            .with_joint_palette(&bind_palette),
+        MeshRenderBatch::with_matrices(&gpu_mesh, &bind_matrices).with_joint_palette(&bind_palette),
         MeshRenderBatch::with_matrices(&gpu_mesh, &animated_matrices)
             .with_joint_palette(&animated_palette),
     ];
@@ -238,4 +240,3 @@ fn headless_animated_gltf_instances_render_independent_poses_to_pixels() {
         "the animated instance should visibly move upward independently: bind={bind_bounds:?}, animated={animated_bounds:?}"
     );
 }
-
