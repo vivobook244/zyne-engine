@@ -464,7 +464,10 @@ mod tests {
             animations.update(entity, &asset, &mut poses, f32::NAN),
             Err(ImportedModelAnimationError::Playback(_))
         ));
-        assert_eq!(animations.get(entity).unwrap().playback().time_seconds(), 0.0);
+        assert_eq!(
+            animations.get(entity).unwrap().playback().time_seconds(),
+            0.0
+        );
         assert_eq!(poses.get(entity).unwrap(), &before);
     }
 
