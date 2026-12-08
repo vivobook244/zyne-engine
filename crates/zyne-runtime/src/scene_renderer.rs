@@ -85,12 +85,8 @@ impl<'a> SceneAnimationData<'a> {
             })
             .collect::<Vec<_>>();
 
-        self.animations.update_all(
-            &live_entities,
-            &assets_by_entity,
-            self.poses,
-            delta_seconds,
-        )
+        self.animations
+            .update_all(&live_entities, &assets_by_entity, self.poses, delta_seconds)
     }
 }
 
