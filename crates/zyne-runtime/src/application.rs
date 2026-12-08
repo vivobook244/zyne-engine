@@ -673,12 +673,14 @@ mod tests {
     #[test]
     fn animation_update_runs_after_variable_update() {
         let callbacks = Rc::new(RefCell::new(Vec::new()));
+        let animation_deltas = Rc::new(RefCell::new(Vec::new()));
         let context = EngineContext::new(EngineConfig::default())
             .expect("test engine configuration should be valid");
         let now = Instant::now();
         let last_frame = now
             .checked_sub(Duration::from_millis(20))
             .expect("20 ms should fit before the current instant");
+        let recorded_deltas = Rc::clone(&animation_deltas);
         let mut state = RuntimeState {
             engine: RecordingEngine {
                 callbacks: Rc::clone(&callbacks),
@@ -687,8 +689,9 @@ mod tests {
             graphics: None,
             render_hook: None,
             fixed_update_hook: None,
-            animation_update_hook: Some(Box::new(|engine, _delta| {
+            animation_update_hook: Some(Box::new(move |engine, delta| {
                 engine.callbacks.borrow_mut().push("animation");
+                recorded_deltas.borrow_mut().push(delta);
                 Ok(())
             })),
             events: EventQueue::new(),
@@ -707,6 +710,13 @@ mod tests {
         update_runtime(&mut state).expect("runtime update should succeed");
 
         assert_eq!(*callbacks.borrow(), ["variable", "animation"]);
+        let deltas = animation_deltas.borrow();
+        assert_eq!(deltas.len(), 1);
+        assert!(
+            (0.02..=0.1).contains(&deltas[0]),
+            "animation hook should receive the capped variable frame delta, got {}",
+            deltas[0]
+        );
     }
 
     #[test]
