@@ -1,6 +1,6 @@
 # Phase 7.4 — GPU Skeletal Skinning
 
-**Status:** 7.4.1–7.4.3 and 7.4.4.1–7.4.4.2 accepted; 7.4.4.3 implemented; 7.4.4.4 visual showcase pending; 7.4.5 implemented, local acceptance pending
+**Status:** 7.4.1–7.4.3, 7.4.4.1–7.4.4.3, and 7.4.5 accepted; 7.4.4.4 showcase implemented, physical-GPU visual review pending
 
 Phase 7.4.4 source/data-flow findings are recorded in [Renderer Integration Audit](PHASE-7-4-4-RENDERER-INTEGRATION-AUDIT.md).  
 **Checkpoint date:** 2026-12-04  
@@ -158,9 +158,9 @@ Validation:
 
 Acceptance: **7.4.4.2 is ACCEPTED.** This is the explicit runtime binding foundation; it does not yet attach evaluated poses or joint palettes to renderer draw submissions.
 
-## Next action
+## Current next action
 
-Implement **7.4.4.3 — Per-instance Pose and Joint-palette Submission**. Resolve the registered model binding for each scene entity, evaluate its pose and mesh-local joint palette, and submit isolated palette batches. Keep unskinned submissions unchanged and ensure the mesh-node/world transform is composed exactly once.
+Complete **7.4.4.4 — Physical-GPU visual acceptance** using the checked-in Fox GLB and `animated_model_showcase` example. Run it on the user's Intel UHD Graphics 770 and record initial, middle, and final poses for Survey, Walk, and Run, including lit geometry and directional-shadow behavior.
 
 ## 7.4.4.3 — Renderer Palette Isolation Audit (2026-12-07)
 
@@ -211,7 +211,7 @@ The targeted geometry palette-isolation and skinned directional-shadow pixel reg
 
 ## 7.4.5 — Animation Pose Semantics (2026-12-08)
 
-**Status: IMPLEMENTED; source audit and CI verified; user local validation pending.**
+**Status: ACCEPTED — 2026-12-08.**
 
 This subphase was audited against the existing runtime implementation at `f68c3d1a6b31421530ac36bc5e3138329e5e98ba`. No duplicate implementation was added: the required semantics and regression coverage already exist.
 
@@ -242,13 +242,26 @@ Existing runtime/controller behavior and tests cover:
 Validation:
 - Source audit: `ImportedModelPose::evaluate`, `evaluate_from_bind_pose`, `ImportedModelPoseRegistry::evaluate`, `evaluate_from_bind_pose`, and `ImportedModelAnimationRegistry::{register, seek, switch_clip, update}`.
 - CI #1118 succeeded at `f68c3d1` on Ubuntu, Windows, and the Mesa lavapipe GPU pixel-regression job ([run](https://github.com/vivobook244/zyne-engine/actions/runs/48014713824)).
-- User local validation at this exact documentation/code head is pending.
+- User-confirmed Kali validation at `37c2faf` passed formatting, strict locked workspace Clippy, locked workspace tests, locked workspace check, and `git diff --check`; the working tree was clean.
+- CI #1119 succeeded on Ubuntu, Windows, and Mesa lavapipe GPU regressions ([run](https://github.com/vivobook244/zyne-engine/actions/runs/48022787661)).
 
-Acceptance gate:
-- Implementation and regression coverage are present.
-- CI is green on all three jobs.
-- User-confirmed Kali formatting, strict locked workspace Clippy, locked workspace tests, locked workspace check, and `git diff --check` remain required before marking 7.4.5 **ACCEPTED**.
+Acceptance: **7.4.5 ACCEPTED.**
 
 Explicit scope limits:
 - No animation blending, state machine, IK, retargeting, motion matching, or editor UI.
 - This subphase does not close 7.4.4.4. A checked-in, properly licensed animated glTF sample, reproducible showcase path, and physical-GPU visual review at multiple poses through geometry and directional-shadow passes are still required for 7.4.4 visual acceptance.
+
+
+## 7.4.4.4 — Animated Fox showcase implementation checkpoint (2026-12-08)
+
+**Status: IMPLEMENTED; CI verified; user local execution and physical-GPU visual review pending.**
+
+- Added the Khronos glTF Sample Asset Fox at `assets/showcase/fox/Fox.glb`, pinned to upstream revision `e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea`. Its Git blob SHA-1 `1ef5c0d05658caea339680fe581aa2c8302b3365` matches the upstream binary. Attribution and CC0 / CC BY 4.0 contributions are documented alongside the asset.
+- Added `Application::run_scene_with_animated_models` to update imported animation controllers before material/texture synchronization, imported mesh extraction, and draw submission. Imported-model rendering uses the same per-instance joint palettes for lit geometry and directional shadows.
+- Added runnable example `crates/zyne-runtime/examples/animated_model_showcase.rs`: textured Fox, procedural imported-model ground receiver, directional key light, fill light, orbit camera, and controls for Survey / Walk / Run plus initial/middle/final pose inspection.
+- Added `crates/zyne-runtime/tests/animated_fox_asset.rs`; the bundled GLB import test verifies the three clips, skin, image, retained joint influences, and finite/different initial, middle, and final evaluated poses for each clip.
+- Runtime integration commit: `c70ae119d992c3d730a7e930cfbb08c6d07b0181`.
+- Showcase and asset acceptance commit: `b9c233929a7fbfa12e121de8938df0672d0cc8e4`; formatting correction `cf9abe32efa556f6329638aa7af542dfb7def064`; Clippy example-length annotation `494d869f44dc55d583c6efdafad6cb862a7f5ec7`.
+- CI #1124 succeeded on Ubuntu and Windows workspace validation and Mesa lavapipe GPU pixel regressions ([run](https://github.com/vivobook244/zyne-engine/actions/runs/48026894570)). The bundled Fox importer/pose integration test passed on Ubuntu.
+- User local validation and physical Intel UHD Graphics 770 visual review are still required. Inspect initial, middle, and final samples for all three clips; verify deformation, grounding, texture, and directional shadow coherence.
+- Do not mark 7.4.4.4 or full 7.4.4 accepted until the physical-GPU visual review is recorded.

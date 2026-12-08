@@ -1,9 +1,9 @@
 # ZYNE Development Roadmap
 
-**Last reconciled:** 2026-12-05  
+**Last reconciled:** 2026-12-08  
 **Repository:** `vivobook244/zyne-engine`  
 **Active branch:** `main`  
-**Documentation update:** Phase 5 remains closed. Phase 6 collision/trigger detection and kinematic showcase acceptance are complete as of 2026-12-02. Phase 7.4.4.1–7.4.4.2 are accepted; 7.4.4.3 per-instance pose/palette submission is implemented with GPU geometry/shadow regression coverage; 7.4.4.4 real animated-model visual review remains open. Phase 7.4.5 pose semantics are implemented and source-audited; user local validation is pending.
+**Documentation update:** Phase 5 and Phase 6 remain closed. Phase 7.4.1–7.4.3 and 7.4.4.1–7.4.4.3 are accepted; 7.4.5 pose semantics are accepted. The 7.4.4.4 Fox GLB sample and runnable animated-model showcase are implemented and CI-verified; physical-GPU visual review on Intel UHD 770 remains open.
 
 This is the master roadmap and status index for Phases 0–11. Whenever a phase or subphase is passed, record the transition in its tracker or the latest active-work Markdown file, including date, commit, validation evidence, and remaining limitations. The consolidated historical index is [docs/development/PHASE-CHECKPOINTS.md](development/PHASE-CHECKPOINTS.md); update it alongside the detailed tracker so phase history can be traced from one place.
 
@@ -36,7 +36,7 @@ The initial architecture audit and first collision/trigger slice are recorded in
 | 4 | Asset & Resource Pipeline | PARTIAL — 4.1–4.4 complete; 4.5 partial | [Phase 4 tracker](development/PHASE-4-ASSETS-RESOURCES.md); explicit missing-mesh-reference reporting remains open |
 | 5 | Materials, Lighting & Environment | **COMPLETED — 2026-12-01** | [Phase 5.5.4 tracker](development/PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md); [Phase 5 lighting/shadow closure](development/PHASE-5-LIGHTING-SHADOW-REGRESSION.md) |
 | 6 | Physics & Collision | **COMPLETED — 2026-12-02** | [Phase 6 tracker](development/PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](development/PHASE-6-COLLISION-HARDENING-AUDIT.md); CI #826 and user-reported Kali validation/showcase acceptance |
-| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1 hierarchy core, 7.2.1–7.2.7, 7.3.1–7.3.3, 7.4.1–7.4.3, and 7.4.4.1–7.4.4.2 accepted; 7.4.4.3 implemented; 7.4.4.4 visual showcase pending; 7.4.5 implemented, local validation pending** | [Phase 7 architecture audit](development/PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](development/PHASE-7-2-SKELETAL-ASSET-IMPORT.md); [Phase 7.3 tracker](development/PHASE-7-3-ANIMATION-RUNTIME.md); [Phase 7.4 tracker](development/PHASE-7-4-GPU-SKELETAL-SKINNING.md) |
+| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1 hierarchy core, 7.2.1–7.2.7, 7.3.1–7.3.3, 7.4.1–7.4.3, 7.4.4.1–7.4.3, and 7.4.5 accepted; 7.4.4.4 physical-GPU visual review pending** | [Phase 7 architecture audit](development/PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](development/PHASE-7-2-SKELETAL-ASSET-IMPORT.md); [Phase 7.3 tracker](development/PHASE-7-3-ANIMATION-RUNTIME.md); [Phase 7.4 tracker](development/PHASE-7-4-GPU-SKELETAL-SKINNING.md) |
 | 8 | Camera & Gameplay Framework | PLANNED | Not started |
 | 9 | Audio & Visual Effects | PLANNED | Not started |
 | 10 | ZYNE Studio | PLANNED | Not started |
@@ -126,7 +126,7 @@ Subphases 7.2.1–7.2.6 are complete. Phase 7.2.6 Skin Binding & Joint Index Val
 
 **Accepted (2026-12-04): Phase 7.3 — Animation Runtime.** Subphases 7.3.1 deterministic channel sampling, 7.3.2 playback state, and 7.3.3 local pose evaluation are complete at validation head `6b5b71a56bd555d07f2c7ffb9307e8a3f4a1ee14`. CI #918 succeeded on Ubuntu and Windows; user-confirmed Kali validation passed with 330 tests passed, 0 failed, and 2 ignored, plus formatting, strict Clippy, workspace check, and diff check. See [Phase 7.3 tracker](development/PHASE-7-3-ANIMATION-RUNTIME.md). Hierarchy-aware renderer extraction, joint-palette evaluation, skinning, blending/state machine, and animated visual acceptance remain open.
 
-**Accepted (2026-12-05): Phase 7.4.3 GPU Vertex Skinning.** Final validation head `203eaa2ab7829212a09fdd3271b919c0664e4190`; CI #963 succeeded on Ubuntu and Windows. User-confirmed Kali validation passed formatting, strict locked Clippy, workspace tests (347 passed, 0 failed, 2 ignored), workspace check, and diff check. The explicit ignored headless GPU pixel-readback regression also passed (1 passed, 0 failed). See [Phase 7.4 tracker](development/PHASE-7-4-GPU-SKELETAL-SKINNING.md). **Current:** Phase 7.4.4.1 matrix-preserving hierarchy extraction and 7.4.4.2 imported model instance binding are accepted; 7.4.4.3 per-instance pose/palette submission is next. No complete animated-character rendering is claimed yet.
+**Accepted (2026-12-05): Phase 7.4.3 GPU Vertex Skinning.** Final validation head `203eaa2ab7829212a09fdd3271b919c0664e4190`; CI #963 succeeded on Ubuntu and Windows. User-confirmed Kali validation passed formatting, strict locked Clippy, workspace tests (347 passed, 0 failed, 2 ignored), workspace check, and diff check. The explicit ignored headless GPU pixel-readback regression also passed (1 passed, 0 failed). See [Phase 7.4 tracker](development/PHASE-7-4-GPU-SKELETAL-SKINNING.md). **Current:** Phase 7.4.4.1–7.4.4.3 are accepted. Phase 7.4.4.4 now has a pinned, attributed Fox GLB, a runnable imported-animated-model showcase, and CI coverage; only local validation and physical Intel UHD 770 visual acceptance remain.
 
 
 ## Phase 7.4 checkpoint — GPU Skeletal Skinning (2026-12-04)
@@ -186,3 +186,15 @@ This closes the software-GPU regression checkpoint. Next: physical-GPU animated 
 The source audit found the planned pose semantics already implemented at `f68c3d1`; no redundant code changes were made. Current-pose evaluation, explicit bind-pose evaluation for clip replacement, preservation of untargeted affine matrices, hierarchy/instance regressions, transactional pose updates, and controller clip-switch behavior are covered by existing runtime code and tests. CI #1118 passed on Ubuntu, Windows, and Mesa lavapipe GPU regressions. User-confirmed Kali validation is pending before 7.4.5 can be marked accepted.
 
 **Remaining Phase 7.4.4.4 gate:** add a properly licensed checked-in animated glTF sample and reproducible showcase, then record physical-GPU review of initial, middle, and final animation poses through geometry and directional-shadow passes. 7.4.5 does not replace or waive this visual acceptance requirement.
+
+
+## Phase 7.4.4.4 — Animated Fox showcase implementation (2026-12-08)
+
+- Added the Khronos Fox animated GLB, pinned to upstream revision `e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea`; upstream binary blob SHA-1 verified identical. Attribution and CC0 / CC BY 4.0 terms are recorded beside the asset.
+- Added `Application::run_scene_with_animated_models`, a runnable `animated_model_showcase` example, and an integration test that imports the bundled model and evaluates initial, middle, and final poses for Survey, Walk, and Run.
+- CI #1124 succeeded on Ubuntu and Windows plus Mesa lavapipe GPU pixel regressions ([run](https://github.com/vivobook244/zyne-engine/actions/runs/48026894570)).
+- **Remaining:** user local validation at the current head and physical-GPU visual review on Intel UHD Graphics 770. Verify geometry deformation, texture, grounding, and directional-shadow coherence across the three clips. Full 7.4.4 remains open until this review is recorded.
+
+## Phase 7.4.5 — Animation Pose Semantics: ACCEPTED (2026-12-08)
+
+The existing current-pose / bind-pose contracts, hierarchy and instance regressions, transactional failure behavior, and clip-switch semantics were source-audited. User-confirmed Kali validation passed at `37c2faf`; CI #1119 succeeded on Ubuntu, Windows, and Mesa lavapipe ([run](https://github.com/vivobook244/zyne-engine/actions/runs/48022787661)). Blending, state machines, IK, retargeting, motion matching, and editor UI remain out of scope.
