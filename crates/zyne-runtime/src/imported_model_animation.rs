@@ -301,6 +301,10 @@ impl ImportedModelAnimationRegistry {
     }
 
     /// Removes and returns an entity's controller.
+    pub fn remove(
+        &mut self,
+        entity_id: SceneEntityId,
+    ) -> Option<ImportedModelAnimationController> {
         self.by_entity.remove(&entity_id)
     }
 
