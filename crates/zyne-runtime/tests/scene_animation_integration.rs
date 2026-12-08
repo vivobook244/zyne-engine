@@ -117,7 +117,7 @@ fn register_instance(
 
 #[test]
 fn scene_animation_data_resolves_shared_assets_updates_independent_instances_and_prunes_despawned_entities()
-{
+ {
     let imported = animated_asset();
     let model_id = ResourceId::new();
     let mesh_id = ResourceId::new();
