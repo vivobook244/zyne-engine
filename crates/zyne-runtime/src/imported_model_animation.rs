@@ -281,7 +281,8 @@ impl ImportedModelAnimationRegistry {
         delta_seconds: f32,
     ) -> Result<(), ImportedModelAnimationError> {
         let live: HashSet<_> = live_entities.iter().copied().collect();
-        self.by_entity.retain(|entity_id, _| live.contains(entity_id));
+        self.by_entity
+            .retain(|entity_id, _| live.contains(entity_id));
         poses.retain_entities(live_entities);
 
         let assets: HashMap<_, _> = assets_by_entity.iter().copied().collect();
@@ -289,22 +290,18 @@ impl ImportedModelAnimationRegistry {
             if !self.by_entity.contains_key(entity_id) {
                 continue;
             }
-            let asset = assets
-                .get(entity_id)
-                .copied()
-                .ok_or(ImportedModelAnimationError::AnimationAssetNotProvided {
+            let asset = assets.get(entity_id).copied().ok_or(
+                ImportedModelAnimationError::AnimationAssetNotProvided {
                     entity_id: *entity_id,
-                })?;
+                },
+            )?;
             self.update(*entity_id, asset, poses, delta_seconds)?;
         }
         Ok(())
     }
 
     /// Removes and returns an entity's controller.
-    pub fn remove(
-        &mut self,
-        entity_id: SceneEntityId,
-    ) -> Option<ImportedModelAnimationController> {
+    pub fn remove(&mut self, entity_id: SceneEntityId) -> Option<ImportedModelAnimationController> {
         self.by_entity.remove(&entity_id)
     }
 
@@ -565,9 +562,7 @@ mod tests {
 
         assert_eq!(
             animations.update_all(&[entity], &[], &mut poses, 0.1),
-            Err(ImportedModelAnimationError::AnimationAssetNotProvided {
-                entity_id: entity
-            })
+            Err(ImportedModelAnimationError::AnimationAssetNotProvided { entity_id: entity })
         );
     }
 
