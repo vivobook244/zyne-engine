@@ -625,8 +625,8 @@ mod tests {
     };
 
     use super::{
-        Application, ApplicationConfig, MAX_FIXED_UPDATES_PER_FRAME, RuntimeState,
-        update_scene_animations_then_render, update_runtime,
+        Application, ApplicationConfig, MAX_FIXED_UPDATES_PER_FRAME, RuntimeState, update_runtime,
+        update_scene_animations_then_render,
     };
     use crate::{EventQueue, InputState};
     use zyne_core::{
