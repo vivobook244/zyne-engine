@@ -161,7 +161,9 @@ impl ImportedModelAnimationRegistry {
         entity_id: SceneEntityId,
         looping: bool,
     ) -> Result<(), ImportedModelAnimationError> {
-        self.controller_mut(entity_id)?.playback.set_looping(looping);
+        self.controller_mut(entity_id)?
+            .playback
+            .set_looping(looping);
         Ok(())
     }
 
@@ -256,10 +258,7 @@ impl ImportedModelAnimationRegistry {
     }
 
     /// Removes and returns an entity's controller.
-    pub fn remove(
-        &mut self,
-        entity_id: SceneEntityId,
-    ) -> Option<ImportedModelAnimationController> {
+    pub fn remove(&mut self, entity_id: SceneEntityId) -> Option<ImportedModelAnimationController> {
         self.by_entity.remove(&entity_id)
     }
 
@@ -385,7 +384,9 @@ mod tests {
         entity: SceneEntityId,
         asset: &ImportedAsset,
     ) {
-        poses.register_bind_pose(entity, asset).expect("bind pose registration");
+        poses
+            .register_bind_pose(entity, asset)
+            .expect("bind pose registration");
     }
 
     #[test]
@@ -410,8 +411,14 @@ mod tests {
 
         assert_eq!(poses.get(first).unwrap().local_transforms()[0][3][0], 5.0);
         assert_eq!(poses.get(second).unwrap().local_transforms()[0][3][0], 7.5);
-        assert_eq!(animations.get(first).unwrap().playback().time_seconds(), 0.5);
-        assert_eq!(animations.get(second).unwrap().playback().time_seconds(), 0.75);
+        assert_eq!(
+            animations.get(first).unwrap().playback().time_seconds(),
+            0.5
+        );
+        assert_eq!(
+            animations.get(second).unwrap().playback().time_seconds(),
+            0.75
+        );
     }
 
     #[test]
@@ -425,12 +432,20 @@ mod tests {
         animations.set_looping(entity, true).unwrap();
         animations.play(entity).unwrap();
         animations.update(entity, &asset, &mut poses, 1.25).unwrap();
-        assert_eq!(animations.get(entity).unwrap().playback().time_seconds(), 0.25);
+        assert_eq!(
+            animations.get(entity).unwrap().playback().time_seconds(),
+            0.25
+        );
         animations.seek(entity, &asset, &mut poses, 0.5).unwrap();
         assert_eq!(poses.get(entity).unwrap().local_transforms()[0][3][0], 5.0);
-        animations.switch_clip(entity, &asset, &mut poses, 1).unwrap();
+        animations
+            .switch_clip(entity, &asset, &mut poses, 1)
+            .unwrap();
         assert_eq!(animations.get(entity).unwrap().animation_index(), 1);
-        assert_eq!(animations.get(entity).unwrap().playback().time_seconds(), 0.0);
+        assert_eq!(
+            animations.get(entity).unwrap().playback().time_seconds(),
+            0.0
+        );
         assert_eq!(poses.get(entity).unwrap().local_transforms()[0][3][0], 0.0);
     }
 
