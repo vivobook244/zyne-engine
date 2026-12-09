@@ -18,6 +18,7 @@ mod imported_model_pose;
 mod joint_palette;
 mod mesh_conversion;
 mod scene_assets;
+mod scene_character_animation;
 mod scene_loading;
 mod scene_materials;
 mod scene_physics;
@@ -61,6 +62,7 @@ pub use scene_assets::{
     SceneAssetRuntimeStatus, SceneAssetStatusReport, SceneAssetValidationReport,
     resolve_scene_asset_statuses, validate_scene_asset_references,
 };
+pub use scene_character_animation::{SceneCharacterAnimationData, SceneCharacterAnimationError};
 pub use scene_loading::{LoadedScene, SceneAssetLoadError, load_scene_with_asset_diagnostics};
 pub use scene_materials::{
     ResolvedSceneMaterial, ResolvedSceneTexture, SceneMaterialResolutionIssue,
@@ -70,9 +72,9 @@ pub use scene_materials::{
 };
 pub use scene_physics::ScenePhysicsEngine;
 pub use scene_renderer::{
-    SceneAnimatedModelEngine, SceneAnimationData, SceneAnimationEngine, SceneEngine,
-    SceneMaterialEngine, SceneMaterialRenderer, SceneMeshRenderer, SceneRenderError,
-    SceneTextureEngine,
+    SceneAnimatedModelEngine, SceneAnimationData, SceneAnimationEngine,
+    SceneCharacterAnimationEngine, SceneEngine, SceneMaterialEngine, SceneMaterialRenderer,
+    SceneMeshRenderer, SceneRenderError, SceneTextureEngine,
 };
 
 pub use zyne_assets::AssetRegistry;
