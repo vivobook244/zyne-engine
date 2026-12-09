@@ -409,3 +409,151 @@ fn scene_character_animation_update_rolls_back_all_entities_when_later_entity_fa
     assert_eq!(poses.get(first), Some(&first_pose_before));
     assert_eq!(poses.get(second), Some(&second_pose_before));
 }
+
+#[test]
+fn scene_character_animation_update_prunes_despawned_state_and_preserves_live_entities() {
+    let mut imported = animated_asset();
+    let template = imported.animations[0].clone();
+    imported.animations = (0..5)
+        .map(|index| {
+            let mut animation = template.clone();
+            animation.index = index;
+            animation
+        })
+        .collect();
+
+    let model_id = ResourceId::new();
+    let mesh_id = ResourceId::new();
+    let mut assets = AssetRegistry::new();
+    register_asset(
+        &mut assets,
+        model_id,
+        "Character model",
+        ResourceKind::Model,
+        "models/character.glb",
+    );
+    register_asset(
+        &mut assets,
+        mesh_id,
+        "Character mesh",
+        ResourceKind::Mesh,
+        "meshes/character.mesh",
+    );
+
+    let mut imported_cache = AssetCache::<ImportedAsset>::new(ResourceKind::Model);
+    imported_cache.begin_loading(&assets, model_id).unwrap();
+    imported_cache
+        .complete_loading(&assets, model_id, imported.clone())
+        .unwrap();
+
+    let mut scene = Scene::new("Character animation lifecycle").unwrap();
+    let despawned = scene
+        .spawn_entity("Despawned character", Transform3d::identity())
+        .unwrap();
+    let live = scene
+        .spawn_entity("Live character", Transform3d::identity())
+        .unwrap();
+
+    let mut bindings = ImportedModelBindingRegistry::new();
+    register_instance(despawned, model_id, mesh_id, &imported, &assets, &mut bindings);
+    register_instance(live, model_id, mesh_id, &imported, &assets, &mut bindings);
+
+    let mut poses = ImportedModelPoseRegistry::new();
+    poses.register_bind_pose(despawned, &imported).unwrap();
+    poses.register_bind_pose(live, &imported).unwrap();
+
+    let mut animations = ImportedModelAnimationRegistry::new();
+    animations
+        .register(despawned, &imported, 0, &mut poses)
+        .unwrap();
+    animations
+        .register(live, &imported, 0, &mut poses)
+        .unwrap();
+
+    let mut states = CharacterAnimationStateRegistry::new();
+    for entity in [despawned, live] {
+        states
+            .register(
+                entity,
+                &imported,
+                CharacterAnimationStateConfig::default(),
+                CharacterAnimationClipSet::new(0, 1, 2, 3, 4),
+            )
+            .unwrap();
+    }
+
+    let movement_snapshots = HashMap::from([
+        (
+            despawned,
+            CharacterMovementSnapshot {
+                horizontal_speed: 1.0,
+                grounded: true,
+                vertical_velocity: 0.0,
+                jump_requested: false,
+            },
+        ),
+        (
+            live,
+            CharacterMovementSnapshot {
+                horizontal_speed: 0.0,
+                grounded: true,
+                vertical_velocity: 0.0,
+                jump_requested: false,
+            },
+        ),
+    ]);
+
+    SceneCharacterAnimationData::new(
+        &scene,
+        &bindings,
+        &imported_cache,
+        &mut animations,
+        &mut poses,
+        &mut states,
+        &movement_snapshots,
+    )
+    .update(0.1)
+    .unwrap();
+
+    assert_eq!(
+        states.get(despawned).unwrap().active_state(),
+        Some(zyne_runtime::CharacterAnimationState::Walk)
+    );
+    assert_eq!(
+        states.get(live).unwrap().active_state(),
+        Some(zyne_runtime::CharacterAnimationState::Idle)
+    );
+
+    scene.despawn_entity(despawned);
+    let live_snapshots = HashMap::from([(
+        live,
+        CharacterMovementSnapshot {
+            horizontal_speed: 0.0,
+            grounded: true,
+            vertical_velocity: 0.0,
+            jump_requested: false,
+        },
+    )]);
+
+    SceneCharacterAnimationData::new(
+        &scene,
+        &bindings,
+        &imported_cache,
+        &mut animations,
+        &mut poses,
+        &mut states,
+        &live_snapshots,
+    )
+    .update(0.1)
+    .unwrap();
+
+    assert!(states.get(despawned).is_none());
+    assert!(animations.get(despawned).is_none());
+    assert!(poses.get(despawned).is_none());
+    assert_eq!(
+        states.get(live).unwrap().active_state(),
+        Some(zyne_runtime::CharacterAnimationState::Idle)
+    );
+    assert!(animations.get(live).is_some());
+    assert!(poses.get(live).is_some());
+}
