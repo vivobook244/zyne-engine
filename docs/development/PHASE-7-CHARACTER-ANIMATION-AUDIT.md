@@ -171,3 +171,10 @@ The original Phase 7 acceptance target remains idle, walk, run, and jump/fall tr
 ### 9.4 Next action
 
 Prepare the 7.5 design contract and deterministic CPU test plan against the existing runtime APIs. Keep the existing single-clip controller usable; do not prematurely add an editor, IK, retargeting, motion matching, or a general-purpose physics character controller. Stay on `main` and preserve CI-green-before-next-slice workflow.
+
+
+## Phase 7.5 design contract — 2026-12-09
+
+The implementation contract and deterministic CPU test matrix are now recorded in [PHASE-7-5-CHARACTER-ANIMATION-STATE-MACHINE.md](PHASE-7-5-CHARACTER-ANIMATION-STATE-MACHINE.md). The design preserves the existing per-entity animation controller and pose APIs, defines Idle/Walk/Run/Jump/Fall resolution from caller-owned movement snapshots, and explicitly defers cross-fade and movement/physics ownership.
+
+**Current status: design only; implementation not started and Phase 7.5 is not accepted.** Next: 7.5.1 pure state model, validated configuration, and deterministic CPU tests.
