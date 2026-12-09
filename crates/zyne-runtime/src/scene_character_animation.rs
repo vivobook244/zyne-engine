@@ -81,7 +81,10 @@ impl<'a> SceneCharacterAnimationData<'a> {
     /// controller/pose. Ordinary animated entities without a state entry continue
     /// to use their existing controller unchanged.
     ///
-    /// Stale state entries are pruned after the animation update succeeds.
+    /// The complete frame update is transactional: controller, pose, and state
+    /// registries are staged independently and committed only after every
+    /// state transition and playback update succeeds. Stale entries are pruned
+    /// as part of that successful commit.
     ///
     /// # Errors
     ///
@@ -90,8 +93,14 @@ impl<'a> SceneCharacterAnimationData<'a> {
     pub fn update(&mut self, delta_seconds: f32) -> Result<(), SceneCharacterAnimationError> {
         let live_entities = self.scene.entity_ids();
 
+        // Stage every mutable animation owner so a failure for any entity or
+        // during playback advancement cannot leave a partially updated frame.
+        let mut staged_animations = self.animations.clone();
+        let mut staged_poses = self.poses.clone();
+        let mut staged_states = self.states.clone();
+
         for entity_id in &live_entities {
-            if self.states.get(*entity_id).is_none() {
+            if staged_states.get(*entity_id).is_none() {
                 continue;
             }
 
@@ -113,9 +122,9 @@ impl<'a> SceneCharacterAnimationData<'a> {
                 })?;
 
             apply_character_animation_state(
-                self.states,
-                self.animations,
-                self.poses,
+                &mut staged_states,
+                &mut staged_animations,
+                &mut staged_poses,
                 *entity_id,
                 asset,
                 movement,
@@ -126,7 +135,7 @@ impl<'a> SceneCharacterAnimationData<'a> {
         let assets_by_entity = live_entities
             .iter()
             .filter_map(|entity_id| {
-                self.animations.get(*entity_id)?;
+                staged_animations.get(*entity_id)?;
                 let binding = self.bindings.get(*entity_id)?;
                 let asset = self.imported_asset_cache.get(binding.model_resource_id())?;
                 Some((*entity_id, asset))
@@ -134,10 +143,19 @@ impl<'a> SceneCharacterAnimationData<'a> {
             .collect::<Vec<_>>();
 
         self.animations
-            .update_all(&live_entities, &assets_by_entity, self.poses, delta_seconds)
+            .update_all(
+                &live_entities,
+                &assets_by_entity,
+                &mut staged_poses,
+                delta_seconds,
+            )
             .map_err(SceneCharacterAnimationError::Animation)?;
 
-        self.states.retain_entities(&live_entities);
+        staged_states.retain_entities(&live_entities);
+
+        *self.animations = staged_animations;
+        *self.poses = staged_poses;
+        *self.states = staged_states;
         Ok(())
     }
 }
