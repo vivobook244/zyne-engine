@@ -62,6 +62,7 @@ pub fn apply_character_animation_state(
         ))?;
     let target_animation = entry.clips().animation_index(target_state);
 
+    let state_changed = entry.active_state() != Some(target_state);
     let needs_switch = match animations.get(entity_id) {
         Some(controller) => controller.animation_index() != target_animation,
         None => true,
@@ -70,6 +71,15 @@ pub fn apply_character_animation_state(
     if needs_switch {
         animations
             .switch_clip(entity_id, asset, poses, target_animation)
+            .map_err(CharacterAnimationIntegrationError::Animation)?;
+    }
+
+    // Character state transitions represent active movement, so the newly
+    // selected clip must begin playing. Repeated updates for the same state
+    // intentionally preserve an explicit pause from the owning application.
+    if state_changed || needs_switch {
+        animations
+            .play(entity_id)
             .map_err(CharacterAnimationIntegrationError::Animation)?;
     }
 
@@ -205,6 +215,7 @@ mod tests {
             Some(CharacterAnimationState::Idle)
         );
         assert_eq!(animations.get(entity).unwrap().animation_index(), 0);
+        assert!(animations.get(entity).unwrap().playback().is_playing());
 
         assert_eq!(
             apply_character_animation_state(
@@ -222,6 +233,7 @@ mod tests {
             Some(CharacterAnimationState::Walk)
         );
         assert_eq!(animations.get(entity).unwrap().animation_index(), 1);
+        assert!(animations.get(entity).unwrap().playback().is_playing());
         assert_eq!(
             animations.get(entity).unwrap().playback().time_seconds(),
             0.0
@@ -243,7 +255,7 @@ mod tests {
             movement(1.0, true, 0.0),
         )
         .unwrap();
-        animations.play(entity).unwrap();
+        assert!(animations.get(entity).unwrap().playback().is_playing());
         animations.update(entity, &asset, &mut poses, 0.25).unwrap();
         let playback_before = *animations.get(entity).unwrap().playback();
 
