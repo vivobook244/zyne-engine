@@ -221,7 +221,7 @@ Phase 7 as a whole remains partial. The roadmap does not yet define a subsequent
 
 Phase 7.1 hierarchy core, 7.2.1–7.2.7 skeletal asset import, 7.3.1–7.3.3 CPU animation runtime, and the recorded 7.4 GPU skinning/renderer integration checkpoints are accepted. The Fox showcase physical-GPU acceptance is recorded at 7.4.4.4: the user confirmed Survey, Walk, and Run playback on Intel UHD Graphics 770 through Vulkan and reviewed distinct skinned poses, texture, and directional ground shadows. See [Phase 7.4 tracker](development/PHASE-7-4-GPU-SKELETAL-SKINNING.md).
 
-### 7.5 — Character Animation State Machine: DESIGN CONTRACT RECORDED; NOT IMPLEMENTED
+### 7.5 — Character Animation State Machine: DESIGN RECORDED; 7.5.1 IMPLEMENTED, VALIDATION PENDING
 
 Design contract and deterministic CPU test plan: [Phase 7.5 — Character Animation State Machine](development/PHASE-7-5-CHARACTER-ANIMATION-STATE-MACHINE.md).
 
@@ -229,7 +229,7 @@ The contract defines five target states (`Idle`, `Walk`, `Run`, `Jump`, `Fall`),
 
 Cross-fade is deferred until a safe two-pose blending contract exists; arbitrary affine matrices must not be interpolated or silently decomposed. The bundled Fox has Survey, Walk, and Run only, so Jump/Fall visual acceptance requires a separate suitable attributed asset.
 
-Implementation has not started. The next slice is **7.5.1 — State model and validated configuration**, followed by CI-gated implementation slices.
+**7.5.1 implementation checkpoint (2026-12-09):** Added the renderer-neutral five-state model, immutable caller movement snapshot, validated configurable speed thresholds, typed validation errors, pure deterministic resolver, and CPU tests in `zyne-runtime`. Public exports are available through the runtime facade. Commits: `ee9b105` and `29d818f`. CI #1134 is queued; 7.5.1 remains unaccepted pending CI and user-local validation. Next after green validation: 7.5.2 per-entity state registry.
 
 The original Phase 7 acceptance target remains idle, walk, run, and jump/fall transitions. Design 7.5 around the existing renderer-neutral pose/controller APIs; define deterministic transition semantics, bounded cross-fades, interruption/reversal policy, and testable state inputs before implementation. The bundled Fox has Survey, Walk, and Run clips only, so Jump/Fall need a suitable animation source or must remain explicitly unvalidated until one is provided.
 
