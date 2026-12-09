@@ -270,6 +270,23 @@ mod tests {
         .unwrap();
 
         assert_eq!(*animations.get(entity).unwrap().playback(), playback_before);
+
+        // An explicit application pause must survive repeated updates while
+        // the resolved character state remains unchanged.
+        animations.pause(entity).unwrap();
+        let paused_playback = *animations.get(entity).unwrap().playback();
+        apply_character_animation_state(
+            &mut states,
+            &mut animations,
+            &mut poses,
+            entity,
+            &asset,
+            movement(1.5, true, 0.0),
+        )
+        .unwrap();
+
+        assert_eq!(*animations.get(entity).unwrap().playback(), paused_playback);
+        assert!(!animations.get(entity).unwrap().playback().is_playing());
     }
 
     #[test]
