@@ -25,7 +25,13 @@ impl CharacterAnimationClipSet {
     /// Creates a complete state-to-clip mapping using source animation indices.
     #[must_use]
     pub const fn new(idle: usize, walk: usize, run: usize, jump: usize, fall: usize) -> Self {
-        Self { idle, walk, run, jump, fall }
+        Self {
+            idle,
+            walk,
+            run,
+            jump,
+            fall,
+        }
     }
 
     /// Returns the source animation index assigned to a state.
@@ -125,7 +131,11 @@ impl CharacterAnimationStateRegistry {
             });
         }
 
-        let available: HashSet<_> = asset.animations.iter().map(|animation| animation.index).collect();
+        let available: HashSet<_> = asset
+            .animations
+            .iter()
+            .map(|animation| animation.index)
+            .collect();
         for state in [
             CharacterAnimationState::Idle,
             CharacterAnimationState::Walk,
@@ -201,17 +211,15 @@ impl CharacterAnimationStateRegistry {
     }
 
     /// Removes and returns an entity's state entry.
-    pub fn remove(
-        &mut self,
-        entity_id: SceneEntityId,
-    ) -> Option<CharacterAnimationStateEntry> {
+    pub fn remove(&mut self, entity_id: SceneEntityId) -> Option<CharacterAnimationStateEntry> {
         self.by_entity.remove(&entity_id)
     }
 
     /// Removes entries for entities that are no longer live in the scene.
     pub fn retain_entities(&mut self, live_entities: &[SceneEntityId]) {
         let live: HashSet<_> = live_entities.iter().copied().collect();
-        self.by_entity.retain(|entity_id, _| live.contains(entity_id));
+        self.by_entity
+            .retain(|entity_id, _| live.contains(entity_id));
     }
 
     /// Returns the number of registered character state entries.
@@ -271,16 +279,36 @@ mod tests {
         let entity = SceneEntityId::new();
         let mut registry = CharacterAnimationStateRegistry::new();
         registry
-            .register(entity, &asset(), CharacterAnimationStateConfig::default(), clips())
+            .register(
+                entity,
+                &asset(),
+                CharacterAnimationStateConfig::default(),
+                clips(),
+            )
             .unwrap();
 
         let entry = registry.get(entity).unwrap();
         assert_eq!(entry.active_state(), None);
-        assert_eq!(entry.clips().animation_index(CharacterAnimationState::Idle), 0);
-        assert_eq!(entry.clips().animation_index(CharacterAnimationState::Walk), 1);
-        assert_eq!(entry.clips().animation_index(CharacterAnimationState::Run), 2);
-        assert_eq!(entry.clips().animation_index(CharacterAnimationState::Jump), 3);
-        assert_eq!(entry.clips().animation_index(CharacterAnimationState::Fall), 4);
+        assert_eq!(
+            entry.clips().animation_index(CharacterAnimationState::Idle),
+            0
+        );
+        assert_eq!(
+            entry.clips().animation_index(CharacterAnimationState::Walk),
+            1
+        );
+        assert_eq!(
+            entry.clips().animation_index(CharacterAnimationState::Run),
+            2
+        );
+        assert_eq!(
+            entry.clips().animation_index(CharacterAnimationState::Jump),
+            3
+        );
+        assert_eq!(
+            entry.clips().animation_index(CharacterAnimationState::Fall),
+            4
+        );
     }
 
     #[test]
@@ -290,7 +318,12 @@ mod tests {
         let incomplete = CharacterAnimationClipSet::new(0, 1, 2, 3, 99);
 
         assert_eq!(
-            registry.register(entity, &asset(), CharacterAnimationStateConfig::default(), incomplete),
+            registry.register(
+                entity,
+                &asset(),
+                CharacterAnimationStateConfig::default(),
+                incomplete
+            ),
             Err(CharacterAnimationStateRegistryError::AnimationNotFound {
                 animation_index: 99
             })
@@ -303,11 +336,21 @@ mod tests {
         let entity = SceneEntityId::new();
         let mut registry = CharacterAnimationStateRegistry::new();
         registry
-            .register(entity, &asset(), CharacterAnimationStateConfig::default(), clips())
+            .register(
+                entity,
+                &asset(),
+                CharacterAnimationStateConfig::default(),
+                clips(),
+            )
             .unwrap();
 
         assert_eq!(
-            registry.register(entity, &asset(), CharacterAnimationStateConfig::default(), clips()),
+            registry.register(
+                entity,
+                &asset(),
+                CharacterAnimationStateConfig::default(),
+                clips()
+            ),
             Err(CharacterAnimationStateRegistryError::EntityAlreadyRegistered {
                 entity_id: entity
             })
@@ -321,13 +364,23 @@ mod tests {
         let entity = SceneEntityId::new();
         let mut registry = CharacterAnimationStateRegistry::new();
         registry
-            .register(entity, &asset(), CharacterAnimationStateConfig::default(), clips())
+            .register(
+                entity,
+                &asset(),
+                CharacterAnimationStateConfig::default(),
+                clips(),
+            )
             .unwrap();
 
-        assert_eq!(registry.resolve(entity, movement(4.0)), Ok(CharacterAnimationState::Run));
+        assert_eq!(
+            registry.resolve(entity, movement(4.0)),
+            Ok(CharacterAnimationState::Run)
+        );
         assert_eq!(registry.get(entity).unwrap().active_state(), None);
 
-        registry.commit_state(entity, CharacterAnimationState::Run).unwrap();
+        registry
+            .commit_state(entity, CharacterAnimationState::Run)
+            .unwrap();
         assert_eq!(
             registry.get(entity).unwrap().active_state(),
             Some(CharacterAnimationState::Run)
@@ -339,9 +392,16 @@ mod tests {
         let entity = SceneEntityId::new();
         let mut registry = CharacterAnimationStateRegistry::new();
         registry
-            .register(entity, &asset(), CharacterAnimationStateConfig::default(), clips())
+            .register(
+                entity,
+                &asset(),
+                CharacterAnimationStateConfig::default(),
+                clips(),
+            )
             .unwrap();
-        registry.commit_state(entity, CharacterAnimationState::Walk).unwrap();
+        registry
+            .commit_state(entity, CharacterAnimationState::Walk)
+            .unwrap();
 
         assert!(matches!(
             registry.resolve(entity, movement(f32::NAN)),
@@ -359,7 +419,12 @@ mod tests {
         let second = SceneEntityId::new();
         let mut registry = CharacterAnimationStateRegistry::new();
         registry
-            .register(first, &asset(), CharacterAnimationStateConfig::default(), clips())
+            .register(
+                first,
+                &asset(),
+                CharacterAnimationStateConfig::default(),
+                clips(),
+            )
             .unwrap();
         registry
             .register(
@@ -370,8 +435,12 @@ mod tests {
             )
             .unwrap();
 
-        registry.commit_state(first, CharacterAnimationState::Walk).unwrap();
-        registry.commit_state(second, CharacterAnimationState::Run).unwrap();
+        registry
+            .commit_state(first, CharacterAnimationState::Walk)
+            .unwrap();
+        registry
+            .commit_state(second, CharacterAnimationState::Run)
+            .unwrap();
 
         assert_eq!(
             registry.get(first).unwrap().active_state(),
@@ -382,7 +451,11 @@ mod tests {
             Some(CharacterAnimationState::Run)
         );
         assert_eq!(
-            registry.get(second).unwrap().clips().animation_index(CharacterAnimationState::Idle),
+            registry
+                .get(second)
+                .unwrap()
+                .clips()
+                .animation_index(CharacterAnimationState::Idle),
             4
         );
     }
@@ -394,7 +467,12 @@ mod tests {
         let mut registry = CharacterAnimationStateRegistry::new();
         for entity in [first, second] {
             registry
-                .register(entity, &asset(), CharacterAnimationStateConfig::default(), clips())
+                .register(
+                    entity,
+                    &asset(),
+                    CharacterAnimationStateConfig::default(),
+                    clips(),
+                )
                 .unwrap();
         }
 
@@ -411,9 +489,7 @@ mod tests {
         let registry = CharacterAnimationStateRegistry::new();
         assert_eq!(
             registry.resolve(entity, movement(0.0)),
-            Err(CharacterAnimationStateRegistryError::EntityNotRegistered {
-                entity_id: entity
-            })
+            Err(CharacterAnimationStateRegistryError::EntityNotRegistered { entity_id: entity })
         );
     }
 }
