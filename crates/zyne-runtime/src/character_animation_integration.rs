@@ -6,9 +6,9 @@ use zyne_assets::ImportedAsset;
 use zyne_scene::SceneEntityId;
 
 use crate::{
-    CharacterAnimationState, CharacterAnimationStateRegistry,
-    CharacterAnimationStateRegistryError, CharacterMovementSnapshot,
-    ImportedModelAnimationError, ImportedModelAnimationRegistry, ImportedModelPoseRegistry,
+    CharacterAnimationState, CharacterAnimationStateRegistry, CharacterAnimationStateRegistryError,
+    CharacterMovementSnapshot, ImportedModelAnimationError, ImportedModelAnimationRegistry,
+    ImportedModelPoseRegistry,
 };
 
 /// Errors returned while applying a resolved character animation state.
@@ -22,7 +22,10 @@ pub enum CharacterAnimationIntegrationError {
 
 impl fmt::Display for CharacterAnimationIntegrationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "character animation integration failed: {self:?}")
+        write!(
+            formatter,
+            "character animation integration failed: {self:?}"
+        )
     }
 }
 
@@ -80,17 +83,16 @@ pub fn apply_character_animation_state(
 #[cfg(test)]
 mod tests {
     use zyne_assets::{
-        AnimationInterpolation, AnimationTargetPath, ImportedAnimation,
-        ImportedAnimationChannel, ImportedAnimationOutputs, ImportedAsset, ImportedNode,
-        ImportedVector3Keyframe,
+        AnimationInterpolation, AnimationTargetPath, ImportedAnimation, ImportedAnimationChannel,
+        ImportedAnimationOutputs, ImportedAsset, ImportedNode, ImportedVector3Keyframe,
     };
     use zyne_scene::SceneEntityId;
 
     use super::{CharacterAnimationIntegrationError, apply_character_animation_state};
     use crate::{
         CharacterAnimationClipSet, CharacterAnimationState, CharacterAnimationStateConfig,
-        CharacterAnimationStateRegistry, CharacterMovementSnapshot,
-        ImportedModelAnimationRegistry, ImportedModelPoseRegistry,
+        CharacterAnimationStateRegistry, CharacterMovementSnapshot, ImportedModelAnimationRegistry,
+        ImportedModelPoseRegistry,
     };
 
     fn identity_node() -> ImportedNode {
@@ -198,7 +200,10 @@ mod tests {
             ),
             Ok(CharacterAnimationState::Idle)
         );
-        assert_eq!(states.get(entity).unwrap().active_state(), Some(CharacterAnimationState::Idle));
+        assert_eq!(
+            states.get(entity).unwrap().active_state(),
+            Some(CharacterAnimationState::Idle)
+        );
         assert_eq!(animations.get(entity).unwrap().animation_index(), 0);
 
         assert_eq!(
@@ -212,9 +217,15 @@ mod tests {
             ),
             Ok(CharacterAnimationState::Walk)
         );
-        assert_eq!(states.get(entity).unwrap().active_state(), Some(CharacterAnimationState::Walk));
+        assert_eq!(
+            states.get(entity).unwrap().active_state(),
+            Some(CharacterAnimationState::Walk)
+        );
         assert_eq!(animations.get(entity).unwrap().animation_index(), 1);
-        assert_eq!(animations.get(entity).unwrap().playback().time_seconds(), 0.0);
+        assert_eq!(
+            animations.get(entity).unwrap().playback().time_seconds(),
+            0.0
+        );
     }
 
     #[test]
