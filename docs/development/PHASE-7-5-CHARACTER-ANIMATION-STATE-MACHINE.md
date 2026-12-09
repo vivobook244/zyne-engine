@@ -1,6 +1,6 @@
 # Phase 7.5 — Character Animation State Machine
 
-**Status:** DESIGN CONTRACT — NOT IMPLEMENTED / NOT ACCEPTED  
+**Status:** 7.5.1 IMPLEMENTED — CI VALIDATION PENDING / NOT ACCEPTED  
 **Date:** 2026-12-09  
 **Repository:** `vivobook244/zyne-engine` · **Branch:** `main`
 
@@ -149,3 +149,18 @@ Cross-fade is explicitly deferred from the first implementation. Current pose ev
 - Cross-fade / pose blending.
 - IK, retargeting, motion matching, root-motion extraction, animation graph editor, or gameplay scripting UI.
 - Replacing or breaking the existing `ImportedModelAnimationController` API.
+
+
+## 7.5.1 implementation checkpoint — 2026-12-09
+
+Implemented in `crates/zyne-runtime/src/character_animation_state.rs` and exported from the runtime facade.
+
+- Added the five-state enum: Idle, Walk, Run, Jump, and Fall.
+- Added immutable caller-owned movement snapshots.
+- Added validated configurable walk/run thresholds with defaults 0.1 and 3.0 world units/second.
+- Added typed errors for invalid thresholds and movement values.
+- Added a pure deterministic resolver with airborne and grounded-jump priority exactly as specified above.
+- Added CPU unit tests for default/custom thresholds, invalid configurations and inputs, exact threshold boundaries, airborne priority, grounded jump requests, decreasing locomotion speed, and deterministic repeated sequences.
+- No controller, pose, registry, physics, renderer, or GPU integration was added in this slice.
+
+Implementation commits: `ee9b105` (module and tests), `29d818f` (public exports). CI #1134 is queued at the time of this checkpoint. Acceptance remains pending CI and user-local validation; 7.5.1 is not yet marked accepted.
