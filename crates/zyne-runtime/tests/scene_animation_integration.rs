@@ -455,7 +455,14 @@ fn scene_character_animation_update_prunes_despawned_state_and_preserves_live_en
         .unwrap();
 
     let mut bindings = ImportedModelBindingRegistry::new();
-    register_instance(despawned, model_id, mesh_id, &imported, &assets, &mut bindings);
+    register_instance(
+        despawned,
+        model_id,
+        mesh_id,
+        &imported,
+        &assets,
+        &mut bindings,
+    );
     register_instance(live, model_id, mesh_id, &imported, &assets, &mut bindings);
 
     let mut poses = ImportedModelPoseRegistry::new();
@@ -466,9 +473,7 @@ fn scene_character_animation_update_prunes_despawned_state_and_preserves_live_en
     animations
         .register(despawned, &imported, 0, &mut poses)
         .unwrap();
-    animations
-        .register(live, &imported, 0, &mut poses)
-        .unwrap();
+    animations.register(live, &imported, 0, &mut poses).unwrap();
 
     let mut states = CharacterAnimationStateRegistry::new();
     for entity in [despawned, live] {
