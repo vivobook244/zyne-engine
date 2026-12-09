@@ -1,6 +1,6 @@
 # Phase 7.5 — Character Animation State Machine
 
-**Status:** 7.5.1–7.5.4 ACCEPTED — 7.5.5 IN PROGRESS  
+**Status:** PHASE 7.5 ACCEPTED — 2026-12-09  
 **Date:** 2026-12-09  
 **Repository:** `vivobook244/zyne-engine` · **Branch:** `main`
 
@@ -188,15 +188,25 @@ The state-machine implementation and runtime integration slices are accepted thr
 
 **7.5.1, 7.5.2, 7.5.3, and 7.5.4 are ACCEPTED.**
 
-## 7.5.5 — Regression & Acceptance (NEXT)
+## 7.5.5 — Regression & Acceptance: ACCEPTED (2026-12-09)
 
-Run a final acceptance audit against the full 7.5 contract:
-1. Review the complete state/input/configuration and transition-priority matrix against implementation and tests.
-2. Review explicit five-state clip mapping, invalid/missing clip handling, entity isolation, despawn cleanup, and failure rollback.
-3. Verify controller semantics: state changes start the selected clip; same-state updates neither restart playback nor override an explicit pause.
-4. Verify frame-level transactionality across multiple entities and playback-update failures.
-5. Confirm no movement/physics ownership or renderer/GPU dependency has leaked into the state-machine layer.
-6. Run the complete local and CI gates. Keep GPU-only tests explicitly identified as ignored or separately executed.
-7. Record the Jump/Fall asset limitation honestly. Full five-state visual acceptance remains pending a suitable attributed asset containing Jump and Fall clips; do not treat the Fox's Survey/Walk/Run clips as evidence for those visuals.
+The final acceptance audit is complete at commit `dc6f28818f022866b1134879f5a45031a2ce8588` (`dc6f288`).
 
-Do not mark 7.5.5 or full Phase 7.5 accepted until this audit and its required validation are complete. Cross-fade remains an explicit non-goal.
+- Audited the state/configuration/transition matrix, explicit five-state clip mappings, missing-clip validation, entity isolation, despawn cleanup, controller pause/playback semantics, and transactional failure behavior.
+- Added runtime integration regression `scene_character_animation_update_prunes_despawned_state_and_preserves_live_entities`. It verifies despawned character state/controller/pose are pruned while a live entity remains intact.
+- Existing multi-entity rollback regression verifies a later-entity failure does not partially commit the frame.
+- No movement/physics ownership or renderer/GPU dependency was introduced into the state-machine layer.
+- CI #1170 succeeded on Ubuntu, Windows, and Mesa lavapipe GPU regression jobs ([run](https://github.com/vivobook244/zyne-engine/actions/runs/48283932188)).
+- User-confirmed Kali validation at `dc6f288`: `cargo fmt --all -- --check`, strict locked Clippy, locked workspace tests, locked workspace check, and `git diff --check` all passed. Working tree is clean at `main...origin/main`.
+- Local test summary: assets 67; core 25; graphics 69 passed / 2 ignored; math 23; physics 21; platform 4; runtime 152; Fox asset integration 1; animated glTF acceptance 1 passed / 1 ignored; runtime smoke 1; scene animation integration 4; scene 47. **415 passed, 0 failed, 3 ignored**; all doc tests passed.
+- The two existing Cargo workspace warnings for unused `authors` and `repository` fields remain non-failing.
+
+### Remaining content/visual limitation
+
+The bundled Fox asset contains Survey, Walk, and Run only. Jump/Fall state resolution and clip selection are covered by CPU/runtime tests using explicit mappings, but Jump/Fall visual behavior has **not** been visually accepted against an asset containing those clips. This is an asset/visual-validation limitation, not a claim of complete five-state visual acceptance. Cross-fade remains deferred until a matrix-safe pose-blending contract exists.
+
+**7.5.1, 7.5.2, 7.5.3, 7.5.4, and 7.5.5 are ACCEPTED. Phase 7.5 is complete.**
+
+## Next phase
+
+Phase 7.6 — Controllable Character Showcase remains unaccepted and is the next defined Phase 7 scope. It must connect player input/movement facts to the state machine without implying that a full character controller, gravity, or jumping physics already exists.
