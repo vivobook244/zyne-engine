@@ -28,7 +28,10 @@ pub enum SceneCharacterAnimationError {
 
 impl fmt::Display for SceneCharacterAnimationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "scene character animation update failed: {self:?}")
+        write!(
+            formatter,
+            "scene character animation update failed: {self:?}"
+        )
     }
 }
 
@@ -92,13 +95,11 @@ impl<'a> SceneCharacterAnimationData<'a> {
                 continue;
             }
 
-            let movement = self
-                .movement_snapshots
-                .get(entity_id)
-                .copied()
-                .ok_or(SceneCharacterAnimationError::MissingMovementSnapshot {
+            let movement = self.movement_snapshots.get(entity_id).copied().ok_or(
+                SceneCharacterAnimationError::MissingMovementSnapshot {
                     entity_id: *entity_id,
-                })?;
+                },
+            )?;
             let binding = self.bindings.get(*entity_id).ok_or(
                 SceneCharacterAnimationError::MissingModelBinding {
                     entity_id: *entity_id,
@@ -133,12 +134,7 @@ impl<'a> SceneCharacterAnimationData<'a> {
             .collect::<Vec<_>>();
 
         self.animations
-            .update_all(
-                &live_entities,
-                &assets_by_entity,
-                self.poses,
-                delta_seconds,
-            )
+            .update_all(&live_entities, &assets_by_entity, self.poses, delta_seconds)
             .map_err(SceneCharacterAnimationError::Animation)?;
 
         self.states.retain_entities(&live_entities);
