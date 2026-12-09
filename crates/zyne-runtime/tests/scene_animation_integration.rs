@@ -360,4 +360,51 @@ fn scene_character_animation_update_rolls_back_all_entities_when_later_entity_fa
     assert_eq!(animations.get(second), Some(&second_controller_before));
     assert_eq!(poses.get(first), Some(&first_pose_before));
     assert_eq!(poses.get(second), Some(&second_pose_before));
+
+    // Both state transitions succeed in the staged registries, but playback
+    // advancement fails. The original state, controllers, and poses must still
+    // remain untouched.
+    let complete_snapshots = HashMap::from([
+        (
+            first,
+            CharacterMovementSnapshot {
+                horizontal_speed: 1.0,
+                grounded: true,
+                vertical_velocity: 0.0,
+                jump_requested: false,
+            },
+        ),
+        (
+            second,
+            CharacterMovementSnapshot {
+                horizontal_speed: 0.0,
+                grounded: true,
+                vertical_velocity: 0.0,
+                jump_requested: false,
+            },
+        ),
+    ]);
+    let result = SceneCharacterAnimationData::new(
+        &scene,
+        &bindings,
+        &imported_cache,
+        &mut animations,
+        &mut poses,
+        &mut states,
+        &complete_snapshots,
+    )
+    .update(f32::NAN);
+
+    assert!(matches!(
+        result,
+        Err(SceneCharacterAnimationError::Animation(
+            zyne_runtime::ImportedModelAnimationError::Playback(_)
+        ))
+    ));
+    assert_eq!(states.get(first).unwrap().active_state(), None);
+    assert_eq!(states.get(second).unwrap().active_state(), None);
+    assert_eq!(animations.get(first), Some(&first_controller_before));
+    assert_eq!(animations.get(second), Some(&second_controller_before));
+    assert_eq!(poses.get(first), Some(&first_pose_before));
+    assert_eq!(poses.get(second), Some(&second_pose_before));
 }
