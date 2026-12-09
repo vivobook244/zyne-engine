@@ -19,7 +19,8 @@ use zyne_scene::{Scene, SceneEntityId};
 use crate::{
     ImportedModelAnimationError, ImportedModelAnimationRegistry, ImportedModelBindingRegistry,
     ImportedModelDrawResolutionError, ImportedModelInstanceBinding, ImportedModelPoseRegistry,
-    SceneMaterialResolutionIssue, SceneTextureResolutionIssue,
+    SceneCharacterAnimationData, SceneCharacterAnimationError, SceneMaterialResolutionIssue,
+    SceneTextureResolutionIssue,
 };
 
 /// Engine contract for applications that render a live ECS scene.
@@ -133,6 +134,28 @@ pub trait SceneAnimatedModelEngine: SceneAnimationEngine + SceneTextureEngine {
 
     /// Returns the latest evaluated local-pose snapshot for each bound entity.
     fn imported_model_poses(&self) -> &ImportedModelPoseRegistry;
+}
+
+/// Engine contract for runtime-managed character state selection and animation playback.
+///
+/// The engine owns character movement and supplies one immutable movement
+/// snapshot per live state-controlled entity for each variable update.
+pub trait SceneCharacterAnimationEngine: SceneAnimatedModelEngine {
+    /// Returns disjoint borrowed access to character animation runtime resources.
+    fn scene_character_animation_data(&mut self) -> SceneCharacterAnimationData<'_>;
+
+    /// Applies movement snapshots to character states, then advances animation playback.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when a state-controlled entity lacks movement/model data,
+    /// a configured clip/controller is unavailable, or pose/playback evaluation fails.
+    fn update_scene_character_animations(
+        &mut self,
+        delta_seconds: f32,
+    ) -> Result<(), SceneCharacterAnimationError> {
+        self.scene_character_animation_data().update(delta_seconds)
+    }
 }
 
 /// GPU allocation paired with the CPU asset revision used to create it.
