@@ -26,26 +26,73 @@ impl CharacterMovementConfig {
     ///
     /// Returns an error for non-finite or non-positive values, or when run
     /// speed is lower than walk speed.
-    pub fn new(walk_speed: f32, run_speed: f32, jump_impulse: f32, gravity: f32, ground_probe_distance: f32) -> Result<Self, CharacterMovementError> {
-        let values = [walk_speed, run_speed, jump_impulse, gravity, ground_probe_distance];
+    pub fn new(
+        walk_speed: f32,
+        run_speed: f32,
+        jump_impulse: f32,
+        gravity: f32,
+        ground_probe_distance: f32,
+    ) -> Result<Self, CharacterMovementError> {
+        let values = [
+            walk_speed,
+            run_speed,
+            jump_impulse,
+            gravity,
+            ground_probe_distance,
+        ];
         if !values.iter().all(|value| value.is_finite())
-            || walk_speed <= 0.0 || run_speed < walk_speed
-            || jump_impulse <= 0.0 || gravity <= 0.0 || ground_probe_distance <= 0.0 {
+            || walk_speed <= 0.0
+            || run_speed < walk_speed
+            || jump_impulse <= 0.0
+            || gravity <= 0.0
+            || ground_probe_distance <= 0.0
+        {
             return Err(CharacterMovementError::InvalidConfiguration);
         }
-        Ok(Self { walk_speed, run_speed, jump_impulse, gravity, ground_probe_distance })
+        Ok(Self {
+            walk_speed,
+            run_speed,
+            jump_impulse,
+            gravity,
+            ground_probe_distance,
+        })
     }
 
-    #[must_use] pub const fn walk_speed(self) -> f32 { self.walk_speed }
-    #[must_use] pub const fn run_speed(self) -> f32 { self.run_speed }
-    #[must_use] pub const fn jump_impulse(self) -> f32 { self.jump_impulse }
-    #[must_use] pub const fn gravity(self) -> f32 { self.gravity }
-    #[must_use] pub const fn ground_probe_distance(self) -> f32 { self.ground_probe_distance }
+    #[must_use]
+    pub const fn walk_speed(self) -> f32 {
+        self.walk_speed
+    }
+
+    #[must_use]
+    pub const fn run_speed(self) -> f32 {
+        self.run_speed
+    }
+
+    #[must_use]
+    pub const fn jump_impulse(self) -> f32 {
+        self.jump_impulse
+    }
+
+    #[must_use]
+    pub const fn gravity(self) -> f32 {
+        self.gravity
+    }
+
+    #[must_use]
+    pub const fn ground_probe_distance(self) -> f32 {
+        self.ground_probe_distance
+    }
 }
 
 impl Default for CharacterMovementConfig {
     fn default() -> Self {
-        Self { walk_speed: 2.0, run_speed: 5.0, jump_impulse: 5.0, gravity: 9.81, ground_probe_distance: 0.025 }
+        Self {
+            walk_speed: 2.0,
+            run_speed: 5.0,
+            jump_impulse: 5.0,
+            gravity: 9.81,
+            ground_probe_distance: 0.025,
+        }
     }
 }
 
@@ -65,6 +112,7 @@ impl fmt::Display for CharacterMovementError {
         write!(formatter, "character movement failed: {self:?}")
     }
 }
+
 impl std::error::Error for CharacterMovementError {}
 
 /// Stateful character locomotion and vertical movement, advanced on fixed ticks.
@@ -77,16 +125,33 @@ pub struct CharacterMovementController {
 
 impl CharacterMovementController {
     #[must_use]
-    pub fn new() -> Self { Self::with_config(CharacterMovementConfig::default()) }
+    pub fn new() -> Self {
+        Self::with_config(CharacterMovementConfig::default())
+    }
 
     #[must_use]
     pub const fn with_config(config: CharacterMovementConfig) -> Self {
-        Self { config, vertical_velocity: 0.0, grounded: false }
+        Self {
+            config,
+            vertical_velocity: 0.0,
+            grounded: false,
+        }
     }
 
-    #[must_use] pub const fn vertical_velocity(&self) -> f32 { self.vertical_velocity }
-    #[must_use] pub const fn is_grounded(&self) -> bool { self.grounded }
-    #[must_use] pub const fn config(&self) -> CharacterMovementConfig { self.config }
+    #[must_use]
+    pub const fn vertical_velocity(&self) -> f32 {
+        self.vertical_velocity
+    }
+
+    #[must_use]
+    pub const fn is_grounded(&self) -> bool {
+        self.grounded
+    }
+
+    #[must_use]
+    pub const fn config(&self) -> CharacterMovementConfig {
+        self.config
+    }
 
     /// Advances one character using input and caller-provided world-space camera basis.
     ///
@@ -111,31 +176,65 @@ impl CharacterMovementController {
         if !delta_seconds.is_finite() || delta_seconds <= 0.0 {
             return Err(CharacterMovementError::InvalidDeltaTime);
         }
-        if !forward.iter().chain(right.iter()).all(|value| value.is_finite()) {
+        if !forward
+            .iter()
+            .chain(right.iter())
+            .all(|value| value.is_finite())
+        {
             return Err(CharacterMovementError::InvalidMovementBasis);
         }
-        let forward = horizontal_unit(forward).ok_or(CharacterMovementError::InvalidMovementBasis)?;
-        let right = horizontal_unit(right).ok_or(CharacterMovementError::InvalidMovementBasis)?;
-        let previous_transform = scene.entity_transform(entity_id)
+        let forward =
+            horizontal_unit(forward).ok_or(CharacterMovementError::InvalidMovementBasis)?;
+        let right =
+            horizontal_unit(right).ok_or(CharacterMovementError::InvalidMovementBasis)?;
+        let previous_transform = scene
+            .entity_transform(entity_id)
             .ok_or(CharacterMovementError::MissingEntityOrCollider(entity_id))?;
         if scene.entity_collider(entity_id).is_none() {
             return Err(CharacterMovementError::MissingEntityOrCollider(entity_id));
         }
 
-        let f = (if input.is_key_pressed(KeyCode::W) { 1.0 } else { 0.0 })
-            - (if input.is_key_pressed(KeyCode::S) { 1.0 } else { 0.0 });
-        let r = (if input.is_key_pressed(KeyCode::D) { 1.0 } else { 0.0 })
-            - (if input.is_key_pressed(KeyCode::A) { 1.0 } else { 0.0 });
-        let mut direction = [forward[0] * f + right[0] * r, 0.0, forward[2] * f + right[2] * r];
+        let f = (if input.is_key_pressed(KeyCode::W) {
+            1.0
+        } else {
+            0.0
+        }) - (if input.is_key_pressed(KeyCode::S) {
+            1.0
+        } else {
+            0.0
+        });
+        let r = (if input.is_key_pressed(KeyCode::D) {
+            1.0
+        } else {
+            0.0
+        }) - (if input.is_key_pressed(KeyCode::A) {
+            1.0
+        } else {
+            0.0
+        });
+        let mut direction = [
+            forward[0] * f + right[0] * r,
+            0.0,
+            forward[2] * f + right[2] * r,
+        ];
         let length = (direction[0] * direction[0] + direction[2] * direction[2]).sqrt();
         if length > 0.0 {
             direction[0] /= length;
             direction[2] /= length;
         }
 
-        let running = input.is_key_pressed(KeyCode::ShiftLeft) || input.is_key_pressed(KeyCode::ShiftRight);
-        let speed = if running { self.config.run_speed } else { self.config.walk_speed };
-        let horizontal = [direction[0] * speed * delta_seconds, 0.0, direction[2] * speed * delta_seconds];
+        let running = input.is_key_pressed(KeyCode::ShiftLeft)
+            || input.is_key_pressed(KeyCode::ShiftRight);
+        let speed = if running {
+            self.config.run_speed
+        } else {
+            self.config.walk_speed
+        };
+        let horizontal = [
+            direction[0] * speed * delta_seconds,
+            0.0,
+            direction[2] * speed * delta_seconds,
+        ];
 
         let jump_requested = self.grounded && input.just_key_pressed(KeyCode::Space);
         let mut next_velocity = if jump_requested {
@@ -149,19 +248,36 @@ impl CharacterMovementController {
             return Err(CharacterMovementError::InvalidDeltaTime);
         }
 
-        let desired = [horizontal[0], next_velocity * delta_seconds, horizontal[2]];
-        let resolved = physics.resolve_kinematic_motion(scene, entity_id, desired)
+        let desired = [
+            horizontal[0],
+            next_velocity * delta_seconds,
+            horizontal[2],
+        ];
+        let resolved = physics
+            .resolve_kinematic_motion(scene, entity_id, desired)
             .map_err(CharacterMovementError::Physics)?;
         let mut translation = previous_transform.translation();
-        for axis in 0..3 { translation[axis] += resolved[axis]; }
-        let next_transform = Transform3d::new(translation, previous_transform.rotation(), previous_transform.scale())
-            .map_err(|_| CharacterMovementError::InvalidTransform)?;
-        if (resolved[1] - desired[1]).abs() > 1.0e-6 { next_velocity = 0.0; }
+        for axis in 0..3 {
+            translation[axis] += resolved[axis];
+        }
+        let next_transform = Transform3d::new(
+            translation,
+            previous_transform.rotation(),
+            previous_transform.scale(),
+        )
+        .map_err(|_| CharacterMovementError::InvalidTransform)?;
+        if (resolved[1] - desired[1]).abs() > 1.0e-6 {
+            next_velocity = 0.0;
+        }
         if !scene.set_entity_transform(entity_id, next_transform) {
             return Err(CharacterMovementError::MissingEntityOrCollider(entity_id));
         }
 
-        let probe = physics.resolve_kinematic_motion(scene, entity_id, [0.0, -self.config.ground_probe_distance, 0.0]);
+        let probe = physics.resolve_kinematic_motion(
+            scene,
+            entity_id,
+            [0.0, -self.config.ground_probe_distance, 0.0],
+        );
         let probe = match probe {
             Ok(value) => value,
             Err(error) => {
@@ -169,54 +285,104 @@ impl CharacterMovementController {
                 return Err(CharacterMovementError::Physics(error));
             }
         };
-        let grounded = probe[1] > -self.config.ground_probe_distance + 1.0e-6 && next_velocity <= 0.0;
-        if grounded { next_velocity = 0.0; }
+        let grounded = probe[1] > -self.config.ground_probe_distance + 1.0e-6
+            && next_velocity <= 0.0;
+        if grounded {
+            next_velocity = 0.0;
+        }
 
         self.vertical_velocity = next_velocity;
         self.grounded = grounded;
-        let horizontal_speed = (resolved[0] * resolved[0] + resolved[2] * resolved[2]).sqrt() / delta_seconds;
-        Ok(CharacterMovementSnapshot { horizontal_speed, grounded, vertical_velocity: next_velocity, jump_requested })
+        let horizontal_speed =
+            (resolved[0] * resolved[0] + resolved[2] * resolved[2]).sqrt() / delta_seconds;
+        Ok(CharacterMovementSnapshot {
+            horizontal_speed,
+            grounded,
+            vertical_velocity: next_velocity,
+            jump_requested,
+        })
     }
 }
 
 impl Default for CharacterMovementController {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 fn horizontal_unit(vector: [f32; 3]) -> Option<[f32; 3]> {
     let length = (vector[0] * vector[0] + vector[2] * vector[2]).sqrt();
-    if !length.is_finite() || length <= f32::EPSILON { return None; }
+    if !length.is_finite() || length <= f32::EPSILON {
+        return None;
+    }
     Some([vector[0] / length, 0.0, vector[2] / length])
 }
 
 #[cfg(test)]
 mod tests {
+    use super::{CharacterMovementConfig, CharacterMovementController, CharacterMovementError};
     use zyne_core::{ButtonState, InputEvent, InputState, KeyCode};
     use zyne_math::{Aabb3, Transform3d};
     use zyne_physics::PhysicsWorld;
     use zyne_scene::{Collider3d, ColliderKind, Scene};
-    use super::{CharacterMovementConfig, CharacterMovementController, CharacterMovementError};
 
     fn setup() -> (Scene, zyne_scene::SceneEntityId) {
         let mut scene = Scene::new("Character movement").unwrap();
-        let player = scene.spawn_entity("Player", Transform3d::new([0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap()).unwrap();
-        scene.set_entity_collider(player, Some(Collider3d::new(Aabb3::new([-0.4, -0.5, -0.4], [0.4, 0.5, 0.4]).unwrap(), ColliderKind::Solid)));
-        let floor = scene.spawn_entity("Floor", Transform3d::new([0.0, -0.5, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap()).unwrap();
-        scene.set_entity_collider(floor, Some(Collider3d::new(Aabb3::new([-10.0, -0.5, -10.0], [10.0, 0.5, 10.0]).unwrap(), ColliderKind::Solid)));
+        let player = scene
+            .spawn_entity(
+                "Player",
+                Transform3d::new([0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap(),
+            )
+            .unwrap();
+        scene.set_entity_collider(
+            player,
+            Some(Collider3d::new(
+                Aabb3::new([-0.4, -0.5, -0.4], [0.4, 0.5, 0.4]).unwrap(),
+                ColliderKind::Solid,
+            )),
+        );
+        let floor = scene
+            .spawn_entity(
+                "Floor",
+                Transform3d::new([0.0, -0.5, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap(),
+            )
+            .unwrap();
+        scene.set_entity_collider(
+            floor,
+            Some(Collider3d::new(
+                Aabb3::new([-10.0, -0.5, -10.0], [10.0, 0.5, 10.0]).unwrap(),
+                ColliderKind::Solid,
+            )),
+        );
         (scene, player)
     }
 
     fn press(input: &mut InputState, key: KeyCode) {
-        input.process_event(InputEvent::Key { code: key, state: ButtonState::Pressed, repeat: false });
+        input.process_event(InputEvent::Key {
+            code: key,
+            state: ButtonState::Pressed,
+            repeat: false,
+        });
     }
 
     #[test]
     fn rejects_invalid_config_and_delta_without_mutation() {
-        assert_eq!(CharacterMovementConfig::new(0.0, 5.0, 5.0, 9.81, 0.025), Err(CharacterMovementError::InvalidConfiguration));
+        assert_eq!(
+            CharacterMovementConfig::new(0.0, 5.0, 5.0, 9.81, 0.025),
+            Err(CharacterMovementError::InvalidConfiguration)
+        );
         let (mut scene, player) = setup();
         let before = scene.entity_transform(player).unwrap();
         let mut controller = CharacterMovementController::new();
-        let result = controller.update(&mut scene, &PhysicsWorld::new(), player, &InputState::new(), [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], f32::NAN);
+        let result = controller.update(
+            &mut scene,
+            &PhysicsWorld::new(),
+            player,
+            &InputState::new(),
+            [0.0, 0.0, -1.0],
+            [1.0, 0.0, 0.0],
+            f32::NAN,
+        );
         assert_eq!(result, Err(CharacterMovementError::InvalidDeltaTime));
         assert_eq!(scene.entity_transform(player), Some(before));
         assert_eq!(controller.vertical_velocity(), 0.0);
@@ -228,7 +394,17 @@ mod tests {
         let mut input = InputState::new();
         press(&mut input, KeyCode::W);
         press(&mut input, KeyCode::D);
-        let snapshot = CharacterMovementController::new().update(&mut scene, &PhysicsWorld::new(), player, &input, [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], 0.1).unwrap();
+        let snapshot = CharacterMovementController::new()
+            .update(
+                &mut scene,
+                &PhysicsWorld::new(),
+                player,
+                &input,
+                [0.0, 0.0, -1.0],
+                [1.0, 0.0, 0.0],
+                0.1,
+            )
+            .unwrap();
         assert!((snapshot.horizontal_speed - 2.0).abs() < 1.0e-5);
     }
 
@@ -238,17 +414,51 @@ mod tests {
         let physics = PhysicsWorld::new();
         let mut controller = CharacterMovementController::new();
         let idle = InputState::new();
-        let first = controller.update(&mut scene, &physics, player, &idle, [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], 0.016).unwrap();
+        let first = controller
+            .update(
+                &mut scene,
+                &physics,
+                player,
+                &idle,
+                [0.0, 0.0, -1.0],
+                [1.0, 0.0, 0.0],
+                0.016,
+            )
+            .unwrap();
         assert!(first.grounded);
 
         let mut jump = InputState::new();
         press(&mut jump, KeyCode::Space);
-        let launched = controller.update(&mut scene, &physics, player, &jump, [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], 0.016).unwrap();
+        let launched = controller
+            .update(
+                &mut scene,
+                &physics,
+                player,
+                &jump,
+                [0.0, 0.0, -1.0],
+                [1.0, 0.0, 0.0],
+                0.016,
+            )
+            .unwrap();
         assert!(launched.jump_requested);
         assert!(launched.vertical_velocity > 0.0);
         jump.begin_frame();
-        jump.process_event(InputEvent::Key { code: KeyCode::Space, state: ButtonState::Pressed, repeat: true });
-        let held = controller.update(&mut scene, &physics, player, &jump, [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], 0.016).unwrap();
+        jump.process_event(InputEvent::Key {
+            code: KeyCode::Space,
+            state: ButtonState::Pressed,
+            repeat: true,
+        });
+        let held = controller
+            .update(
+                &mut scene,
+                &physics,
+                player,
+                &jump,
+                [0.0, 0.0, -1.0],
+                [1.0, 0.0, 0.0],
+                0.016,
+            )
+            .unwrap();
         assert!(!held.jump_requested);
     }
 }
