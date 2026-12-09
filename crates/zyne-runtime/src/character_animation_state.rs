@@ -147,7 +147,7 @@ impl Default for CharacterAnimationStateConfig {
 ///
 /// Returns an error when horizontal speed is negative or non-finite, or when
 /// vertical velocity is non-finite. Configuration values are validated by
-/// [CharacterAnimationStateConfig::new].
+/// [`CharacterAnimationStateConfig::new`].
 pub fn resolve_character_animation_state(
     movement: CharacterMovementSnapshot,
     config: CharacterAnimationStateConfig,
