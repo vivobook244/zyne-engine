@@ -304,8 +304,12 @@ fn scene_character_animation_update_rolls_back_all_entities_when_later_entity_fa
     poses.register_bind_pose(second, &imported).unwrap();
 
     let mut animations = ImportedModelAnimationRegistry::new();
-    animations.register(first, &imported, 0, &mut poses).unwrap();
-    animations.register(second, &imported, 0, &mut poses).unwrap();
+    animations
+        .register(first, &imported, 0, &mut poses)
+        .unwrap();
+    animations
+        .register(second, &imported, 0, &mut poses)
+        .unwrap();
     animations.play(first).unwrap();
     animations.play(second).unwrap();
 
