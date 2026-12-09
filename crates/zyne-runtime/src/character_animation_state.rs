@@ -216,18 +216,42 @@ mod tests {
 
     #[test]
     fn rejects_non_finite_and_negative_thresholds() {
-        assert_eq!(Config::new(f32::NAN, 3.0), Err(Error::NonFiniteWalkSpeedThreshold));
-        assert_eq!(Config::new(f32::INFINITY, 3.0), Err(Error::NonFiniteWalkSpeedThreshold));
-        assert_eq!(Config::new(-0.1, 3.0), Err(Error::NegativeWalkSpeedThreshold));
-        assert_eq!(Config::new(0.1, f32::NAN), Err(Error::NonFiniteRunSpeedThreshold));
-        assert_eq!(Config::new(0.1, f32::INFINITY), Err(Error::NonFiniteRunSpeedThreshold));
-        assert_eq!(Config::new(0.1, -1.0), Err(Error::NegativeRunSpeedThreshold));
+        assert_eq!(
+            Config::new(f32::NAN, 3.0),
+            Err(Error::NonFiniteWalkSpeedThreshold)
+        );
+        assert_eq!(
+            Config::new(f32::INFINITY, 3.0),
+            Err(Error::NonFiniteWalkSpeedThreshold)
+        );
+        assert_eq!(
+            Config::new(-0.1, 3.0),
+            Err(Error::NegativeWalkSpeedThreshold)
+        );
+        assert_eq!(
+            Config::new(0.1, f32::NAN),
+            Err(Error::NonFiniteRunSpeedThreshold)
+        );
+        assert_eq!(
+            Config::new(0.1, f32::INFINITY),
+            Err(Error::NonFiniteRunSpeedThreshold)
+        );
+        assert_eq!(
+            Config::new(0.1, -1.0),
+            Err(Error::NegativeRunSpeedThreshold)
+        );
     }
 
     #[test]
     fn rejects_run_threshold_not_greater_than_walk_threshold() {
-        assert_eq!(Config::new(1.0, 1.0), Err(Error::RunThresholdNotGreaterThanWalk));
-        assert_eq!(Config::new(2.0, 1.0), Err(Error::RunThresholdNotGreaterThanWalk));
+        assert_eq!(
+            Config::new(1.0, 1.0),
+            Err(Error::RunThresholdNotGreaterThanWalk)
+        );
+        assert_eq!(
+            Config::new(2.0, 1.0),
+            Err(Error::RunThresholdNotGreaterThanWalk)
+        );
     }
 
     #[test]
@@ -262,8 +286,8 @@ mod tests {
     #[test]
     fn grounded_locomotion_can_resolve_speed_decreases_deterministically() {
         let config = Config::default();
-        let states = [4.0, 1.0, 0.0]
-            .map(|speed| resolve(movement(speed, true, 0.0), config).unwrap());
+        let states =
+            [4.0, 1.0, 0.0].map(|speed| resolve(movement(speed, true, 0.0), config).unwrap());
         assert_eq!(states, [State::Run, State::Walk, State::Idle]);
     }
 
