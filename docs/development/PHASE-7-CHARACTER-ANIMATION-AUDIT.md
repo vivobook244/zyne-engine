@@ -143,3 +143,31 @@ Deferred: runtime playback, pose evaluation, blending, joint-palette evaluation,
 
 ### 8.4 Next task — Phase 7.3 Animation Runtime
 Design deterministic CPU-side clip sampling and pose evaluation. Define boundary sampling, looping, playback speed/state, shortest-path quaternion interpolation and normalization, and behavior for invalid or unsupported tracks. Produce renderer-neutral local poses first and cover sampling/evaluation without a window or GPU. Keep joint-palette evaluation and GPU skinning as later integration steps. Stay on `main`; do not create a branch unless requested.
+
+
+## 9. Phase 7 continuation audit — reconciled 2026-12-09
+
+This section supersedes the historical “Next task” recommendations above. Those recommendations describe earlier checkpoints and remain in the document as history.
+
+### 9.1 Accepted implementation boundary
+
+- **7.1:** scene hierarchy core accepted.
+- **7.2.1–7.2.7:** skeletal asset import, including animation clip import, accepted.
+- **7.3.1–7.3.3:** deterministic sampling, playback state, and local pose evaluation accepted.
+- **7.4.1–7.4.5 and 7.4.4.1–7.4.4.4:** GPU skinning, hierarchy-aware imported-model renderer integration, pose semantics, and physical-GPU Fox showcase accepted. The 2026-12-09 physical Intel UHD 770/Vulkan visual acceptance is recorded in `PHASE-7-4-GPU-SKELETAL-SKINNING.md`.
+
+### 9.2 7.5 — Character Animation State Machine: NOT IMPLEMENTED
+
+Source audit of `ImportedModelAnimationController`, `ImportedModelAnimationRegistry`, `ImportedModelPose`, and `animated_model_showcase.rs` found single-clip playback and explicit clip selection, not a character state machine. No state graph, transition-condition model, cross-fade evaluator, or transition interruption policy was found. This matches the explicit 7.4.5 scope exclusion for blending and state machines.
+
+The original Phase 7 acceptance target remains idle, walk, run, and jump/fall transitions. Before implementation, define state inputs, transition priority, deterministic update order, clip ownership, cross-fade duration and interruption semantics, and transactional pose behavior. The bundled Fox provides Survey, Walk, and Run only; Jump/Fall animation data is not present in that asset. Do not mark those states visually validated without an appropriate clip source.
+
+### 9.3 7.6 — Character Animation Showcase: PARTIALLY PRESENT, NOT ACCEPTED
+
+`crates/zyne-runtime/examples/animated_model_showcase.rs` demonstrates imported Fox rendering, Survey/Walk/Run selection, pause/seek/step, and orbit camera. It is evidence for 7.4.4.4, not yet a gameplay-controllable character showcase driven by movement and a state machine. Phase 6 kinematic AABB movement is not a full character controller and does not provide general gravity/jump behavior.
+
+7.6 remains open until the character's input/movement state drives 7.5, the integrated character renders correctly with skinning and shadows, and runtime/lifecycle/resize plus physical-GPU acceptance evidence is recorded.
+
+### 9.4 Next action
+
+Prepare the 7.5 design contract and deterministic CPU test plan against the existing runtime APIs. Keep the existing single-clip controller usable; do not prematurely add an editor, IK, retargeting, motion matching, or a general-purpose physics character controller. Stay on `main` and preserve CI-green-before-next-slice workflow.

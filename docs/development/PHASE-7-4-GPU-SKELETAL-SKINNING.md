@@ -1,6 +1,6 @@
 # Phase 7.4 — GPU Skeletal Skinning
 
-**Status:** 7.4.1–7.4.5 and complete 7.4.4 accepted (${date})
+**Status:** 7.4.1–7.4.5 and complete 7.4.4 accepted (2026-12-09)
 
 Phase 7.4.4 source/data-flow findings are recorded in [Renderer Integration Audit](PHASE-7-4-4-RENDERER-INTEGRATION-AUDIT.md).  
 **Checkpoint date:** 2026-12-04  
@@ -286,3 +286,12 @@ Explicit scope limits:
 - CI #1126 passed Ubuntu, Windows, and Mesa lavapipe GPU regression jobs ([run](https://github.com/vivobook244/zyne-engine/actions/runs/48027902633)).
 - Caveats: Vulkan validation layer was unavailable; fixed-update catch-up warnings were present but non-fatal. No claim that every sample time was captured separately.
 - **7.4.4.4 ACCEPTED; complete 7.4.4 ACCEPTED (2026-12-09).**
+
+
+## Phase 7.4 current status reconciliation — 2026-12-09
+
+**Current status: 7.4.1–7.4.5 ACCEPTED; complete 7.4.4 ACCEPTED.** The physical-GPU animated Fox acceptance below supersedes earlier historical entries in this document that described visual review as pending. Those entries are retained as dated history and are not the current status.
+
+The accepted 7.4.4.4 evidence is the user's physical Intel UHD Graphics 770 (ADL-S GT1) Vulkan run and visual review of Survey, Walk, and Run, with two supplied screenshots showing distinct skinned poses, textured geometry, and coherent directional ground shadows. CI #1126 passed Ubuntu, Windows, and Mesa lavapipe GPU regression jobs; user-confirmed local workspace validation passed at `9f93369`. Caveats remain: Vulkan validation layer was unavailable; non-fatal fixed-update catch-up warnings appeared; not every clip sample was separately archived.
+
+**Out of scope for Phase 7.4:** animation blending and state machine (planned Phase 7.5), IK, retargeting, motion matching, and editor UI. Phase 7 overall remains partial until its remaining acceptance scope is completed.

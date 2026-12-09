@@ -1,9 +1,9 @@
 # ZYNE Development Roadmap
 
-**Last reconciled:** 2026-12-08  
+**Last reconciled:** 2026-12-09  
 **Repository:** `vivobook244/zyne-engine`  
 **Active branch:** `main`  
-**Documentation update:** Phase 5 and Phase 6 remain closed. Phase 7.4.1–7.4.5 and the complete 7.4.4 hierarchy-aware animated renderer integration are accepted. The Fox showcase passed user-confirmed physical Intel UHD 770 visual review on 2026-12-09; Phase 7 as a whole remains partial.
+**Documentation update:** Phase 5 and Phase 6 remain closed. Phase 7.1–7.4 accepted scope includes the physical-GPU Fox visual acceptance. Phase 7 remains partial: 7.5 state machine is not implemented, and 7.6 controllable character showcase is not accepted.
 
 This is the master roadmap and status index for Phases 0–11. Whenever a phase or subphase is passed, record the transition in its tracker or the latest active-work Markdown file, including date, commit, validation evidence, and remaining limitations. The consolidated historical index is [docs/development/PHASE-CHECKPOINTS.md](development/PHASE-CHECKPOINTS.md); update it alongside the detailed tracker so phase history can be traced from one place.
 
@@ -36,7 +36,7 @@ The initial architecture audit and first collision/trigger slice are recorded in
 | 4 | Asset & Resource Pipeline | PARTIAL — 4.1–4.4 complete; 4.5 partial | [Phase 4 tracker](development/PHASE-4-ASSETS-RESOURCES.md); explicit missing-mesh-reference reporting remains open |
 | 5 | Materials, Lighting & Environment | **COMPLETED — 2026-12-01** | [Phase 5.5.4 tracker](development/PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md); [Phase 5 lighting/shadow closure](development/PHASE-5-LIGHTING-SHADOW-REGRESSION.md) |
 | 6 | Physics & Collision | **COMPLETED — 2026-12-02** | [Phase 6 tracker](development/PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](development/PHASE-6-COLLISION-HARDENING-AUDIT.md); CI #826 and user-reported Kali validation/showcase acceptance |
-| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1 hierarchy core, 7.2.1–7.2.7, 7.3.1–7.3.3, 7.4.1–7.4.5, and 7.4.4.1–7.4.4.4 accepted** | [Phase 7 architecture audit](development/PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](development/PHASE-7-2-SKELETAL-ASSET-IMPORT.md); [Phase 7.3 tracker](development/PHASE-7-3-ANIMATION-RUNTIME.md); [Phase 7.4 tracker](development/PHASE-7-4-GPU-SKELETAL-SKINNING.md) |
+| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1 hierarchy core; 7.2.1–7.2.7; 7.3.1–7.3.3; 7.4.1–7.4.5 and 7.4.4.1–7.4.4.4 accepted** | [Phase 7 architecture audit](development/PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](development/PHASE-7-2-SKELETAL-ASSET-IMPORT.md); [Phase 7.3 tracker](development/PHASE-7-3-ANIMATION-RUNTIME.md); [Phase 7.4 tracker](development/PHASE-7-4-GPU-SKELETAL-SKINNING.md) | 7.5 state machine is not implemented; 7.6 controllable character showcase remains unaccepted. |
 | 8 | Camera & Gameplay Framework | PLANNED | Not started |
 | 9 | Audio & Visual Effects | PLANNED | Not started |
 | 10 | ZYNE Studio | PLANNED | Not started |
@@ -213,3 +213,24 @@ The existing current-pose / bind-pose contracts, hierarchy and instance regressi
 Acceptance: physical-GPU execution and visual review gates for 7.4.4.4 are satisfied. **7.4.4.4 ACCEPTED; full 7.4.4 ACCEPTED (2026-12-09).**
 
 Phase 7 as a whole remains partial. The roadmap does not yet define a subsequent Phase 7 implementation slice after these accepted items; do not invent a new subphase or jump to Phase 8 without reconciling the Phase 7 acceptance target and next scope.
+
+
+## Phase 7 continuation — state machine and controllable showcase (reconciled 2026-12-09)
+
+### Accepted foundation
+
+Phase 7.1 hierarchy core, 7.2.1–7.2.7 skeletal asset import, 7.3.1–7.3.3 CPU animation runtime, and the recorded 7.4 GPU skinning/renderer integration checkpoints are accepted. The Fox showcase physical-GPU acceptance is recorded at 7.4.4.4: the user confirmed Survey, Walk, and Run playback on Intel UHD Graphics 770 through Vulkan and reviewed distinct skinned poses, texture, and directional ground shadows. See [Phase 7.4 tracker](development/PHASE-7-4-GPU-SKELETAL-SKINNING.md).
+
+### 7.5 — Character Animation State Machine: NOT IMPLEMENTED
+
+The current runtime's `ImportedModelAnimationController` and registry provide per-entity single-clip playback, pause/resume, speed, looping, seek, update, and clip switching. `ImportedModelPose` provides current-pose and bind-pose evaluation. The source audit did not find a character state graph, transition conditions, transition blending, or cross-fade implementation. The accepted 7.4.5 scope explicitly excludes blending and state machines.
+
+The original Phase 7 acceptance target remains idle, walk, run, and jump/fall transitions. Design 7.5 around the existing renderer-neutral pose/controller APIs; define deterministic transition semantics, bounded cross-fades, interruption/reversal policy, and testable state inputs before implementation. The bundled Fox has Survey, Walk, and Run clips only, so Jump/Fall need a suitable animation source or must remain explicitly unvalidated until one is provided.
+
+### 7.6 — Character Animation Showcase: PARTIALLY PRESENT, NOT ACCEPTED
+
+`crates/zyne-runtime/examples/animated_model_showcase.rs` is a real imported-model rendering showcase with keyboard clip selection, pause/seek/step controls, and orbit camera. It proves the accepted 7.4.4.4 visual path, but is not yet a controllable gameplay character driven by movement state and the 7.5 state machine. Phase 6's `resolve_kinematic_motion` is bounded axis-separated AABB movement, not a full character controller; do not imply gravity, jumping physics, or general character locomotion exists.
+
+Acceptance for 7.6 should require a runtime-controlled character whose input/movement state drives the animation state machine, correct grounded/airborne state behavior within the implemented movement model, stable hierarchy/skinning/shadow rendering, and documented runtime/lifecycle/resize checks. Physical-GPU review is required for the integrated showcase.
+
+**Next task:** write the 7.5 design contract and deterministic CPU test plan, then implement the state machine in small CI-gated slices. Do not start Phase 8 or mark Phase 7 complete until 7.5 and 7.6 acceptance are satisfied.

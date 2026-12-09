@@ -1,6 +1,6 @@
 # ZYNE Engine — Phase Checkpoints
 
-**Checkpoint date:** 2026-12-05  
+**Checkpoint date:** 2026-12-09  
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
 **Phase 5 closure record:** `32377d75d2def777a9c64882ce354cb4d317b10d` — Phase 5 visual acceptance and lighting/shadow regression closure.  
@@ -28,7 +28,7 @@ This file is the compact historical index for tracing project progress across ev
 | 4 | Asset & Resource Pipeline | **PARTIAL — 4.1–4.4 complete; 4.5 partial** | [Phase 4 tracker](PHASE-4-ASSETS-RESOURCES.md) | 4.4 validation is recorded complete from user-reported local gates and CI #827. 4.5 persistence and most registry/cache resolution exist; explicit missing-mesh-reference reporting remains open. |
 | 5 | Materials, Lighting & Environment | **COMPLETED — 2026-12-01** | [Phase 5.5.1 HDR](PHASE-5-5-1-HDR-FOUNDATION.md), [5.5.2 tone mapping](PHASE-5-5-2-TONE-MAPPING.md), [5.5.3 exposure](PHASE-5-5-3-EXPOSURE-CONTROL.md), [5.5.4 material textures](PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md), [lighting/shadow closure](PHASE-5-LIGHTING-SHADOW-REGRESSION.md) | No remaining Phase 5 acceptance item reported open. User confirmed physical-GPU visual review passed for lighting balance, shadow placement/quality, HDR/ACES highlights, and resize stability. |
 | 6 | Physics & Collision | **COMPLETED — 2026-12-02** | [Phase 6 tracker](PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](PHASE-6-COLLISION-HARDENING-AUDIT.md) | Roadmap acceptance (collision and trigger detection) passed CI #826 and user-reported local validation/showcase review. Rigid-body dynamics and other documented non-goals remain deferred. |
-| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1 hierarchy core; 7.2.1–7.2.7, 7.3.1–7.3.3, 7.4.1–7.4.3, 7.4.4.1–7.4.3, and 7.4.5 accepted; 7.4.4.4 visual review pending** | [Phase 7 architecture audit](PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](PHASE-7-2-SKELETAL-ASSET-IMPORT.md); [Phase 7.3 tracker](PHASE-7-3-ANIMATION-RUNTIME.md); [Phase 7.4 tracker](PHASE-7-4-GPU-SKELETAL-SKINNING.md) | Run the Fox showcase on Intel UHD 770 and record physical-GPU review of multiple clips/poses and directional shadows. |
+| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1 hierarchy core; 7.2.1–7.2.7, 7.3.1–7.3.3, 7.4.1–7.4.5, and 7.4.4.1–7.4.4.4 accepted** | [Phase 7 architecture audit](PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](PHASE-7-2-SKELETAL-ASSET-IMPORT.md); [Phase 7.3 tracker](PHASE-7-3-ANIMATION-RUNTIME.md); [Phase 7.4 tracker](PHASE-7-4-GPU-SKELETAL-SKINNING.md) | 7.5 Character Animation State Machine and 7.6 controllable Character Showcase remain unimplemented/unaccepted. Reconcile the Phase 7 acceptance contract and design 7.5 before implementation. |
 | 8 | Camera & Gameplay Framework | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 9 | Audio & Visual Effects | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 10 | ZYNE Studio | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
@@ -363,3 +363,13 @@ Detailed tracker: [Phase 7.4 — GPU Skeletal Skinning](PHASE-7-4-GPU-SKELETAL-S
 - User directly confirmed Survey, Walk, and Run all played. Two screenshots provide visual evidence of different poses, mesh deformation, Fox material/texture, and directional ground shadows.
 - Caveats retained: Vulkan validation layer was unavailable; fixed-update catch-up warnings appeared but were non-fatal in the supplied run. No claim that every animation sample was separately captured.
 - **7.4.4.4 ACCEPTED; complete 7.4.4 ACCEPTED (2026-12-09).** Phase 7 overall remains partial; no later Phase 7 implementation slice is currently defined in the roadmap.
+
+
+## Phase 7 status reconciliation — 2026-12-09
+
+- Repository baseline: `3c743a0a51d1e5a70439879c166462b98de2fadc` on `main`; CI #1127 succeeded ([run](https://github.com/vivobook244/zyne-engine/actions/runs/48201869077)).
+- Accepted scope remains: Phase 7.1 hierarchy core; 7.2.1–7.2.7 skeletal asset import; 7.3.1–7.3.3 animation runtime; 7.4.1–7.4.5 and 7.4.4.1–7.4.4.4, including physical-GPU Fox showcase acceptance.
+- The 7.4.4.4 physical-GPU review is **accepted**, not pending. The user's Intel UHD 770/Vulkan run and visual review are recorded in the 7.4 tracker and roadmap. Historical entries that said pending describe earlier checkpoints and are superseded by the dated acceptance record; they are retained as history.
+- **7.5 Character Animation State Machine: NOT IMPLEMENTED / NOT ACCEPTED.** Current runtime provides per-entity single-clip playback controls and pose evaluation; no state graph, transition model, or cross-fade implementation was found in the source audit.
+- **7.6 Character Animation Showcase: PARTIALLY PRESENT / NOT ACCEPTED.** `animated_model_showcase` demonstrates imported Fox Survey/Walk/Run clip playback, pause/seek, and orbit camera. It does not yet demonstrate a gameplay-controllable character driven by a character state machine.
+- Next: define and implement 7.5 against the existing animation controller and pose APIs. Preserve the existing controller API where practical; do not expand Phase 6 into a full character controller. Resolve the missing Jump/Fall animation asset requirement before claiming those states are visually validated.
