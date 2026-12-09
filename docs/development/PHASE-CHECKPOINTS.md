@@ -353,3 +353,13 @@ Detailed tracker: [Phase 7.4 — GPU Skeletal Skinning](PHASE-7-4-GPU-SKELETAL-S
 - Added a bundled-asset integration test; CI #1124 passed Ubuntu and Windows workspace validation plus Mesa lavapipe GPU regressions ([run](https://github.com/vivobook244/zyne-engine/actions/runs/48026894570)). The new Fox GLB import/pose test passed on Ubuntu.
 - **Status: implementation and CI complete; user local validation and physical-GPU visual review pending.** Run the example on Intel UHD Graphics 770 and record the initial, middle, and final poses for all three clips, including geometry deformation and directional-shadow output.
 - Full Phase 7.4.4 remains open until that visual evidence is reviewed.
+
+
+## Phase 7.4.4.4 — Physical-GPU animated Fox visual acceptance: ACCEPTED (2026-12-09)
+
+- Reviewed repository head: `9f93369ab5df46d5428e1e9066890ad2f507ea03`, branch `main`; CI #1126 passed on Ubuntu, Windows, and Mesa lavapipe GPU regression jobs ([run](https://github.com/vivobook244/zyne-engine/actions/runs/48027902633)).
+- User-confirmed local workspace gates passed at this head: `cargo fmt --all -- --check`, strict locked workspace Clippy, locked workspace tests, locked workspace check, and `git diff --check`.
+- User ran the `animated_model_showcase` example on physical Intel UHD Graphics 770 (ADL-S GT1), Vulkan IntegratedGpu, Intel open-source Mesa driver. The selected adapter was Intel UHD 770, not llvmpipe; application startup, window creation, runtime, and shutdown succeeded.
+- User directly confirmed Survey, Walk, and Run all played. Two screenshots provide visual evidence of different poses, mesh deformation, Fox material/texture, and directional ground shadows.
+- Caveats retained: Vulkan validation layer was unavailable; fixed-update catch-up warnings appeared but were non-fatal in the supplied run. No claim that every animation sample was separately captured.
+- **7.4.4.4 ACCEPTED; complete 7.4.4 ACCEPTED (2026-12-09).** Phase 7 overall remains partial; no later Phase 7 implementation slice is currently defined in the roadmap.

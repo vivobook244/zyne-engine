@@ -1,6 +1,6 @@
 # Phase 7.4 — GPU Skeletal Skinning
 
-**Status:** 7.4.1–7.4.3, 7.4.4.1–7.4.4.3, and 7.4.5 accepted; 7.4.4.4 showcase implemented, physical-GPU visual review pending
+**Status:** 7.4.1–7.4.5 and complete 7.4.4 accepted (${date})
 
 Phase 7.4.4 source/data-flow findings are recorded in [Renderer Integration Audit](PHASE-7-4-4-RENDERER-INTEGRATION-AUDIT.md).  
 **Checkpoint date:** 2026-12-04  
@@ -17,7 +17,7 @@ Connect the imported glTF skin data and evaluated CPU animation pose to the rend
 | 7.4.1 | CPU joint-palette evaluation | **ACCEPTED** |
 | 7.4.2 | Preserve joint influences through mesh conversion and GPU vertex layout | **ACCEPTED** |
 | 7.4.3 | GPU vertex skinning | **ACCEPTED — 2026-12-05** |
-| 7.4.4 | Hierarchy-aware animated renderer integration and visual validation | **OPEN** |
+| 7.4.4 | Hierarchy-aware animated renderer integration and visual validation | **ACCEPTED — 2026-12-09** |
 
 ## 7.4.1 — CPU Joint-Palette Evaluation
 
@@ -92,7 +92,7 @@ Explicit scope limits:
 
 ## 7.4.4 — Hierarchy-aware Animated Renderer Integration
 
-**Status: IN PROGRESS — 7.4.4.1 and 7.4.4.2 ACCEPTED; 7.4.4.3 NEXT**
+**Status: ACCEPTED — 2026-12-09**
 
 Objective: connect imported scene hierarchy, evaluated animation poses, skin bindings, mesh-node transforms, and per-instance joint palettes to actual draw submission.
 
@@ -158,9 +158,20 @@ Validation:
 
 Acceptance: **7.4.4.2 is ACCEPTED.** This is the explicit runtime binding foundation; it does not yet attach evaluated poses or joint palettes to renderer draw submissions.
 
-## Current next action
+## 7.4.4.4 and complete 7.4.4 — Physical-GPU visual acceptance: ACCEPTED (2026-12-09)
 
-Complete **7.4.4.4 — Physical-GPU visual acceptance** using the checked-in Fox GLB and `animated_model_showcase` example. Run it on the user's Intel UHD Graphics 770 and record initial, middle, and final poses for Survey, Walk, and Run, including lit geometry and directional-shadow behavior.
+The checked-in Fox showcase has been run by the user on physical Intel UHD Graphics 770 (ADL-S GT1) through Vulkan. The user directly confirmed that Survey, Walk, and Run all played. Supplied screenshots show distinct animated poses, skinned mesh deformation, textured geometry, and directional ground shadows.
+
+Validation evidence:
+- Repository head: `9f93369ab5df46d5428e1e9066890ad2f507ea03`, branch `main`.
+- User-confirmed local workspace gates passed at this head: formatting, strict locked workspace Clippy, locked workspace tests, locked workspace check, and `git diff --check`.
+- CI #1126 passed on Ubuntu, Windows, and Mesa lavapipe GPU pixel regressions ([run](https://github.com/vivobook244/zyne-engine/actions/runs/48027902633)).
+- Showcase selected Intel UHD 770, Vulkan IntegratedGpu, Intel open-source Mesa driver; application startup, window creation, runtime, and shutdown succeeded.
+
+Caveats: `VK_LAYER_KHRONOS_validation` was unavailable, so Vulkan validation-layer diagnostics were not active. Fixed-update catch-up warnings appeared but were non-fatal in the supplied run. The user visually reviewed all three clips; the two uploaded screenshots are supporting examples, not a complete frame-by-frame archive.
+
+Acceptance: **7.4.4.4 ACCEPTED; full 7.4.4 ACCEPTED (2026-12-09).** Animation blending, state machines, IK, retargeting, motion matching, and editor UI remain outside this accepted scope.
+
 
 ## 7.4.4.3 — Renderer Palette Isolation Audit (2026-12-07)
 
@@ -265,3 +276,13 @@ Explicit scope limits:
 - CI #1124 succeeded on Ubuntu and Windows workspace validation and Mesa lavapipe GPU pixel regressions ([run](https://github.com/vivobook244/zyne-engine/actions/runs/48026894570)). The bundled Fox importer/pose integration test passed on Ubuntu.
 - User local validation and physical Intel UHD Graphics 770 visual review are still required. Inspect initial, middle, and final samples for all three clips; verify deformation, grounding, texture, and directional shadow coherence.
 - Do not mark 7.4.4.4 or full 7.4.4 accepted until the physical-GPU visual review is recorded.
+
+
+## Phase 7.4.4.4 — Physical-GPU animated Fox visual acceptance: ACCEPTED (2026-12-09)
+
+- User-confirmed physical-GPU showcase run on Intel UHD Graphics 770 (ADL-S GT1), Vulkan IntegratedGpu, Intel open-source Mesa driver. Adapter selection was Intel UHD 770, not llvmpipe; application initialized, created its window, ran, and shut down successfully.
+- User directly observed all three clips: Survey, Walk, and Run. Two screenshots show distinct poses, visible skeletal deformation, textured Fox geometry, and coherent directional shadows on the ground.
+- User-confirmed local workspace validation at `9f93369` passed formatting, strict locked workspace Clippy, locked workspace tests, locked workspace check, and `git diff --check`.
+- CI #1126 passed Ubuntu, Windows, and Mesa lavapipe GPU regression jobs ([run](https://github.com/vivobook244/zyne-engine/actions/runs/48027902633)).
+- Caveats: Vulkan validation layer was unavailable; fixed-update catch-up warnings were present but non-fatal. No claim that every sample time was captured separately.
+- **7.4.4.4 ACCEPTED; complete 7.4.4 ACCEPTED (2026-12-09).**
