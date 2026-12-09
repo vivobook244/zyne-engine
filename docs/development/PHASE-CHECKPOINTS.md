@@ -373,3 +373,15 @@ Detailed tracker: [Phase 7.4 — GPU Skeletal Skinning](PHASE-7-4-GPU-SKELETAL-S
 - **7.5 Character Animation State Machine: NOT IMPLEMENTED / NOT ACCEPTED.** Current runtime provides per-entity single-clip playback controls and pose evaluation; no state graph, transition model, or cross-fade implementation was found in the source audit.
 - **7.6 Character Animation Showcase: PARTIALLY PRESENT / NOT ACCEPTED.** `animated_model_showcase` demonstrates imported Fox Survey/Walk/Run clip playback, pause/seek, and orbit camera. It does not yet demonstrate a gameplay-controllable character driven by a character state machine.
 - Next: define and implement 7.5 against the existing animation controller and pose APIs. Preserve the existing controller API where practical; do not expand Phase 6 into a full character controller. Resolve the missing Jump/Fall animation asset requirement before claiming those states are visually validated.
+
+
+## Phase 7.5 — Character Animation State Machine design contract (2026-12-09)
+
+- Design contract: [Phase 7.5 — Character Animation State Machine](PHASE-7-5-CHARACTER-ANIMATION-STATE-MACHINE.md).
+- Repository baseline before design: `17d9b8dce4d96ffe7698c4669f6155c4695900be` on `main`; CI #1128 succeeded on Ubuntu, Windows, and Mesa lavapipe GPU regression jobs.
+- Source audit confirmed the existing `ImportedModelAnimationController` / registry already provide per-entity single-clip playback, pause/resume, speed, looping, seek, update, and transactional clip switching; `ImportedModelPose` provides current-pose and bind-pose evaluation.
+- Contract defines `Idle`, `Walk`, `Run`, `Jump`, and `Fall`; explicit source animation indices; immutable caller-supplied movement snapshots; deterministic priority; validated default thresholds (walk 0.1, run 3.0 world units/second); transactional state/controller/pose updates; entity isolation and cleanup.
+- The state machine does not own movement, gravity, collision, or ground detection. Cross-fade is deferred pending a matrix-safe two-pose blending contract.
+- Fox contains Survey, Walk, and Run only; Jump/Fall visual acceptance requires a suitable additional attributed asset.
+- **Status: DESIGN RECORDED; NO STATE-MACHINE CODE IMPLEMENTED; NOT ACCEPTED.**
+- Next implementation slice: **7.5.1 — State model and validated configuration**, beginning with pure CPU transition resolution and deterministic tests. CI must remain green before proceeding to 7.5.2.
