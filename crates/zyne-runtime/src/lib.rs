@@ -8,6 +8,7 @@ mod application;
 mod application_config;
 mod camera_controller;
 mod character_animation_state;
+mod character_animation_state_registry;
 pub mod diagnostics;
 mod event_queue;
 mod imported_model_animation;
@@ -27,6 +28,10 @@ pub use animation_pose::{LocalPoseEvaluationError, evaluate_local_pose};
 pub use application::Application;
 pub use application_config::ApplicationConfig;
 pub use camera_controller::OrbitCameraController;
+pub use character_animation_state_registry::{
+    CharacterAnimationClipSet, CharacterAnimationStateEntry,
+    CharacterAnimationStateRegistry, CharacterAnimationStateRegistryError,
+};
 pub use character_animation_state::{
     CharacterAnimationState, CharacterAnimationStateConfig, CharacterAnimationStateError,
     CharacterMovementSnapshot, resolve_character_animation_state,
