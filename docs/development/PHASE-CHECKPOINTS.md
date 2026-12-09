@@ -395,3 +395,17 @@ Detailed tracker: [Phase 7.4 — GPU Skeletal Skinning](PHASE-7-4-GPU-SKELETAL-S
 - CI #1134 was queued at checkpoint time; do not mark 7.5.1 accepted until CI and user-local validation pass.
 - No controller/pose integration, per-entity registry, physics, or renderer changes in this slice.
 - Next: verify CI #1134; if green, proceed to 7.5.2.
+
+
+## Phase 7.5.1–7.5.4 — Character Animation State Machine: ACCEPTED (2026-12-09)
+
+- Final validated head: `cbc30f9bd14c20f4a984d4c17904d28460630f7b` (`cbc30f9`).
+- 7.5.1 state model/resolver, 7.5.2 per-entity registry, 7.5.3 controller integration, and 7.5.4 scene runtime integration are accepted.
+- Runtime integration is frame-transactional: state, controller, and pose registries are staged and committed together only after all entity state transitions and playback updates succeed. Regression tests cover rollback when a later entity fails and when playback advancement fails.
+- Controller integration starts playback on state transitions, preserves playback time on repeated states, and preserves an explicit pause on repeated same-state updates.
+- CI #1164 succeeded on Ubuntu, Windows, and Mesa lavapipe GPU regression jobs.
+- User-confirmed Kali validation at `cbc30f9`: fmt, strict locked Clippy, locked workspace tests, locked workspace check, and diff check passed; working tree clean.
+- Test summary: assets 67; core 25; graphics 69 passed / 2 ignored; math 23; physics 21; platform 4; runtime 152; Fox asset integration 1; animated glTF acceptance 1 passed / 1 ignored; runtime smoke 1; scene animation integration 3; scene 47; doctests passed.
+- Existing unused workspace `authors` and `repository` manifest warnings remain non-failing.
+- Scope exclusions: movement/physics ownership, cross-fade, IK, retargeting, motion matching, and editor UI. Fox supplies Survey/Walk/Run only; Jump/Fall visual acceptance remains pending a suitable attributed asset.
+- **Next: 7.5.5 — Regression & Acceptance.** Perform a final contract/source/test audit and record the remaining Jump/Fall visual limitation without claiming full five-state visual acceptance.
