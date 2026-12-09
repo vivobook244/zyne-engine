@@ -28,13 +28,13 @@ pub use animation_pose::{LocalPoseEvaluationError, evaluate_local_pose};
 pub use application::Application;
 pub use application_config::ApplicationConfig;
 pub use camera_controller::OrbitCameraController;
-pub use character_animation_state_registry::{
-    CharacterAnimationClipSet, CharacterAnimationStateEntry,
-    CharacterAnimationStateRegistry, CharacterAnimationStateRegistryError,
-};
 pub use character_animation_state::{
     CharacterAnimationState, CharacterAnimationStateConfig, CharacterAnimationStateError,
     CharacterMovementSnapshot, resolve_character_animation_state,
+};
+pub use character_animation_state_registry::{
+    CharacterAnimationClipSet, CharacterAnimationStateEntry, CharacterAnimationStateRegistry,
+    CharacterAnimationStateRegistryError,
 };
 pub use event_queue::EventQueue;
 pub use imported_model_animation::{
