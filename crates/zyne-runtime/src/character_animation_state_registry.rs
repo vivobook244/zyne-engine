@@ -62,7 +62,10 @@ pub enum CharacterAnimationStateRegistryError {
 
 impl fmt::Display for CharacterAnimationStateRegistryError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "character animation state registry failed: {self:?}")
+        write!(
+            formatter,
+            "character animation state registry failed: {self:?}"
+        )
     }
 }
 
@@ -126,9 +129,9 @@ impl CharacterAnimationStateRegistry {
         clips: CharacterAnimationClipSet,
     ) -> Result<(), CharacterAnimationStateRegistryError> {
         if self.by_entity.contains_key(&entity_id) {
-            return Err(CharacterAnimationStateRegistryError::EntityAlreadyRegistered {
-                entity_id,
-            });
+            return Err(
+                CharacterAnimationStateRegistryError::EntityAlreadyRegistered { entity_id },
+            );
         }
 
         let available: HashSet<_> = asset
@@ -351,9 +354,9 @@ mod tests {
                 CharacterAnimationStateConfig::default(),
                 clips()
             ),
-            Err(CharacterAnimationStateRegistryError::EntityAlreadyRegistered {
-                entity_id: entity
-            })
+            Err(
+                CharacterAnimationStateRegistryError::EntityAlreadyRegistered { entity_id: entity }
+            )
         );
         assert_eq!(registry.len(), 1);
         assert_eq!(registry.get(entity).unwrap().clips(), clips());
