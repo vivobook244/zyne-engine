@@ -1,0 +1,114 @@
+# Phase 7.6 — Controllable Character Showcase
+
+**Status:** IN PROGRESS — architecture contract recorded; implementation not yet accepted.  
+**Branch:** `main`  
+**Baseline:** `15b405d7ff2eeba004e96465798948e1cd051192`  
+**Started:** 2026-12-09
+
+## Goal
+
+Deliver one runnable, visually reviewable engine example in which a third-person character is controlled by keyboard input, moves through the existing collision system, and plays animation states driven by measured movement facts.
+
+The showcase must exercise the public runtime API. It must not duplicate the input system, physics world, imported-model animation controller, or character animation state machine.
+
+## Existing capabilities to reuse
+
+- `InputState`: held and edge-triggered keyboard state, including focus-loss reset.
+- `PhysicsWorld::resolve_kinematic_motion`: swept axis-separated movement against stationary solid AABB colliders; trigger colliders do not block.
+- `ScenePhysicsEngine`: fixed-tick scene physics callback and overlap events.
+- `SceneCharacterAnimationEngine`: variable-tick animation state selection and playback from caller-owned `CharacterMovementSnapshot` values.
+- `SceneAnimatedModelEngine`: imported model binding, asset, pose, material, and rendering integration.
+- `OrbitCameraController`: existing orbit behavior; it is not a substitute for a character-follow camera.
+- `Transform3d`: validated transform updates.
+
+## Scope and implementation slices
+
+### 7.6.1 — Character movement controller
+
+Implement a reusable, renderer-neutral character movement controller in `zyne-runtime`.
+
+Responsibilities:
+- Consume held movement input on the fixed simulation tick.
+- Produce normalized horizontal movement so diagonal input does not increase speed.
+- Support configurable walk/run speeds and a configurable jump impulse and gravity.
+- Integrate vertical velocity using the fixed delta.
+- Resolve requested displacement through the existing `PhysicsWorld::resolve_kinematic_motion` API.
+- Detect grounded state using collision-resolved downward contact probing; do not infer grounded from vertical velocity alone.
+- Permit jumping only when grounded; use edge-triggered jump input to avoid repeated jumps while Space is held.
+- Return an immutable `CharacterMovementSnapshot` containing horizontal speed, grounded state, vertical velocity, and jump request for the existing animation state machine.
+- Validate configuration and delta-time inputs; reject non-finite values without partially mutating controller or scene state.
+- Keep movement and physics independent from animation playback and rendering.
+
+Initial control contract:
+- `W/A/S/D`: horizontal movement.
+- `Left Shift`: run modifier.
+- `Space`: jump (edge-triggered).
+- Movement direction is supplied in world space by the caller; camera-relative direction calculation remains a camera/controller responsibility.
+
+Non-goals:
+- Rigid-body dynamics, impulses, slopes, step climbing, capsule/mesh collision, moving-platform carry, root motion, networking, and character-controller editor tooling.
+- Do not change existing `PhysicsWorld` collision semantics merely to simplify the character controller.
+
+### 7.6.2 — Third-person follow camera
+
+Add a camera controller that follows a target position with configurable offset/distance, mouse-look, zoom, pitch limits, and stable aspect-ratio updates. It must not require a physics or renderer dependency.
+
+### 7.6.3 — Combined physics and animated-model runtime
+
+Provide one coherent application entry point or equivalent public integration that preserves fixed-tick movement/physics ordering and variable-tick animation updates while rendering imported animated models with materials and textures.
+
+The combined lifecycle must:
+1. Consume input and update character movement during fixed updates.
+2. Apply collision-resolved transforms and establish ground contact.
+3. Step overlap detection and deliver physics events.
+4. Publish movement snapshots for animation.
+5. Advance animation playback after variable update.
+6. Render the animated model with the current camera.
+
+Preserve existing entry points and their behavior.
+
+### 7.6.4 — Controllable character showcase
+
+Add a runnable example with a character asset containing explicitly mapped Idle, Walk, Run, Jump, and Fall clips; a ground plane; solid obstacles; a third-person follow camera; and on-screen or logged controls.
+
+The showcase asset must have a clear license/redistribution basis documented in the repository. Do not map absent clips silently or claim Jump/Fall visual acceptance using another animation.
+
+### 7.6.5 — Regression and acceptance
+
+CPU tests must cover:
+- Walk/run speed selection and diagonal normalization.
+- Jump edge-triggering, held-key behavior, and landing/re-jump.
+- Gravity, falling, grounded detection, and vertical collision resolution.
+- Wall blocking and wall sliding through the existing physics API.
+- Invalid delta/configuration rollback.
+- Independent controller instances and despawn cleanup.
+- Movement snapshots selecting the correct animation states.
+- Runtime ordering and failure behavior for the combined lifecycle.
+
+Visual acceptance on a real GPU must verify:
+- Character visibly responds to movement input.
+- Walk/run animation matches movement speed.
+- Jump/Fall animation plays at the correct time and returns to locomotion on landing.
+- Character remains grounded on the floor and cannot pass through solid obstacles.
+- Camera follows and orbits without losing the character.
+- Resize and focus-loss behavior remain stable.
+
+## Design constraints
+
+- Keep the runtime modular; no monorepo or Docker changes.
+- Reuse existing public APIs where possible; add narrowly scoped APIs only where the integration contract requires them.
+- Movement/physics owns movement facts. The Phase 7.5 animation state machine only selects and plays clips.
+- Do not add cross-fade until a mathematically safe pose blending contract exists.
+- No new Git branch unless explicitly requested.
+- A slice is complete only after CI is green and the user confirms the required local validation. Visual slices additionally require user visual acceptance.
+
+## Current checkpoint
+
+- [x] Repository baseline and existing subsystem audit.
+- [x] User approved using a new five-clip character asset.
+- [x] Record Phase 7.6 architecture and acceptance contract.
+- [ ] Implement and test 7.6.1 character movement controller.
+- [ ] Implement and test 7.6.2 third-person follow camera.
+- [ ] Implement and test 7.6.3 combined runtime integration.
+- [ ] Add licensed five-clip asset and 7.6.4 showcase.
+- [ ] Complete 7.6.5 regression and visual acceptance.
