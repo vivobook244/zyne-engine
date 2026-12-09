@@ -250,7 +250,6 @@ fn scene_animation_data_rejects_live_controller_without_model_binding_or_loaded_
     );
 }
 
-
 #[test]
 fn scene_character_animation_update_rolls_back_all_entities_when_later_entity_fails() {
     let mut imported = animated_asset();
