@@ -142,7 +142,7 @@ impl<'a> SceneCharacterAnimationData<'a> {
             })
             .collect::<Vec<_>>();
 
-        self.animations
+        staged_animations
             .update_all(
                 &live_entities,
                 &assets_by_entity,
