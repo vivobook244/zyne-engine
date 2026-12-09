@@ -185,8 +185,7 @@ impl CharacterMovementController {
         }
         let forward =
             horizontal_unit(forward).ok_or(CharacterMovementError::InvalidMovementBasis)?;
-        let right =
-            horizontal_unit(right).ok_or(CharacterMovementError::InvalidMovementBasis)?;
+        let right = horizontal_unit(right).ok_or(CharacterMovementError::InvalidMovementBasis)?;
         let previous_transform = scene
             .entity_transform(entity_id)
             .ok_or(CharacterMovementError::MissingEntityOrCollider(entity_id))?;
@@ -223,8 +222,8 @@ impl CharacterMovementController {
             direction[2] /= length;
         }
 
-        let running = input.is_key_pressed(KeyCode::ShiftLeft)
-            || input.is_key_pressed(KeyCode::ShiftRight);
+        let running =
+            input.is_key_pressed(KeyCode::ShiftLeft) || input.is_key_pressed(KeyCode::ShiftRight);
         let speed = if running {
             self.config.run_speed
         } else {
@@ -248,11 +247,7 @@ impl CharacterMovementController {
             return Err(CharacterMovementError::InvalidDeltaTime);
         }
 
-        let desired = [
-            horizontal[0],
-            next_velocity * delta_seconds,
-            horizontal[2],
-        ];
+        let desired = [horizontal[0], next_velocity * delta_seconds, horizontal[2]];
         let resolved = physics
             .resolve_kinematic_motion(scene, entity_id, desired)
             .map_err(CharacterMovementError::Physics)?;
@@ -285,8 +280,8 @@ impl CharacterMovementController {
                 return Err(CharacterMovementError::Physics(error));
             }
         };
-        let grounded = probe[1] > -self.config.ground_probe_distance + 1.0e-6
-            && next_velocity <= 0.0;
+        let grounded =
+            probe[1] > -self.config.ground_probe_distance + 1.0e-6 && next_velocity <= 0.0;
         if grounded {
             next_velocity = 0.0;
         }
