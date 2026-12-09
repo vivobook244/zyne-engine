@@ -28,7 +28,7 @@ This file is the compact historical index for tracing project progress across ev
 | 4 | Asset & Resource Pipeline | **PARTIAL — 4.1–4.4 complete; 4.5 partial** | [Phase 4 tracker](PHASE-4-ASSETS-RESOURCES.md) | 4.4 validation is recorded complete from user-reported local gates and CI #827. 4.5 persistence and most registry/cache resolution exist; explicit missing-mesh-reference reporting remains open. |
 | 5 | Materials, Lighting & Environment | **COMPLETED — 2026-12-01** | [Phase 5.5.1 HDR](PHASE-5-5-1-HDR-FOUNDATION.md), [5.5.2 tone mapping](PHASE-5-5-2-TONE-MAPPING.md), [5.5.3 exposure](PHASE-5-5-3-EXPOSURE-CONTROL.md), [5.5.4 material textures](PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md), [lighting/shadow closure](PHASE-5-LIGHTING-SHADOW-REGRESSION.md) | No remaining Phase 5 acceptance item reported open. User confirmed physical-GPU visual review passed for lighting balance, shadow placement/quality, HDR/ACES highlights, and resize stability. |
 | 6 | Physics & Collision | **COMPLETED — 2026-12-02** | [Phase 6 tracker](PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](PHASE-6-COLLISION-HARDENING-AUDIT.md) | Roadmap acceptance (collision and trigger detection) passed CI #826 and user-reported local validation/showcase review. Rigid-body dynamics and other documented non-goals remain deferred. |
-| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1 hierarchy core; 7.2.1–7.2.7, 7.3.1–7.3.3, 7.4.1–7.4.5, and 7.4.4.1–7.4.4.4 accepted** | [Phase 7 architecture audit](PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](PHASE-7-2-SKELETAL-ASSET-IMPORT.md); [Phase 7.3 tracker](PHASE-7-3-ANIMATION-RUNTIME.md); [Phase 7.4 tracker](PHASE-7-4-GPU-SKELETAL-SKINNING.md) | 7.5 Character Animation State Machine and 7.6 controllable Character Showcase remain unimplemented/unaccepted. Reconcile the Phase 7 acceptance contract and design 7.5 before implementation. |
+| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1 hierarchy core; 7.2.1–7.2.7, 7.3.1–7.3.3, 7.4.1–7.4.5, and 7.4.4.1–7.4.4.4 accepted** | [Phase 7 architecture audit](PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](PHASE-7-2-SKELETAL-ASSET-IMPORT.md); [Phase 7.3 tracker](PHASE-7-3-ANIMATION-RUNTIME.md); [Phase 7.4 tracker](PHASE-7-4-GPU-SKELETAL-SKINNING.md) | 7.5 Character Animation State Machine is in progress: the design contract is recorded and 7.5.1 (pure state model, validated thresholds, typed errors, resolver, CPU tests) is implemented but awaiting CI #1134 and user-local validation. 7.6 controllable Character Showcase remains unaccepted. See [Phase 7.5 contract](PHASE-7-5-CHARACTER-ANIMATION-STATE-MACHINE.md). |
 | 8 | Camera & Gameplay Framework | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 9 | Audio & Visual Effects | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 10 | ZYNE Studio | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
@@ -385,3 +385,13 @@ Detailed tracker: [Phase 7.4 — GPU Skeletal Skinning](PHASE-7-4-GPU-SKELETAL-S
 - Fox contains Survey, Walk, and Run only; Jump/Fall visual acceptance requires a suitable additional attributed asset.
 - **Status: DESIGN RECORDED; NO STATE-MACHINE CODE IMPLEMENTED; NOT ACCEPTED.**
 - Next implementation slice: **7.5.1 — State model and validated configuration**, beginning with pure CPU transition resolution and deterministic tests. CI must remain green before proceeding to 7.5.2.
+
+
+## Phase 7.5.1 implementation checkpoint — 2026-12-09
+
+- Implemented the five-state enum, caller-owned movement snapshot, validated threshold configuration (defaults 0.1 / 3.0), typed errors, and pure deterministic resolver in `zyne-runtime`.
+- Added CPU tests for threshold boundaries, custom/invalid configuration, invalid movement inputs, airborne priority, grounded jump requests, decreasing locomotion, and deterministic repeated sequences.
+- Commits: `ee9b105` (implementation/tests) and `29d818f` (public exports).
+- CI #1134 was queued at checkpoint time; do not mark 7.5.1 accepted until CI and user-local validation pass.
+- No controller/pose integration, per-entity registry, physics, or renderer changes in this slice.
+- Next: verify CI #1134; if green, proceed to 7.5.2.
