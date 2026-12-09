@@ -411,6 +411,7 @@ fn scene_character_animation_update_rolls_back_all_entities_when_later_entity_fa
 }
 
 #[test]
+#[allow(clippy::too_many_lines)]
 fn scene_character_animation_update_prunes_despawned_state_and_preserves_live_entities() {
     let mut imported = animated_asset();
     let template = imported.animations[0].clone();
