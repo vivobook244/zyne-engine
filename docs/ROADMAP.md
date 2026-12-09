@@ -3,7 +3,7 @@
 **Last reconciled:** 2026-12-09  
 **Repository:** `vivobook244/zyne-engine`  
 **Active branch:** `main`  
-**Documentation update:** Phase 5 and Phase 6 remain closed. Phase 7.1–7.4 and the complete Phase 7.5 Character Animation State Machine are accepted, including physical-GPU Fox visual acceptance. Phase 7 remains partial because 7.6 Controllable Character Showcase is not yet accepted.
+**Documentation update:** Phase 5 and Phase 6 remain closed. Phase 7.1–7.5 are accepted, including physical-GPU Fox visual acceptance. Phase 7.6 Controllable Character Showcase is now in progress; its architecture and acceptance contract are recorded in [Phase 7.6 tracker](development/PHASE-7-6-CONTROLLABLE-CHARACTER-SHOWCASE.md).
 
 This is the master roadmap and status index for Phases 0–11. Whenever a phase or subphase is passed, record the transition in its tracker or the latest active-work Markdown file, including date, commit, validation evidence, and remaining limitations. The consolidated historical index is [docs/development/PHASE-CHECKPOINTS.md](development/PHASE-CHECKPOINTS.md); update it alongside the detailed tracker so phase history can be traced from one place.
 
@@ -36,7 +36,7 @@ The initial architecture audit and first collision/trigger slice are recorded in
 | 4 | Asset & Resource Pipeline | PARTIAL — 4.1–4.4 complete; 4.5 partial | [Phase 4 tracker](development/PHASE-4-ASSETS-RESOURCES.md); explicit missing-mesh-reference reporting remains open |
 | 5 | Materials, Lighting & Environment | **COMPLETED — 2026-12-01** | [Phase 5.5.4 tracker](development/PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md); [Phase 5 lighting/shadow closure](development/PHASE-5-LIGHTING-SHADOW-REGRESSION.md) |
 | 6 | Physics & Collision | **COMPLETED — 2026-12-02** | [Phase 6 tracker](development/PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](development/PHASE-6-COLLISION-HARDENING-AUDIT.md); CI #826 and user-reported Kali validation/showcase acceptance |
-| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1–7.5 accepted** | [Phase 7 architecture audit](development/PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](development/PHASE-7-2-SKELETAL-ASSET-IMPORT.md); [Phase 7.3 tracker](development/PHASE-7-3-ANIMATION-RUNTIME.md); [Phase 7.4 tracker](development/PHASE-7-4-GPU-SKELETAL-SKINNING.md); [Phase 7.5 tracker](development/PHASE-7-5-CHARACTER-ANIMATION-STATE-MACHINE.md) | 7.6 controllable character showcase remains open. Jump/Fall visual acceptance awaits an attributed asset containing those clips; cross-fade remains deferred. |
+| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1–7.5 accepted; 7.6 active** | [Phase 7 architecture audit](development/PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](development/PHASE-7-2-SKELETAL-ASSET-IMPORT.md); [Phase 7.3 tracker](development/PHASE-7-3-ANIMATION-RUNTIME.md); [Phase 7.4 tracker](development/PHASE-7-4-GPU-SKELETAL-SKINNING.md); [Phase 7.5 tracker](development/PHASE-7-5-CHARACTER-ANIMATION-STATE-MACHINE.md); [Phase 7.6 tracker](development/PHASE-7-6-CONTROLLABLE-CHARACTER-SHOWCASE.md) | 7.6 architecture is recorded. Implement 7.6.1 movement, 7.6.2 follow camera, 7.6.3 combined runtime, licensed five-clip showcase asset, and acceptance tests. |
 | 8 | Camera & Gameplay Framework | PLANNED | Not started |
 | 9 | Audio & Visual Effects | PLANNED | Not started |
 | 10 | ZYNE Studio | PLANNED | Not started |
