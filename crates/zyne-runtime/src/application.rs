@@ -14,8 +14,8 @@ use zyne_platform::{
 
 use crate::{
     ApplicationConfig, EventQueue, InputState, SceneAnimatedModelEngine, SceneAnimationEngine,
-    SceneEngine, SceneMaterialEngine, SceneMaterialRenderer, SceneMeshRenderer, ScenePhysicsEngine,
-    SceneTextureEngine,
+    SceneCharacterAnimationEngine, SceneEngine, SceneMaterialEngine, SceneMaterialRenderer,
+    SceneMeshRenderer, ScenePhysicsEngine, SceneTextureEngine,
 };
 
 const MAX_FIXED_UPDATES_PER_FRAME: u32 = 8;
@@ -294,6 +294,63 @@ impl Application {
         let animation_hook: SceneAnimationUpdateHook<E> = Box::new(|engine, delta_seconds| {
             engine
                 .update_scene_animations(delta_seconds)
+                .map_err(|error| ZyneError::Subsystem(error.to_string()))
+        });
+        self.run_with_hooks(engine, Some(render_hook), None, Some(animation_hook))
+    }
+
+    /// Runs a scene with imported character animations driven by caller-owned movement snapshots.
+    ///
+    /// After the engine's variable update, the runtime resolves each registered
+    /// character's state, switches its configured clip when needed, advances
+    /// animation playback, and then extracts/renders imported-model poses.
+    /// Movement, gravity, collision, and ground detection remain engine-owned.
+    ///
+    /// # Errors
+    ///
+    /// Returns the first runtime, character-animation, asset upload, graphics,
+    /// or platform error.
+    pub fn run_scene_with_character_animations<E: SceneCharacterAnimationEngine>(
+        self,
+        engine: E,
+    ) -> ZyneResult<()> {
+        let mut mesh_renderer = SceneMeshRenderer::new();
+        let mut material_renderer = SceneMaterialRenderer::new();
+        let render_hook: SceneRenderHook<E> = Box::new(move |engine, graphics, camera| {
+            material_renderer
+                .sync_materials(
+                    graphics,
+                    engine.scene(),
+                    engine.asset_registry(),
+                    engine.material_cache(),
+                )
+                .map_err(|error| ZyneError::Subsystem(error.to_string()))?;
+            material_renderer
+                .sync_textures(
+                    graphics,
+                    engine.scene(),
+                    engine.asset_registry(),
+                    engine.material_cache(),
+                    engine.texture_cache(),
+                )
+                .map_err(|error| ZyneError::Subsystem(error.to_string()))?;
+            mesh_renderer
+                .sync_and_render_imported_models(
+                    &material_renderer,
+                    graphics,
+                    engine.scene(),
+                    engine.imported_model_assets(),
+                    engine.imported_model_bindings(),
+                    engine.imported_model_poses(),
+                    engine.mesh_cache(),
+                    camera,
+                )
+                .map_err(|error| ZyneError::Subsystem(error.to_string()))?;
+            Ok(())
+        });
+        let animation_hook: SceneAnimationUpdateHook<E> = Box::new(|engine, delta_seconds| {
+            engine
+                .update_scene_character_animations(delta_seconds)
                 .map_err(|error| ZyneError::Subsystem(error.to_string()))
         });
         self.run_with_hooks(engine, Some(render_hook), None, Some(animation_hook))
