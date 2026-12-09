@@ -221,9 +221,15 @@ Phase 7 as a whole remains partial. The roadmap does not yet define a subsequent
 
 Phase 7.1 hierarchy core, 7.2.1–7.2.7 skeletal asset import, 7.3.1–7.3.3 CPU animation runtime, and the recorded 7.4 GPU skinning/renderer integration checkpoints are accepted. The Fox showcase physical-GPU acceptance is recorded at 7.4.4.4: the user confirmed Survey, Walk, and Run playback on Intel UHD Graphics 770 through Vulkan and reviewed distinct skinned poses, texture, and directional ground shadows. See [Phase 7.4 tracker](development/PHASE-7-4-GPU-SKELETAL-SKINNING.md).
 
-### 7.5 — Character Animation State Machine: NOT IMPLEMENTED
+### 7.5 — Character Animation State Machine: DESIGN CONTRACT RECORDED; NOT IMPLEMENTED
 
-The current runtime's `ImportedModelAnimationController` and registry provide per-entity single-clip playback, pause/resume, speed, looping, seek, update, and clip switching. `ImportedModelPose` provides current-pose and bind-pose evaluation. The source audit did not find a character state graph, transition conditions, transition blending, or cross-fade implementation. The accepted 7.4.5 scope explicitly excludes blending and state machines.
+Design contract and deterministic CPU test plan: [Phase 7.5 — Character Animation State Machine](development/PHASE-7-5-CHARACTER-ANIMATION-STATE-MACHINE.md).
+
+The contract defines five target states (`Idle`, `Walk`, `Run`, `Jump`, `Fall`), caller-owned movement snapshots, explicit source clip-index mappings, deterministic transition priority, validated configurable horizontal-speed thresholds (defaults: walk 0.1 and run 3.0 world units/second), transactional controller/pose switching, and per-entity lifecycle. Airborne state takes priority over horizontal locomotion. The state resolver does not own movement, gravity, ground detection, or physics.
+
+Cross-fade is deferred until a safe two-pose blending contract exists; arbitrary affine matrices must not be interpolated or silently decomposed. The bundled Fox has Survey, Walk, and Run only, so Jump/Fall visual acceptance requires a separate suitable attributed asset.
+
+Implementation has not started. The next slice is **7.5.1 — State model and validated configuration**, followed by CI-gated implementation slices.
 
 The original Phase 7 acceptance target remains idle, walk, run, and jump/fall transitions. Design 7.5 around the existing renderer-neutral pose/controller APIs; define deterministic transition semantics, bounded cross-fades, interruption/reversal policy, and testable state inputs before implementation. The bundled Fox has Survey, Walk, and Run clips only, so Jump/Fall need a suitable animation source or must remain explicitly unvalidated until one is provided.
 
