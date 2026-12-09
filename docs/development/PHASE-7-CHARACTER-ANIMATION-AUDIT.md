@@ -156,7 +156,7 @@ This section supersedes the historical “Next task” recommendations above. Th
 - **7.3.1–7.3.3:** deterministic sampling, playback state, and local pose evaluation accepted.
 - **7.4.1–7.4.5 and 7.4.4.1–7.4.4.4:** GPU skinning, hierarchy-aware imported-model renderer integration, pose semantics, and physical-GPU Fox showcase accepted. The 2026-12-09 physical Intel UHD 770/Vulkan visual acceptance is recorded in `PHASE-7-4-GPU-SKELETAL-SKINNING.md`.
 
-### 9.2 7.5 — Character Animation State Machine: NOT IMPLEMENTED
+### 9.2 7.5 — Character Animation State Machine: 7.5.1 IMPLEMENTED; VALIDATION PENDING
 
 Source audit of `ImportedModelAnimationController`, `ImportedModelAnimationRegistry`, `ImportedModelPose`, and `animated_model_showcase.rs` found single-clip playback and explicit clip selection, not a character state machine. No state graph, transition-condition model, cross-fade evaluator, or transition interruption policy was found. This matches the explicit 7.4.5 scope exclusion for blending and state machines.
 
@@ -178,3 +178,18 @@ Prepare the 7.5 design contract and deterministic CPU test plan against the exis
 The implementation contract and deterministic CPU test matrix are now recorded in [PHASE-7-5-CHARACTER-ANIMATION-STATE-MACHINE.md](PHASE-7-5-CHARACTER-ANIMATION-STATE-MACHINE.md). The design preserves the existing per-entity animation controller and pose APIs, defines Idle/Walk/Run/Jump/Fall resolution from caller-owned movement snapshots, and explicitly defers cross-fade and movement/physics ownership.
 
 **Current status: design only; implementation not started and Phase 7.5 is not accepted.** Next: 7.5.1 pure state model, validated configuration, and deterministic CPU tests.
+
+
+## Phase 7.5.1 implementation audit — 2026-12-09
+
+The first implementation slice now exists in `crates/zyne-runtime/src/character_animation_state.rs` and is exported by `lib.rs`.
+
+- The state model contains Idle, Walk, Run, Jump, and Fall.
+- Movement input is a copied immutable snapshot supplied by the caller; the resolver owns no movement or physics behavior.
+- Walk/run thresholds are configurable and validated; defaults are 0.1 and 3.0 world units/second.
+- Invalid numeric values return typed errors.
+- The resolver is pure and deterministic and follows the design contract's airborne / grounded-jump / grounded-locomotion priority.
+- CPU tests cover configuration validation, input validation, exact boundaries, state priority, and deterministic sequences.
+- No per-entity registry, controller switching, pose evaluation, cross-fade, renderer, or GPU integration was introduced.
+
+Implementation commits: `ee9b105`, `29d818f`. CI #1134 was queued when this record was written. 7.5.1 remains unaccepted until CI and user-local validation pass. Next: 7.5.2 per-entity registry.
