@@ -1,6 +1,6 @@
 # Phase 7.5 — Character Animation State Machine
 
-**Status:** 7.5.1 IMPLEMENTED — CI VALIDATION PENDING / NOT ACCEPTED  
+**Status:** 7.5.1–7.5.4 ACCEPTED — 7.5.5 IN PROGRESS  
 **Date:** 2026-12-09  
 **Repository:** `vivobook244/zyne-engine` · **Branch:** `main`
 
@@ -164,3 +164,39 @@ Implemented in `crates/zyne-runtime/src/character_animation_state.rs` and export
 - No controller, pose, registry, physics, renderer, or GPU integration was added in this slice.
 
 Implementation commits: `ee9b105` (module and tests), `29d818f` (public exports). CI #1134 is queued at the time of this checkpoint. Acceptance remains pending CI and user-local validation; 7.5.1 is not yet marked accepted.
+
+
+## Phase 7.5.1–7.5.4 acceptance checkpoint — 2026-12-09
+
+The state-machine implementation and runtime integration slices are accepted through commit `cbc30f9bd14c20f4a984d4c17904d28460630f7b`.
+
+- **7.5.1 — State model and validated configuration: ACCEPTED.** Five-state resolver, caller-owned movement snapshot, validated thresholds, typed errors, deterministic CPU coverage.
+- **7.5.2 — Per-entity state registry: ACCEPTED.** Explicit source clip mappings, registration validation, independent entity state, commit semantics, and lifecycle cleanup.
+- **7.5.3 — Animation controller integration: ACCEPTED.** State changes switch to the configured clip, evaluate from bind pose, and automatically start new state playback. Repeated states preserve playback time and deliberate pause state. Failure paths preserve the last valid state/controller/pose.
+- **7.5.4 — Runtime integration: ACCEPTED.** Scene runtime consumes caller-supplied movement snapshots and updates character animation after variable update. A frame stages controller, pose, and state registries and commits only after all entity transitions and playback advancement succeed; later-entity and playback failures roll back the complete frame.
+- Cross-fade remains deferred. The state machine does not own movement, gravity, collision, or ground detection.
+- Fox remains limited to Survey/Walk/Run. Jump/Fall visual validation is not claimed.
+
+### Validation evidence
+
+- Final code head: `cbc30f9bd14c20f4a984d4c17904d28460630f7b` (`cbc30f9`).
+- CI #1164 succeeded: Ubuntu workspace validation, Windows workspace validation, and Mesa lavapipe GPU regressions.
+- User-confirmed Kali validation at the same head: formatting, strict locked Clippy, locked workspace tests, locked workspace check, and `git diff --check` all passed.
+- Test summary: assets 67; core 25; graphics 69 passed / 2 ignored; math 23; physics 21; platform 4; runtime 152; Fox asset integration 1; animated glTF acceptance 1 passed / 1 ignored; runtime smoke 1; scene animation integration 3; scene 47. All doc tests passed.
+- Working tree clean at `main...origin/main`.
+- The two existing Cargo workspace manifest warnings for unused `authors` and `repository` fields remain non-failing.
+
+**7.5.1, 7.5.2, 7.5.3, and 7.5.4 are ACCEPTED.**
+
+## 7.5.5 — Regression & Acceptance (NEXT)
+
+Run a final acceptance audit against the full 7.5 contract:
+1. Review the complete state/input/configuration and transition-priority matrix against implementation and tests.
+2. Review explicit five-state clip mapping, invalid/missing clip handling, entity isolation, despawn cleanup, and failure rollback.
+3. Verify controller semantics: state changes start the selected clip; same-state updates neither restart playback nor override an explicit pause.
+4. Verify frame-level transactionality across multiple entities and playback-update failures.
+5. Confirm no movement/physics ownership or renderer/GPU dependency has leaked into the state-machine layer.
+6. Run the complete local and CI gates. Keep GPU-only tests explicitly identified as ignored or separately executed.
+7. Record the Jump/Fall asset limitation honestly. Full five-state visual acceptance remains pending a suitable attributed asset containing Jump and Fall clips; do not treat the Fox's Survey/Walk/Run clips as evidence for those visuals.
+
+Do not mark 7.5.5 or full Phase 7.5 accepted until this audit and its required validation are complete. Cross-fade remains an explicit non-goal.
