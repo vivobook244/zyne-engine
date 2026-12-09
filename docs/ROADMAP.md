@@ -3,7 +3,7 @@
 **Last reconciled:** 2026-12-09  
 **Repository:** `vivobook244/zyne-engine`  
 **Active branch:** `main`  
-**Documentation update:** Phase 5 and Phase 6 remain closed. Phase 7.1–7.4 accepted scope includes the physical-GPU Fox visual acceptance. Phase 7 remains partial: 7.5 state machine is not implemented, and 7.6 controllable character showcase is not accepted.
+**Documentation update:** Phase 5 and Phase 6 remain closed. Phase 7.1–7.4 and Phase 7.5.1–7.5.4 are accepted, including physical-GPU Fox visual acceptance. Phase 7 remains partial: 7.5.5 regression/acceptance and 7.6 controllable character showcase remain open.
 
 This is the master roadmap and status index for Phases 0–11. Whenever a phase or subphase is passed, record the transition in its tracker or the latest active-work Markdown file, including date, commit, validation evidence, and remaining limitations. The consolidated historical index is [docs/development/PHASE-CHECKPOINTS.md](development/PHASE-CHECKPOINTS.md); update it alongside the detailed tracker so phase history can be traced from one place.
 
@@ -36,7 +36,7 @@ The initial architecture audit and first collision/trigger slice are recorded in
 | 4 | Asset & Resource Pipeline | PARTIAL — 4.1–4.4 complete; 4.5 partial | [Phase 4 tracker](development/PHASE-4-ASSETS-RESOURCES.md); explicit missing-mesh-reference reporting remains open |
 | 5 | Materials, Lighting & Environment | **COMPLETED — 2026-12-01** | [Phase 5.5.4 tracker](development/PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md); [Phase 5 lighting/shadow closure](development/PHASE-5-LIGHTING-SHADOW-REGRESSION.md) |
 | 6 | Physics & Collision | **COMPLETED — 2026-12-02** | [Phase 6 tracker](development/PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](development/PHASE-6-COLLISION-HARDENING-AUDIT.md); CI #826 and user-reported Kali validation/showcase acceptance |
-| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1 hierarchy core; 7.2.1–7.2.7; 7.3.1–7.3.3; 7.4.1–7.4.5 and 7.4.4.1–7.4.4.4 accepted** | [Phase 7 architecture audit](development/PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](development/PHASE-7-2-SKELETAL-ASSET-IMPORT.md); [Phase 7.3 tracker](development/PHASE-7-3-ANIMATION-RUNTIME.md); [Phase 7.4 tracker](development/PHASE-7-4-GPU-SKELETAL-SKINNING.md) | 7.5 state machine is not implemented; 7.6 controllable character showcase remains unaccepted. |
+| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1–7.4 accepted; 7.5.1–7.5.4 accepted** | [Phase 7 architecture audit](development/PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](development/PHASE-7-2-SKELETAL-ASSET-IMPORT.md); [Phase 7.3 tracker](development/PHASE-7-3-ANIMATION-RUNTIME.md); [Phase 7.4 tracker](development/PHASE-7-4-GPU-SKELETAL-SKINNING.md); [Phase 7.5 tracker](development/PHASE-7-5-CHARACTER-ANIMATION-STATE-MACHINE.md) | 7.5.5 regression/acceptance and 7.6 controllable character showcase remain open. |
 | 8 | Camera & Gameplay Framework | PLANNED | Not started |
 | 9 | Audio & Visual Effects | PLANNED | Not started |
 | 10 | ZYNE Studio | PLANNED | Not started |
@@ -240,3 +240,12 @@ The original Phase 7 acceptance target remains idle, walk, run, and jump/fall tr
 Acceptance for 7.6 should require a runtime-controlled character whose input/movement state drives the animation state machine, correct grounded/airborne state behavior within the implemented movement model, stable hierarchy/skinning/shadow rendering, and documented runtime/lifecycle/resize checks. Physical-GPU review is required for the integrated showcase.
 
 **Next task:** write the 7.5 design contract and deterministic CPU test plan, then implement the state machine in small CI-gated slices. Do not start Phase 8 or mark Phase 7 complete until 7.5 and 7.6 acceptance are satisfied.
+
+
+## Phase 7.5 runtime integration acceptance — 2026-12-09
+
+Phase 7.5.1–7.5.4 are accepted at `cbc30f9bd14c20f4a984d4c17904d28460630f7b`. CI #1164 passed Ubuntu, Windows, and Mesa lavapipe GPU regression jobs. User-confirmed Kali validation passed formatting, strict locked Clippy, locked workspace tests, locked workspace check, and diff check; the working tree was clean.
+
+The accepted runtime includes deterministic five-state resolution, validated explicit per-entity clip mappings, transactional controller/pose integration, automatic playback start on state changes, preservation of repeated-state playback and explicit pauses, and frame-level rollback across entities and playback failures. Test totals at this head include 152 runtime unit tests and 3 scene animation integration tests; all workspace tests passed, with 2 graphics GPU tests and 1 animated glTF GPU test intentionally ignored in the local run and GPU regressions separately covered by CI.
+
+**Next: 7.5.5 — Regression & Acceptance.** Audit the complete contract and regression matrix. The bundled Fox contains Survey/Walk/Run only; Jump/Fall visual acceptance requires a suitable attributed asset. Cross-fade and movement/physics ownership remain out of scope. Phase 7.6 remains the controllable character showcase and is not accepted.
