@@ -174,7 +174,7 @@ impl CharacterAnimationStateRegistry {
     /// Resolves a target state without mutating the last committed state.
     ///
     /// The caller can switch the animation controller first, then call
-    /// commit_state only after clip and pose evaluation succeed.
+    /// [`commit_state`] only after clip and pose evaluation succeed.
     ///
     /// # Errors
     ///
