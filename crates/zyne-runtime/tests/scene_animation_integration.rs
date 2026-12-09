@@ -1,5 +1,7 @@
 //! Integration coverage for scene-to-imported-animation runtime updates.
 
+use std::collections::HashMap;
+
 use zyne_assets::{
     AnimationInterpolation, AnimationTargetPath, AssetCache, AssetMetadata, AssetRegistry,
     ImportedAnimation, ImportedAnimationChannel, ImportedAnimationOutputs, ImportedAsset,
@@ -9,8 +11,10 @@ use zyne_assets::{
 use zyne_core::ResourceId;
 use zyne_math::Transform3d;
 use zyne_runtime::{
-    ImportedModelAnimationRegistry, ImportedModelBindingRegistry, ImportedModelInstanceBinding,
-    ImportedModelNodeBinding, ImportedModelPoseRegistry, SceneAnimationData,
+    CharacterAnimationClipSet, CharacterAnimationStateConfig, CharacterAnimationStateRegistry,
+    CharacterMovementSnapshot, ImportedModelAnimationRegistry, ImportedModelBindingRegistry,
+    ImportedModelInstanceBinding, ImportedModelNodeBinding, ImportedModelPoseRegistry,
+    SceneAnimationData, SceneCharacterAnimationData, SceneCharacterAnimationError,
 };
 use zyne_scene::{Scene, SceneEntityId};
 
@@ -244,4 +248,113 @@ fn scene_animation_data_rejects_live_controller_without_model_binding_or_loaded_
             }
         )
     );
+}
+
+
+#[test]
+fn scene_character_animation_update_rolls_back_all_entities_when_later_entity_fails() {
+    let mut imported = animated_asset();
+    let template = imported.animations[0].clone();
+    imported.animations = (0..5)
+        .map(|index| {
+            let mut animation = template.clone();
+            animation.index = index;
+            animation
+        })
+        .collect();
+
+    let model_id = ResourceId::new();
+    let mesh_id = ResourceId::new();
+    let mut assets = AssetRegistry::new();
+    register_asset(
+        &mut assets,
+        model_id,
+        "Character model",
+        ResourceKind::Model,
+        "models/character.glb",
+    );
+    register_asset(
+        &mut assets,
+        mesh_id,
+        "Character mesh",
+        ResourceKind::Mesh,
+        "meshes/character.mesh",
+    );
+
+    let mut imported_cache = AssetCache::<ImportedAsset>::new(ResourceKind::Model);
+    imported_cache.begin_loading(&assets, model_id).unwrap();
+    imported_cache
+        .complete_loading(&assets, model_id, imported.clone())
+        .unwrap();
+
+    let mut scene = Scene::new("Transactional character animation").unwrap();
+    let first = scene
+        .spawn_entity("First", Transform3d::identity())
+        .unwrap();
+    let second = scene
+        .spawn_entity("Second", Transform3d::identity())
+        .unwrap();
+
+    let mut bindings = ImportedModelBindingRegistry::new();
+    register_instance(first, model_id, mesh_id, &imported, &assets, &mut bindings);
+    register_instance(second, model_id, mesh_id, &imported, &assets, &mut bindings);
+
+    let mut poses = ImportedModelPoseRegistry::new();
+    poses.register_bind_pose(first, &imported).unwrap();
+    poses.register_bind_pose(second, &imported).unwrap();
+
+    let mut animations = ImportedModelAnimationRegistry::new();
+    animations.register(first, &imported, 0, &mut poses).unwrap();
+    animations.register(second, &imported, 0, &mut poses).unwrap();
+    animations.play(first).unwrap();
+    animations.play(second).unwrap();
+
+    let mut states = CharacterAnimationStateRegistry::new();
+    for entity in [first, second] {
+        states
+            .register(
+                entity,
+                &imported,
+                CharacterAnimationStateConfig::default(),
+                CharacterAnimationClipSet::new(0, 1, 2, 3, 4),
+            )
+            .unwrap();
+    }
+
+    let movement_snapshots = HashMap::from([(
+        first,
+        CharacterMovementSnapshot {
+            horizontal_speed: 1.0,
+            grounded: true,
+            vertical_velocity: 0.0,
+            jump_requested: false,
+        },
+    )]);
+    let first_pose_before = poses.get(first).unwrap().clone();
+    let second_pose_before = poses.get(second).unwrap().clone();
+    let first_controller_before = *animations.get(first).unwrap();
+    let second_controller_before = *animations.get(second).unwrap();
+
+    let result = SceneCharacterAnimationData::new(
+        &scene,
+        &bindings,
+        &imported_cache,
+        &mut animations,
+        &mut poses,
+        &mut states,
+        &movement_snapshots,
+    )
+    .update(0.25);
+
+    assert!(matches!(
+        result,
+        Err(SceneCharacterAnimationError::MissingMovementSnapshot { entity_id })
+            if entity_id == second
+    ));
+    assert_eq!(states.get(first).unwrap().active_state(), None);
+    assert_eq!(states.get(second).unwrap().active_state(), None);
+    assert_eq!(animations.get(first), Some(&first_controller_before));
+    assert_eq!(animations.get(second), Some(&second_controller_before));
+    assert_eq!(poses.get(first), Some(&first_pose_before));
+    assert_eq!(poses.get(second), Some(&second_pose_before));
 }
