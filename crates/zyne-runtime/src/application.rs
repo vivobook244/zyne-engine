@@ -1109,7 +1109,7 @@ mod tests {
             .position(|&callback| callback == "variable")
             .expect("variable update should run");
         let fixed_callbacks = &callbacks[..variable_index];
-        assert!(!fixed_callbacks.is_empty());
+        assert_ne!(fixed_callbacks, []);
         assert_eq!(fixed_callbacks.len() % 3, 0);
         for group in fixed_callbacks.chunks_exact(3) {
             assert_eq!(group, ["fixed", "physics-step", "overlap-events"]);
