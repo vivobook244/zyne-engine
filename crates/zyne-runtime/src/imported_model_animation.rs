@@ -231,6 +231,7 @@ impl ImportedModelAnimationRegistry {
         poses
             .evaluate_from_bind_pose(entity_id, asset, animation, 0.0)
             .map_err(ImportedModelAnimationError::Pose)?;
+        self.transitions.remove(&entity_id);
         self.by_entity.insert(
             entity_id,
             ImportedModelAnimationController {
@@ -312,11 +313,7 @@ impl ImportedModelAnimationRegistry {
             let weight = transition.elapsed_seconds / transition.duration_seconds;
             staged_poses
                 .blend_from(entity_id, &transition.source_pose, weight)
-                .map_err(|error| {
-                    ImportedModelAnimationError::Pose(
-                        crate::ImportedModelPoseRegistryError::Pose(error),
-                    )
-                })?;
+                .map_err(ImportedModelAnimationError::Pose)?;
             if weight >= 1.0 {
                 staged_transition = None;
             }
