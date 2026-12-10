@@ -1,0 +1,389 @@
+//! Renderer-neutral third-person follow camera control.
+
+use zyne_core::{InputState, MouseButton};
+use zyne_math::{Camera3d, CameraError};
+
+const DEFAULT_FOV: f32 = 55.0_f32.to_radians();
+const DEFAULT_NEAR: f32 = 0.1;
+const DEFAULT_FAR: f32 = 2_000.0;
+
+/// Configuration for a third-person follow camera.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ThirdPersonCameraConfig {
+    /// World-space offset from the followed entity to the look-at target.
+    pub target_offset: [f32; 3],
+    /// Initial camera distance from the look-at target.
+    pub initial_distance: f32,
+    /// Minimum and maximum scroll-zoom distance.
+    pub min_distance: f32,
+    pub max_distance: f32,
+    /// Mouse movement sensitivity in radians per cursor unit.
+    pub look_sensitivity: f32,
+    /// Exponential zoom sensitivity per scroll unit.
+    pub zoom_sensitivity: f32,
+    /// Inclusive pitch limits in radians.
+    pub min_pitch: f32,
+    pub max_pitch: f32,
+    /// Vertical perspective field of view in radians.
+    pub vertical_fov_radians: f32,
+    /// Perspective near and far clip planes.
+    pub near: f32,
+    pub far: f32,
+}
+
+impl Default for ThirdPersonCameraConfig {
+    fn default() -> Self {
+        Self {
+            target_offset: [0.0, 1.4, 0.0],
+            initial_distance: 5.0,
+            min_distance: 1.0,
+            max_distance: 15.0,
+            look_sensitivity: 0.005,
+            zoom_sensitivity: 0.12,
+            min_pitch: -1.2,
+            max_pitch: 1.2,
+            vertical_fov_radians: DEFAULT_FOV,
+            near: DEFAULT_NEAR,
+            far: DEFAULT_FAR,
+        }
+    }
+}
+
+/// Mouse-driven camera that follows a world-space target.
+///
+/// Hold the right mouse button and move the cursor to orbit around the target.
+/// Use the scroll wheel to zoom. The target position is supplied each update,
+/// so the camera follows moving entities without depending on scene or physics
+/// types. The controller does not own viewport dimensions; pass the current
+/// aspect ratio when building a camera after a resize.
+#[derive(Debug, Clone)]
+pub struct ThirdPersonCameraController {
+    config: ThirdPersonCameraConfig,
+    distance: f32,
+    yaw: f32,
+    pitch: f32,
+    aspect_ratio: f32,
+    last_cursor_position: Option<(f64, f64)>,
+}
+
+impl ThirdPersonCameraController {
+    /// Creates a follow camera with the default configuration and zero yaw/pitch.
+    ///
+    /// # Errors
+    ///
+    /// Returns a camera validation error when the target or aspect ratio is
+    /// invalid, or when the default camera cannot be constructed.
+    pub fn new(target: [f32; 3], aspect_ratio: f32) -> Result<Self, CameraError> {
+        Self::with_config(target, aspect_ratio, ThirdPersonCameraConfig::default())
+    }
+
+    /// Creates a follow camera with explicit settings.
+    ///
+    /// # Errors
+    ///
+    /// Returns a camera validation error when configuration, target, or
+    /// aspect ratio values are invalid.
+    pub fn with_config(
+        target: [f32; 3],
+        aspect_ratio: f32,
+        config: ThirdPersonCameraConfig,
+    ) -> Result<Self, CameraError> {
+        validate_config(config)?;
+        let controller = Self {
+            config,
+            distance: config.initial_distance.clamp(config.min_distance, config.max_distance),
+            yaw: 0.0,
+            pitch: 0.2,
+            aspect_ratio,
+            last_cursor_position: None,
+        };
+        controller.camera(target)?;
+        Ok(controller)
+    }
+
+    /// Applies mouse look and scroll zoom, then follows the supplied target.
+    ///
+    /// Right mouse drag changes yaw and pitch. Scroll changes distance
+    /// exponentially within the configured limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a camera validation error if the target or resulting camera
+    /// parameters are invalid. Controller state is unchanged on failure.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+    pub fn update(
+        &mut self,
+        input: &InputState,
+        target: [f32; 3],
+    ) -> Result<Camera3d, CameraError> {
+        let mut next_yaw = self.yaw;
+        let mut next_pitch = self.pitch;
+        let mut next_distance = self.distance;
+        let cursor = input.cursor_position();
+        let mut next_cursor = None;
+
+        if let Some((x, y)) = cursor.filter(|(x, y)| x.is_finite() && y.is_finite()) {
+            if input.is_mouse_pressed(MouseButton::Right)
+                && !input.just_mouse_pressed(MouseButton::Right)
+            {
+                if let Some((last_x, last_y)) = self.last_cursor_position {
+                    let delta_x = (x - last_x) as f32;
+                    let delta_y = (y - last_y) as f32;
+                    next_yaw = (next_yaw - delta_x * self.config.look_sensitivity)
+                        .rem_euclid(std::f32::consts::TAU);
+                    next_pitch = (next_pitch + delta_y * self.config.look_sensitivity)
+                        .clamp(self.config.min_pitch, self.config.max_pitch);
+                }
+            }
+            next_cursor = Some((x, y));
+        }
+
+        let (_, scroll_y) = input.scroll_delta();
+        if scroll_y.is_finite() && scroll_y != 0.0 {
+            let exponent = -(scroll_y as f32) * self.config.zoom_sensitivity;
+            next_distance = (next_distance * exponent.exp())
+                .clamp(self.config.min_distance, self.config.max_distance);
+        }
+
+        let camera = self.build_camera(target, self.aspect_ratio, next_yaw, next_pitch, next_distance)?;
+        self.yaw = next_yaw;
+        self.pitch = next_pitch;
+        self.distance = next_distance;
+        self.last_cursor_position = next_cursor;
+        Ok(camera)
+    }
+
+    /// Builds the current camera for a moving target.
+    ///
+    /// # Errors
+    ///
+    /// Returns a camera validation error when the target or stored settings
+    /// are invalid.
+    pub fn camera(&self, target: [f32; 3]) -> Result<Camera3d, CameraError> {
+        self.camera_with_aspect_ratio(target, self.aspect_ratio)
+    }
+
+    /// Builds the current camera using a viewport's current aspect ratio.
+    ///
+    /// This is the preferred path after a window resize; it does not mutate
+    /// controller state and therefore remains safe for zero-sized/minimized
+    /// surfaces when callers defer camera construction until dimensions exist.
+    ///
+    /// # Errors
+    ///
+    /// Returns a camera validation error when the aspect ratio or target is
+    /// invalid.
+    pub fn camera_with_aspect_ratio(
+        &self,
+        target: [f32; 3],
+        aspect_ratio: f32,
+    ) -> Result<Camera3d, CameraError> {
+        self.build_camera(target, aspect_ratio, self.yaw, self.pitch, self.distance)
+    }
+
+    /// Changes the stored viewport aspect ratio after validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a camera validation error for a non-finite or non-positive ratio.
+    pub fn set_aspect_ratio(&mut self, aspect_ratio: f32) -> Result<(), CameraError> {
+        if !aspect_ratio.is_finite() {
+            return Err(CameraError::NonFiniteParameter);
+        }
+        if aspect_ratio <= 0.0 {
+            return Err(CameraError::InvalidAspectRatio);
+        }
+        self.aspect_ratio = aspect_ratio;
+        Ok(())
+    }
+
+    /// Returns the horizontal forward direction on the XZ plane.
+    ///
+    /// This basis can be supplied to the character movement controller.
+    #[must_use]
+    pub fn movement_forward(&self) -> [f32; 3] {
+        [-self.yaw.sin(), 0.0, -self.yaw.cos()]
+    }
+
+    /// Returns the horizontal right direction on the XZ plane.
+    ///
+    /// This basis can be supplied to the character movement controller.
+    #[must_use]
+    pub fn movement_right(&self) -> [f32; 3] {
+        [self.yaw.cos(), 0.0, -self.yaw.sin()]
+    }
+
+    /// Returns the current camera distance.
+    #[must_use]
+    pub const fn distance(&self) -> f32 {
+        self.distance
+    }
+
+    /// Returns the current yaw in radians.
+    #[must_use]
+    pub const fn yaw(&self) -> f32 {
+        self.yaw
+    }
+
+    /// Returns the current pitch in radians.
+    #[must_use]
+    pub const fn pitch(&self) -> f32 {
+        self.pitch
+    }
+
+    fn build_camera(
+        &self,
+        target: [f32; 3],
+        aspect_ratio: f32,
+        yaw: f32,
+        pitch: f32,
+        distance: f32,
+    ) -> Result<Camera3d, CameraError> {
+        if !target.iter().all(|value| value.is_finite()) {
+            return Err(CameraError::NonFiniteParameter);
+        }
+        let look_at = [
+            target[0] + self.config.target_offset[0],
+            target[1] + self.config.target_offset[1],
+            target[2] + self.config.target_offset[2],
+        ];
+        let horizontal = distance * pitch.cos();
+        let position = [
+            look_at[0] + horizontal * yaw.sin(),
+            look_at[1] + distance * pitch.sin(),
+            look_at[2] + horizontal * yaw.cos(),
+        ];
+        Camera3d::new(
+            position,
+            look_at,
+            [0.0, 1.0, 0.0],
+            self.config.vertical_fov_radians,
+            aspect_ratio,
+            self.config.near,
+            self.config.far,
+        )
+    }
+}
+
+fn validate_config(config: ThirdPersonCameraConfig) -> Result<(), CameraError> {
+    if !config
+        .target_offset
+        .iter()
+        .chain([
+            config.initial_distance,
+            config.min_distance,
+            config.max_distance,
+            config.look_sensitivity,
+            config.zoom_sensitivity,
+            config.min_pitch,
+            config.max_pitch,
+            config.vertical_fov_radians,
+            config.near,
+            config.far,
+        ].iter())
+        .all(|value| value.is_finite())
+    {
+        return Err(CameraError::NonFiniteParameter);
+    }
+    if config.min_distance <= 0.0
+        || config.max_distance < config.min_distance
+        || config.initial_distance <= 0.0
+        || config.look_sensitivity < 0.0
+        || config.zoom_sensitivity < 0.0
+        || config.min_pitch >= config.max_pitch
+        || config.min_pitch <= -std::f32::consts::FRAC_PI_2
+        || config.max_pitch >= std::f32::consts::FRAC_PI_2
+    {
+        return Err(CameraError::InvalidCameraDistance);
+    }
+    if config.near <= 0.0 || config.far <= config.near {
+        return Err(CameraError::InvalidClipPlanes);
+    }
+    if config.vertical_fov_radians <= 0.0
+        || config.vertical_fov_radians >= std::f32::consts::PI
+    {
+        return Err(CameraError::InvalidFieldOfView);
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ThirdPersonCameraConfig, ThirdPersonCameraController};
+    use zyne_core::{ButtonState, InputEvent, InputState, MouseButton, ScrollDelta};
+
+    #[test]
+    fn follows_a_moving_target_and_applies_target_offset() {
+        let controller = ThirdPersonCameraController::new([1.0, 2.0, 3.0], 16.0 / 9.0)
+            .expect("controller should be valid");
+        let camera = controller.camera([4.0, 5.0, 6.0]).expect("camera should be valid");
+        assert_eq!(camera.target(), [4.0, 6.4, 6.0]);
+    }
+
+    #[test]
+    fn right_drag_changes_yaw_and_pitch_with_pitch_clamping() {
+        let mut config = ThirdPersonCameraConfig::default();
+        config.min_pitch = -0.5;
+        config.max_pitch = 0.5;
+        let mut controller =
+            ThirdPersonCameraController::with_config([0.0; 3], 1.0, config).unwrap();
+        let initial_yaw = controller.yaw();
+        let mut input = InputState::new();
+        input.process_event(InputEvent::CursorMoved { x: 10.0, y: 10.0 });
+        input.process_event(InputEvent::MouseButton {
+            button: MouseButton::Right,
+            state: ButtonState::Pressed,
+        });
+        controller.update(&input, [0.0; 3]).unwrap();
+        input.begin_frame();
+        input.process_event(InputEvent::CursorMoved { x: 30.0, y: 500.0 });
+        controller.update(&input, [0.0; 3]).unwrap();
+        assert_ne!(controller.yaw(), initial_yaw);
+        assert_eq!(controller.pitch(), 0.5);
+    }
+
+    #[test]
+    fn scroll_zoom_is_clamped_to_configured_limits() {
+        let mut controller = ThirdPersonCameraController::new([0.0; 3], 1.0).unwrap();
+        let mut input = InputState::new();
+        input.process_event(InputEvent::MouseWheel(ScrollDelta::Lines {
+            x: 0.0,
+            y: 100.0,
+        }));
+        controller.update(&input, [0.0; 3]).unwrap();
+        assert_eq!(controller.distance(), 1.0);
+        input.begin_frame();
+        input.process_event(InputEvent::MouseWheel(ScrollDelta::Lines {
+            x: 0.0,
+            y: -100.0,
+        }));
+        controller.update(&input, [0.0; 3]).unwrap();
+        assert_eq!(controller.distance(), 15.0);
+    }
+
+    #[test]
+    fn movement_basis_is_horizontal_and_orthogonal() {
+        let controller = ThirdPersonCameraController::new([0.0; 3], 1.0).unwrap();
+        let forward = controller.movement_forward();
+        let right = controller.movement_right();
+        assert!((forward[0] * right[0] + forward[2] * right[2]).abs() < 1.0e-6);
+        assert!((forward[0] * forward[0] + forward[2] * forward[2] - 1.0).abs() < 1.0e-6);
+        assert!((right[0] * right[0] + right[2] * right[2] - 1.0).abs() < 1.0e-6);
+    }
+
+    #[test]
+    fn aspect_ratio_and_invalid_target_do_not_mutate_controller() {
+        let mut controller = ThirdPersonCameraController::new([0.0; 3], 1.0).unwrap();
+        assert!(controller.camera_with_aspect_ratio([0.0; 3], 0.0).is_err());
+        assert_eq!(controller.set_aspect_ratio(2.0), Ok(()));
+        assert_eq!(controller.camera([f32::NAN, 0.0, 0.0]).unwrap_err(), zyne_math::CameraError::NonFiniteParameter);
+        assert_eq!(controller.distance(), 5.0);
+    }
+
+    #[test]
+    fn rejects_invalid_configuration() {
+        let mut config = ThirdPersonCameraConfig::default();
+        config.max_distance = 0.5;
+        assert!(ThirdPersonCameraController::with_config([0.0; 3], 1.0, config).is_err());
+    }
+}
