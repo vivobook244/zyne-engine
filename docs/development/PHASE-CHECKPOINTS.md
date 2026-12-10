@@ -426,7 +426,7 @@ Detailed tracker: [Phase 7.4 — GPU Skeletal Skinning](PHASE-7-4-GPU-SKELETAL-S
 ## Phase 7.6.4 implementation checkpoint — 2026-12-10
 
 - Accepted prerequisites: 7.6.1 movement controller at `b3974ec`; 7.6.2 third-person follow camera at `83f30ea`; 7.6.3 combined physics + animated-model runtime at `e1bd46c`.
-- New implementation head before this documentation update: `e0d21da72e2dc89c25fdbffc8836946a23b6e0a1`.
+- Implementation code head: `79e0e700a1ede5120485dd57ad6382824c8aeda8`.
 - Added a backward-compatible fixed-update callback that exposes the runtime-owned `PhysicsWorld` to character movement; the runtime steps that same world after the callback.
 - Added explicit animation playback loop-mode selection and regression coverage: Idle/Walk/Run/Jump loop; Fall is one-shot.
 - Added `crates/zyne-runtime/examples/controllable_character_showcase.rs`, generated arena geometry and solid obstacle colliders, third-person follow controls, and explicit five-state clip-name validation.
