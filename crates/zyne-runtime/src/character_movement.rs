@@ -374,7 +374,10 @@ fn horizontal_unit(vector: [f32; 3]) -> Option<[f32; 3]> {
 
 #[cfg(test)]
 mod tests {
-    use super::{CharacterMovementConfig, CharacterMovementController, CharacterMovementError};
+    use super::{
+        CharacterMovementConfig, CharacterMovementController, CharacterMovementError,
+        CharacterMovementFrame,
+    };
     use zyne_core::{ButtonState, InputEvent, InputState, KeyCode};
     use zyne_math::{Aabb3, Transform3d};
     use zyne_physics::PhysicsWorld;
