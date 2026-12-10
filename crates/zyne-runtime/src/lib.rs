@@ -32,7 +32,6 @@ pub use animation_pose::{LocalPoseEvaluationError, evaluate_local_pose};
 pub use application::Application;
 pub use application_config::ApplicationConfig;
 pub use camera_controller::OrbitCameraController;
-pub use third_person_camera::{ThirdPersonCameraConfig, ThirdPersonCameraController};
 pub use character_animation_integration::{
     CharacterAnimationIntegrationError, apply_character_animation_state,
 };
@@ -83,6 +82,7 @@ pub use scene_renderer::{
     SceneCharacterAnimationEngine, SceneEngine, SceneMaterialEngine, SceneMaterialRenderer,
     SceneMeshRenderer, SceneRenderError, SceneTextureEngine,
 };
+pub use third_person_camera::{ThirdPersonCameraConfig, ThirdPersonCameraController};
 
 pub use zyne_assets::AssetRegistry;
 pub use zyne_core::{
