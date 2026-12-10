@@ -76,7 +76,7 @@ pub use scene_materials::{
     UnresolvedSceneMaterial, UnresolvedSceneTexture, resolve_scene_materials,
     resolve_scene_textures,
 };
-pub use scene_physics::ScenePhysicsEngine;
+pub use scene_physics::{SceneControllableCharacterEngine, ScenePhysicsEngine};
 pub use scene_renderer::{
     SceneAnimatedModelEngine, SceneAnimationData, SceneAnimationEngine,
     SceneCharacterAnimationEngine, SceneEngine, SceneMaterialEngine, SceneMaterialRenderer,
