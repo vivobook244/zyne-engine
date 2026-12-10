@@ -1,0 +1,852 @@
+//! Playable five-state character showcase for ZYNE.
+//!
+//! Prepare the CC0 character asset with:
+//! `bash scripts/download_controllable_character_asset.sh`
+//!
+//! Run from the repository root:
+//! `cargo run --locked -p zyne-runtime --example controllable_character_showcase`
+//!
+//! Controls:
+//! - W/A/S/D: move relative to camera yaw
+//! - Left Shift: run
+//! - Space: jump (edge-triggered)
+//! - Hold right mouse and move: orbit camera
+//! - Mouse wheel: zoom
+//!
+//! The arena meshes are generated in this example. The character GLB contains
+//! explicit Idle, Walk, Run, Jump, and Fall down clips; startup fails if any
+//! required clip is missing or ambiguous.
+
+use std::{collections::HashMap, path::PathBuf};
+
+use zyne_assets::{
+    AssetCache, AssetMetadata, AssetRegistry, BlinnPhongMaterial, ImportedAsset, ImportedMesh,
+    ImportedNode, ImportedPrimitive, ImporterSettings, ProjectRelativePath, ResourceKind,
+    import_gltf,
+};
+use zyne_core::ResourceId;
+use zyne_graphics::MeshData;
+use zyne_math::Aabb3;
+use zyne_physics::PhysicsWorld;
+use zyne_runtime::{
+    Application, ApplicationConfig, CharacterAnimationClipSet, CharacterAnimationStateConfig,
+    CharacterAnimationStateRegistry, CharacterMovementController, CharacterMovementFrame,
+    CharacterMovementSnapshot, Engine, EngineContext, ImportedModelAnimationRegistry,
+    ImportedModelBindingRegistry, ImportedModelInstanceBinding, ImportedModelNodeBinding,
+    ImportedModelPoseRegistry, InputState, KeyCode, Scene, SceneAnimatedModelEngine,
+    SceneCharacterAnimationData, SceneCharacterAnimationEngine, SceneEngine, SceneMaterialEngine,
+    ScenePhysicsEngine, SceneTextureEngine, ThirdPersonCameraController, Transform3d, ZyneError,
+    ZyneResult, imported_primitive_to_mesh_data,
+};
+use zyne_scene::{Collider3d, ColliderKind, DirectionalLight, SceneEntityId};
+
+struct ControllableCharacterShowcase {
+    scene: Scene,
+    asset_registry: AssetRegistry,
+    mesh_cache: AssetCache<MeshData>,
+    material_cache: AssetCache<BlinnPhongMaterial>,
+    texture_cache: AssetCache<zyne_assets::TextureData>,
+    imported_asset_cache: AssetCache<ImportedAsset>,
+    imported_assets: HashMap<ResourceId, ImportedAsset>,
+    bindings: ImportedModelBindingRegistry,
+    animations: ImportedModelAnimationRegistry,
+    poses: ImportedModelPoseRegistry,
+    character_states: CharacterAnimationStateRegistry,
+    movement_snapshots: HashMap<SceneEntityId, CharacterMovementSnapshot>,
+    movement: CharacterMovementController,
+    camera: ThirdPersonCameraController,
+    character_model_id: ResourceId,
+    character_entity: SceneEntityId,
+}
+
+impl ControllableCharacterShowcase {
+    fn character_target(&self) -> ZyneResult<[f32; 3]> {
+        self.scene
+            .entity_transform(self.character_entity)
+            .map(|transform| transform.translation())
+            .ok_or_else(|| subsystem_error("showcase character entity is missing"))
+    }
+
+    fn update_character(
+        &mut self,
+        delta_seconds: f32,
+        input: &InputState,
+        physics: &PhysicsWorld,
+    ) -> ZyneResult<()> {
+        let forward = self.camera.movement_forward();
+        let right = self.camera.movement_right();
+        let direction = requested_direction(input, forward, right);
+        let snapshot = self
+            .movement
+            .update(
+                &mut self.scene,
+                physics,
+                self.character_entity,
+                CharacterMovementFrame::new(input, forward, right, delta_seconds),
+            )
+            .map_err(subsystem_error)?;
+
+        if let Some(direction) = direction {
+            let transform = self
+                .scene
+                .entity_transform(self.character_entity)
+                .ok_or_else(|| subsystem_error("showcase character transform is missing"))?;
+            let yaw = direction[0].atan2(direction[2]);
+            let half_yaw = yaw * 0.5;
+            let rotation = [0.0, half_yaw.sin(), 0.0, half_yaw.cos()];
+            let rotated = Transform3d::new(
+                transform.translation(),
+                rotation,
+                transform.scale(),
+            )
+            .map_err(subsystem_error)?;
+            if !self.scene.set_entity_transform(self.character_entity, rotated) {
+                return Err(subsystem_error("failed to rotate showcase character"));
+            }
+        }
+
+        self.movement_snapshots
+            .insert(self.character_entity, snapshot);
+        Ok(())
+    }
+}
+
+impl Engine for ControllableCharacterShowcase {
+    fn on_start(&mut self, _context: &EngineContext) -> ZyneResult<()> {
+        tracing::info!("ZYNE controllable character showcase started");
+        tracing::info!("W/A/S/D move | Left Shift run | Space jump");
+        tracing::info!("Hold right mouse to orbit | Mouse wheel to zoom");
+        tracing::info!("Character states: Idle, Walk, Run, Jump, Fall");
+        Ok(())
+    }
+
+    fn on_update(&mut self, _context: &EngineContext, _delta_seconds: f32) -> ZyneResult<()> {
+        Ok(())
+    }
+
+    fn on_update_with_input(
+        &mut self,
+        _context: &EngineContext,
+        _delta_seconds: f32,
+        input: &InputState,
+    ) -> ZyneResult<()> {
+        let target = self.character_target()?;
+        self.camera.update(input, target).map_err(subsystem_error)?;
+        Ok(())
+    }
+
+    fn camera(
+        &self,
+        _context: &EngineContext,
+        aspect_ratio: f32,
+    ) -> Option<zyne_runtime::Camera3d> {
+        self.character_target().ok().and_then(|target| {
+            self.camera
+                .camera_with_aspect_ratio(target, aspect_ratio)
+                .ok()
+        })
+    }
+
+    fn on_shutdown(&mut self, _context: &EngineContext) -> ZyneResult<()> {
+        tracing::info!("ZYNE controllable character showcase stopped");
+        Ok(())
+    }
+}
+
+impl SceneEngine for ControllableCharacterShowcase {
+    fn scene(&self) -> &Scene {
+        &self.scene
+    }
+
+    fn asset_registry(&self) -> &AssetRegistry {
+        &self.asset_registry
+    }
+
+    fn mesh_cache(&self) -> &AssetCache<MeshData> {
+        &self.mesh_cache
+    }
+}
+
+impl SceneMaterialEngine for ControllableCharacterShowcase {
+    fn material_cache(&self) -> &AssetCache<BlinnPhongMaterial> {
+        &self.material_cache
+    }
+}
+
+impl SceneTextureEngine for ControllableCharacterShowcase {
+    fn texture_cache(&self) -> &AssetCache<zyne_assets::TextureData> {
+        &self.texture_cache
+    }
+}
+
+impl SceneAnimatedModelEngine for ControllableCharacterShowcase {
+    fn imported_model_assets(&self) -> &HashMap<ResourceId, ImportedAsset> {
+        &self.imported_assets
+    }
+
+    fn imported_model_bindings(&self) -> &ImportedModelBindingRegistry {
+        &self.bindings
+    }
+
+    fn imported_model_poses(&self) -> &ImportedModelPoseRegistry {
+        &self.poses
+    }
+}
+
+impl SceneCharacterAnimationEngine for ControllableCharacterShowcase {
+    fn scene_character_animation_data(&mut self) -> SceneCharacterAnimationData<'_> {
+        SceneCharacterAnimationData::new(
+            &self.scene,
+            &self.bindings,
+            &self.imported_asset_cache,
+            &mut self.animations,
+            &mut self.poses,
+            &mut self.character_states,
+            &self.movement_snapshots,
+        )
+    }
+}
+
+impl ScenePhysicsEngine for ControllableCharacterShowcase {
+    fn scene_mut(&mut self) -> &mut Scene {
+        &mut self.scene
+    }
+
+    fn on_fixed_update_with_scene_and_physics(
+        &mut self,
+        _context: &EngineContext,
+        fixed_delta_seconds: f32,
+        input: &InputState,
+        physics: &PhysicsWorld,
+    ) -> ZyneResult<()> {
+        self.update_character(fixed_delta_seconds, input, physics)
+    }
+}
+
+fn main() -> ZyneResult<()> {
+    zyne_runtime::diagnostics::init_logging()?;
+    Application::new(ApplicationConfig::default())?
+        .run_scene_with_controllable_characters(build_engine()?)
+}
+
+fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
+    let character_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../assets/showcase/controllable-character/evonx-knight-rigged.glb");
+    if !character_path.is_file() {
+        return Err(subsystem_error(format!(
+            "showcase character asset is missing at {}. Run scripts/download_controllable_character_asset.sh first",
+            character_path.display()
+        )));
+    }
+
+    let character_asset = import_gltf(&character_path).map_err(subsystem_error)?;
+    let clips = CharacterAnimationClipSet::new(
+        find_clip(&character_asset, &["idle"])?,
+        find_clip(&character_asset, &["walk"])?,
+        find_clip(&character_asset, &["run"])?,
+        find_clip(&character_asset, &["jump"])?,
+        find_clip(&character_asset, &["fall down", "fall"])?,
+    );
+
+    let environment_asset = environment_asset();
+    let mut asset_registry = AssetRegistry::new();
+    let mut imported_asset_cache = AssetCache::<ImportedAsset>::new(ResourceKind::Model);
+    let mut mesh_cache = AssetCache::<MeshData>::new(ResourceKind::Mesh);
+    let mut material_cache = AssetCache::<BlinnPhongMaterial>::new_material();
+    let texture_cache = AssetCache::<zyne_assets::TextureData>::new(ResourceKind::Texture);
+
+    let character_model_id = ResourceId::new();
+    register_imported_model(
+        &mut asset_registry,
+        &mut imported_asset_cache,
+        character_model_id,
+        "EvonX Knight — CC0",
+        "assets/showcase/controllable-character/evonx-knight-rigged.glb",
+        character_asset.clone(),
+    )?;
+    let environment_model_id = ResourceId::new();
+    register_imported_model(
+        &mut asset_registry,
+        &mut imported_asset_cache,
+        environment_model_id,
+        "Generated Character Showcase Arena",
+        "generated/showcase/controllable-character/arena.glb",
+        environment_asset.clone(),
+    )?;
+
+    let character_mesh_ids =
+        register_imported_meshes(&character_asset, "character", &mut asset_registry, &mut mesh_cache)?;
+    let environment_mesh_ids =
+        register_imported_meshes(&environment_asset, "arena", &mut asset_registry, &mut mesh_cache)?;
+
+    let character_material_id = register_material(
+        &mut asset_registry,
+        &mut material_cache,
+        "Character Matte",
+        "generated/showcase/materials/character.ron",
+        BlinnPhongMaterial::new(
+            [0.10, 0.13, 0.18],
+            [0.48, 0.68, 0.88],
+            [0.25, 0.25, 0.25],
+            24.0,
+        )
+        .map_err(subsystem_error)?,
+    )?;
+    let ground_material_id = register_material(
+        &mut asset_registry,
+        &mut material_cache,
+        "Arena Ground",
+        "generated/showcase/materials/ground.ron",
+        BlinnPhongMaterial::new(
+            [0.035, 0.045, 0.035],
+            [0.22, 0.28, 0.20],
+            [0.04, 0.04, 0.04],
+            8.0,
+        )
+        .map_err(subsystem_error)?,
+    )?;
+    let obstacle_material_id = register_material(
+        &mut asset_registry,
+        &mut material_cache,
+        "Arena Obstacles",
+        "generated/showcase/materials/obstacles.ron",
+        BlinnPhongMaterial::new(
+            [0.12, 0.045, 0.025],
+            [0.72, 0.30, 0.16],
+            [0.16, 0.16, 0.16],
+            16.0,
+        )
+        .map_err(subsystem_error)?,
+    )?;
+
+    let mut scene = Scene::new("ZYNE Controllable Character Showcase").map_err(subsystem_error)?;
+    let character_entity = scene
+        .spawn_entity(
+            "Controllable Knight",
+            Transform3d::new([0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [1.0; 3])
+                .map_err(subsystem_error)?,
+        )
+        .map_err(subsystem_error)?;
+    let character_references =
+        entity_asset_references(character_model_id, &character_asset, &character_mesh_ids)?;
+    scene
+        .set_entity_asset_references(character_entity, &character_references)
+        .map_err(subsystem_error)?;
+    if !scene.set_entity_material_reference(character_entity, Some(character_material_id)) {
+        return Err(subsystem_error("failed to assign character material"));
+    }
+    scene.set_entity_collider(
+        character_entity,
+        Some(Collider3d::new(
+            Aabb3::new([-0.32, 0.0, -0.32], [0.32, 1.8, 0.32])
+                .map_err(subsystem_error)?,
+            ColliderKind::Solid,
+        )),
+    );
+
+    let ground_entity = scene
+        .spawn_entity("Arena Ground", Transform3d::identity())
+        .map_err(subsystem_error)?;
+    bind_environment_node(
+        &mut scene,
+        ground_entity,
+        environment_model_id,
+        0,
+        0,
+        &environment_asset,
+        &environment_mesh_ids,
+        ground_material_id,
+    )?;
+    scene.set_entity_collider(
+        ground_entity,
+        Some(Collider3d::new(
+            Aabb3::new([-8.0, -0.12, -8.0], [8.0, 0.0, 8.0])
+                .map_err(subsystem_error)?,
+            ColliderKind::Solid,
+        )),
+    );
+
+    let obstacles = [
+        ("Obstacle North", [2.5, 0.55, 0.0], [1.0, 1.1, 1.0]),
+        ("Obstacle West", [-2.5, 0.65, -1.8], [1.0, 1.3, 1.0]),
+        ("Obstacle South", [0.0, 0.8, 3.2], [1.2, 1.6, 1.2]),
+    ];
+    let mut obstacle_entities = Vec::new();
+    for (index, (name, position, scale)) in obstacles.into_iter().enumerate() {
+        let entity = scene
+            .spawn_entity(
+                name,
+                Transform3d::new(position, [0.0, 0.0, 0.0, 1.0], scale)
+                    .map_err(subsystem_error)?,
+            )
+            .map_err(subsystem_error)?;
+        bind_environment_node(
+            &mut scene,
+            entity,
+            environment_model_id,
+            index + 1,
+            1,
+            &environment_asset,
+            &environment_mesh_ids,
+            obstacle_material_id,
+        )?;
+        scene.set_entity_collider(
+            entity,
+            Some(Collider3d::new(
+                Aabb3::new([-0.5, -0.5, -0.5], [0.5, 0.5, 0.5])
+                    .map_err(subsystem_error)?,
+                ColliderKind::Solid,
+            )),
+        );
+        obstacle_entities.push(entity);
+    }
+
+    let key_light_entity = scene
+        .spawn_entity("Directional Key Light", Transform3d::identity())
+        .map_err(subsystem_error)?;
+    let key_light = DirectionalLight::new([0.35, -0.8, -0.55], [1.0, 0.96, 0.88], 2.2)
+        .map_err(subsystem_error)?;
+    scene.set_entity_directional_light(key_light_entity, Some(key_light));
+
+    let character_node_bindings = build_node_bindings(&character_asset, &character_mesh_ids)?;
+    let mut bindings = ImportedModelBindingRegistry::new();
+    bindings
+        .register(
+            ImportedModelInstanceBinding::new(
+                character_entity,
+                character_model_id,
+                character_node_bindings,
+            ),
+            &character_asset,
+            &asset_registry,
+        )
+        .map_err(subsystem_error)?;
+
+    let mut poses = ImportedModelPoseRegistry::new();
+    poses
+        .register_bind_pose(character_entity, &character_asset)
+        .map_err(subsystem_error)?;
+
+    for (node_index, entity) in std::iter::once((0, ground_entity))
+        .chain(obstacle_entities.iter().enumerate().map(|(index, entity)| (index + 1, *entity)))
+    {
+        let node = environment_asset
+            .nodes
+            .get(node_index)
+            .ok_or_else(|| subsystem_error(format!("arena node {node_index} is missing")))?;
+        let mesh_index = node
+            .mesh_index
+            .ok_or_else(|| subsystem_error(format!("arena node {node_index} has no mesh")))?;
+        let primitive_mesh_ids = environment_mesh_ids
+            .get(&mesh_index)
+            .cloned()
+            .ok_or_else(|| subsystem_error(format!("arena mesh {mesh_index} is missing")))?;
+        let node_binding = ImportedModelNodeBinding::new(
+            node_index,
+            mesh_index,
+            node.skin_index,
+            primitive_mesh_ids,
+        );
+        bindings
+            .register(
+                ImportedModelInstanceBinding::new(entity, environment_model_id, vec![node_binding]),
+                &environment_asset,
+                &asset_registry,
+            )
+            .map_err(subsystem_error)?;
+        poses
+            .register_bind_pose(entity, &environment_asset)
+            .map_err(subsystem_error)?;
+    }
+
+    let mut character_states = CharacterAnimationStateRegistry::new();
+    character_states
+        .register(
+            character_entity,
+            &character_asset,
+            CharacterAnimationStateConfig::default(),
+            clips,
+        )
+        .map_err(subsystem_error)?;
+
+    let mut animations = ImportedModelAnimationRegistry::new();
+    animations
+        .register(character_entity, &character_asset, clips.animation_index(
+            zyne_runtime::CharacterAnimationState::Idle,
+        ), &mut poses)
+        .map_err(subsystem_error)?;
+    animations
+        .set_looping(character_entity, true)
+        .map_err(subsystem_error)?;
+    animations.play(character_entity).map_err(subsystem_error)?;
+
+    let imported_assets = HashMap::from([
+        (character_model_id, character_asset),
+        (environment_model_id, environment_asset),
+    ]);
+    let camera = ThirdPersonCameraController::new([0.0, 1.0, 0.0], 16.0 / 9.0)
+        .map_err(subsystem_error)?;
+    let movement_snapshots = HashMap::from([(
+        character_entity,
+        CharacterMovementSnapshot {
+            horizontal_speed: 0.0,
+            grounded: true,
+            vertical_velocity: 0.0,
+            jump_requested: false,
+        },
+    )]);
+
+    Ok(ControllableCharacterShowcase {
+        scene,
+        asset_registry,
+        mesh_cache,
+        material_cache,
+        texture_cache,
+        imported_asset_cache,
+        imported_assets,
+        bindings,
+        animations,
+        poses,
+        character_states,
+        movement_snapshots,
+        movement: CharacterMovementController::new(),
+        camera,
+        character_model_id,
+        character_entity,
+    })
+}
+
+fn find_clip(asset: &ImportedAsset, accepted_names: &[&str]) -> ZyneResult<usize> {
+    let accepted = accepted_names
+        .iter()
+        .map(|name| normalize_clip_name(name))
+        .collect::<Vec<_>>();
+    let matches = asset
+        .animations
+        .iter()
+        .filter(|animation| {
+            animation
+                .name
+                .as_deref()
+                .is_some_and(|name| accepted.contains(&normalize_clip_name(name)))
+        })
+        .map(|animation| animation.index)
+        .collect::<Vec<_>>();
+    match matches.as_slice() {
+        [index] => Ok(*index),
+        [] => Err(subsystem_error(format!(
+            "required character animation is missing: {accepted_names:?}; available clips: {:?}",
+            asset.animations.iter().map(|clip| clip.name.as_deref().unwrap_or("<unnamed>")).collect::<Vec<_>>()
+        ))),
+        _ => Err(subsystem_error(format!(
+            "character animation mapping is ambiguous for {accepted_names:?}: {matches:?}"
+        ))),
+    }
+}
+
+fn normalize_clip_name(name: &str) -> String {
+    name.chars()
+        .filter(|character| character.is_ascii_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+fn requested_direction(
+    input: &InputState,
+    forward: [f32; 3],
+    right: [f32; 3],
+) -> Option<[f32; 3]> {
+    let forward_input = f32::from(input.is_key_pressed(KeyCode::W))
+        - f32::from(input.is_key_pressed(KeyCode::S));
+    let right_input = f32::from(input.is_key_pressed(KeyCode::D))
+        - f32::from(input.is_key_pressed(KeyCode::A));
+    let mut direction = [
+        forward[0] * forward_input + right[0] * right_input,
+        0.0,
+        forward[2] * forward_input + right[2] * right_input,
+    ];
+    let length = (direction[0] * direction[0] + direction[2] * direction[2]).sqrt();
+    if length <= f32::EPSILON {
+        return None;
+    }
+    direction[0] /= length;
+    direction[2] /= length;
+    Some(direction)
+}
+
+fn environment_asset() -> ImportedAsset {
+    const IDENTITY: [[f32; 4]; 4] = [
+        [1.0, 0.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0, 0.0],
+        [0.0, 0.0, 1.0, 0.0],
+        [0.0, 0.0, 0.0, 1.0],
+    ];
+    let plane = ImportedPrimitive {
+        index: 0,
+        material_index: None,
+        positions: vec![
+            [-8.0, 0.0, -8.0],
+            [-8.0, 0.0, 8.0],
+            [8.0, 0.0, 8.0],
+            [8.0, 0.0, -8.0],
+        ],
+        normals: Some(vec![[0.0, 1.0, 0.0]; 4]),
+        tex_coords_0: None,
+        joint_indices: None,
+        joint_weights: None,
+        indices: vec![0, 1, 2, 0, 2, 3],
+    };
+    let cube = ImportedPrimitive {
+        index: 0,
+        material_index: None,
+        positions: vec![
+            [-0.5, -0.5, -0.5],
+            [0.5, -0.5, -0.5],
+            [0.5, 0.5, -0.5],
+            [-0.5, 0.5, -0.5],
+            [-0.5, -0.5, 0.5],
+            [0.5, -0.5, 0.5],
+            [0.5, 0.5, 0.5],
+            [-0.5, 0.5, 0.5],
+        ],
+        normals: None,
+        tex_coords_0: None,
+        joint_indices: None,
+        joint_weights: None,
+        indices: vec![
+            0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 3, 7, 6, 3, 6, 2, 1, 2, 6, 1,
+            6, 5, 0, 4, 7, 0, 7, 3,
+        ],
+    };
+    ImportedAsset {
+        meshes: vec![
+            ImportedMesh {
+                index: 0,
+                name: Some("Arena Ground".to_owned()),
+                primitives: vec![plane],
+            },
+            ImportedMesh {
+                index: 1,
+                name: Some("Arena Obstacle".to_owned()),
+                primitives: vec![cube],
+            },
+        ],
+        images: Vec::new(),
+        nodes: vec![
+            ImportedNode {
+                index: 0,
+                name: Some("Ground".to_owned()),
+                parent_index: None,
+                children: Vec::new(),
+                local_transform: IDENTITY,
+                mesh_index: Some(0),
+                skin_index: None,
+            },
+            ImportedNode {
+                index: 1,
+                name: Some("Obstacle North".to_owned()),
+                parent_index: None,
+                children: Vec::new(),
+                local_transform: IDENTITY,
+                mesh_index: Some(1),
+                skin_index: None,
+            },
+            ImportedNode {
+                index: 2,
+                name: Some("Obstacle West".to_owned()),
+                parent_index: None,
+                children: Vec::new(),
+                local_transform: IDENTITY,
+                mesh_index: Some(1),
+                skin_index: None,
+            },
+            ImportedNode {
+                index: 3,
+                name: Some("Obstacle South".to_owned()),
+                parent_index: None,
+                children: Vec::new(),
+                local_transform: IDENTITY,
+                mesh_index: Some(1),
+                skin_index: None,
+            },
+        ],
+        skins: Vec::new(),
+        animations: Vec::new(),
+    }
+}
+
+fn bind_environment_node(
+    scene: &mut Scene,
+    entity: SceneEntityId,
+    model_id: ResourceId,
+    node_index: usize,
+    mesh_index: usize,
+    asset: &ImportedAsset,
+    mesh_ids: &HashMap<usize, Vec<ResourceId>>,
+    material_id: ResourceId,
+) -> ZyneResult<()> {
+    let primitive_ids = mesh_ids
+        .get(&mesh_index)
+        .cloned()
+        .ok_or_else(|| subsystem_error(format!("arena mesh {mesh_index} is missing")))?;
+    let mut references = vec![model_id];
+    references.extend(primitive_ids.iter().copied());
+    scene
+        .set_entity_asset_references(entity, &references)
+        .map_err(subsystem_error)?;
+    if !scene.set_entity_material_reference(entity, Some(material_id)) {
+        return Err(subsystem_error(format!(
+            "failed to assign material to arena node {node_index}"
+        )));
+    }
+    let node = asset
+        .nodes
+        .get(node_index)
+        .ok_or_else(|| subsystem_error(format!("arena node {node_index} is missing")))?;
+    if node.mesh_index != Some(mesh_index) {
+        return Err(subsystem_error(format!(
+            "arena node {node_index} does not reference mesh {mesh_index}"
+        )));
+    }
+    Ok(())
+}
+
+fn entity_asset_references(
+    model_id: ResourceId,
+    asset: &ImportedAsset,
+    mesh_ids: &HashMap<usize, Vec<ResourceId>>,
+) -> ZyneResult<Vec<ResourceId>> {
+    let mut references = vec![model_id];
+    for node in &asset.nodes {
+        let Some(mesh_index) = node.mesh_index else {
+            continue;
+        };
+        let ids = mesh_ids
+            .get(&mesh_index)
+            .ok_or_else(|| subsystem_error(format!("missing converted mesh {mesh_index}")))?;
+        references.extend(ids.iter().copied());
+    }
+    Ok(references)
+}
+
+fn build_node_bindings(
+    asset: &ImportedAsset,
+    mesh_ids: &HashMap<usize, Vec<ResourceId>>,
+) -> ZyneResult<Vec<ImportedModelNodeBinding>> {
+    let mut bindings = Vec::new();
+    for node in &asset.nodes {
+        let Some(mesh_index) = node.mesh_index else {
+            continue;
+        };
+        let primitive_mesh_ids = mesh_ids
+            .get(&mesh_index)
+            .cloned()
+            .ok_or_else(|| subsystem_error(format!("missing converted mesh {mesh_index}")))?;
+        bindings.push(ImportedModelNodeBinding::new(
+            node.index,
+            mesh_index,
+            node.skin_index,
+            primitive_mesh_ids,
+        ));
+    }
+    if bindings.is_empty() {
+        return Err(subsystem_error("imported model has no mesh-bearing nodes"));
+    }
+    Ok(bindings)
+}
+
+fn register_imported_model(
+    registry: &mut AssetRegistry,
+    cache: &mut AssetCache<ImportedAsset>,
+    id: ResourceId,
+    name: &str,
+    source_path: &str,
+    asset: ImportedAsset,
+) -> ZyneResult<()> {
+    register_asset(registry, id, name, ResourceKind::Model, source_path)?;
+    cache.begin_loading(registry, id).map_err(subsystem_error)?;
+    cache
+        .complete_loading(registry, id, asset)
+        .map_err(subsystem_error)?;
+    Ok(())
+}
+
+fn register_imported_meshes(
+    asset: &ImportedAsset,
+    prefix: &str,
+    registry: &mut AssetRegistry,
+    cache: &mut AssetCache<MeshData>,
+) -> ZyneResult<HashMap<usize, Vec<ResourceId>>> {
+    let mut ids_by_mesh = HashMap::new();
+    for mesh in &asset.meshes {
+        let mut primitive_ids = Vec::new();
+        for primitive in &mesh.primitives {
+            let id = ResourceId::new();
+            let data = imported_primitive_to_mesh_data(primitive).map_err(subsystem_error)?;
+            let name = format!("{prefix} mesh {} primitive {}", mesh.index, primitive.index);
+            let source_path = format!(
+                "generated/showcase/{prefix}/mesh_{}_primitive_{}.mesh",
+                mesh.index, primitive.index
+            );
+            register_mesh_data(registry, cache, id, &name, &source_path, data)?;
+            primitive_ids.push(id);
+        }
+        ids_by_mesh.insert(mesh.index, primitive_ids);
+    }
+    Ok(ids_by_mesh)
+}
+
+fn register_mesh_data(
+    registry: &mut AssetRegistry,
+    cache: &mut AssetCache<MeshData>,
+    id: ResourceId,
+    name: &str,
+    source_path: &str,
+    data: MeshData,
+) -> ZyneResult<()> {
+    register_asset(registry, id, name, ResourceKind::Mesh, source_path)?;
+    cache.begin_loading(registry, id).map_err(subsystem_error)?;
+    cache
+        .complete_loading(registry, id, data)
+        .map_err(subsystem_error)?;
+    Ok(())
+}
+
+fn register_material(
+    registry: &mut AssetRegistry,
+    cache: &mut AssetCache<BlinnPhongMaterial>,
+    name: &str,
+    source_path: &str,
+    material: BlinnPhongMaterial,
+) -> ZyneResult<ResourceId> {
+    let id = ResourceId::new();
+    register_asset(registry, id, name, ResourceKind::Material, source_path)?;
+    cache.begin_loading(registry, id).map_err(subsystem_error)?;
+    cache
+        .complete_loading(registry, id, material)
+        .map_err(subsystem_error)?;
+    Ok(id)
+}
+
+fn register_asset(
+    registry: &mut AssetRegistry,
+    id: ResourceId,
+    name: &str,
+    kind: ResourceKind,
+    source_path: &str,
+) -> ZyneResult<()> {
+    let metadata = AssetMetadata::new(
+        id,
+        name,
+        kind,
+        ProjectRelativePath::new(source_path).map_err(subsystem_error)?,
+        ImporterSettings::new("zyne-controllable-character-showcase", 1)
+            .map_err(subsystem_error)?,
+    )
+    .map_err(subsystem_error)?;
+    registry.register(metadata).map_err(subsystem_error)
+}
+
+fn subsystem_error(error: impl std::fmt::Display) -> ZyneError {
+    ZyneError::Subsystem(error.to_string())
+}
