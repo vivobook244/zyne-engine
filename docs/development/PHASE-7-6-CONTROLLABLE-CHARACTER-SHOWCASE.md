@@ -1,6 +1,6 @@
 # Phase 7.6 — Controllable Character Showcase
 
-**Status:** 7.6.1–7.6.4 ACCEPTED; 7.6.5 regression audit in progress.  
+**Status:** PHASE 7.6 ACCEPTED — 7.6.1–7.6.5 complete (2026-12-10).  
 **Branch:** `main`  
 **Baseline:** `15b405d7ff2eeba004e96465798948e1cd051192`  
 **Started:** 2026-12-09
@@ -113,7 +113,7 @@ Visual acceptance on a real GPU must verify:
 - [x] Implement 7.6.2 third-person follow camera; CI #1193 and user-confirmed local validation accepted at `83f30ea`.
 - [x] Implement 7.6.3 combined runtime integration; CI #1199 and user-confirmed local validation accepted at `e1bd46c`.
 - [x] Complete 7.6.4 controllable character showcase; implementation commits currently include `193740a`, `414d8f8`, `68b5f01`, `3375ac0`, `979f41f`, `91e4e2a`, `c170b74`, `cc208b4`, `e0d21da`, `a17d520`, `79e0e70`, `a2b0c21`, `77abbce`, `ac64e6d`, `8bfe51a`, `8dbfc4a`, `52f66e3`, `570c959`, `85b278d`, and `fbc200b`.
-- [ ] Complete 7.6.5 regression and visual acceptance.
+- [x] Complete 7.6.5 regression and acceptance; CI #1267 and user-confirmed local validation passed.
 
 ### 7.6.4 implementation checkpoint — 2026-12-10
 
@@ -178,3 +178,15 @@ A second regression batch adds tests in `crates/zyne-runtime/src/application.rs`
 - `character_animation_failure_prevents_render_extraction`: verifies render extraction does not run after character animation update fails.
 
 Implementation commit: `6ece4973615dcfdb4c16833bf6cb8506f9250655`; Clippy/type correction: `70e1cd717c64e5f645685098b5b924fa286555f8`. GitHub Actions #1267 has passed Ubuntu validation; Windows validation and Mesa lavapipe GPU regressions are still in progress. User-local validation remains pending.
+
+
+## 7.6.5 — Final regression and acceptance record (2026-12-10)
+
+The final combined-runtime regression batch is implemented and accepted.
+
+- Added tests in `crates/zyne-runtime/src/application.rs` for fixed movement → physics step → overlap events → variable update → character animation ordering, movement-failure short-circuiting, and animation-failure prevention of render extraction.
+- Implementation and correction commits include `6ece497`, `50c7e4b`, `e4d3172`, and `70e1cd7`.
+- CI #1267 passed all three jobs: Ubuntu workspace validation, Windows workspace validation, and Mesa lavapipe GPU pixel regressions ([run](https://github.com/vivobook244/zyne-engine/actions/runs/48517382328)).
+- User pulled the documentation/code head `db591dd` and confirmed all local gates passed: formatting, strict locked Clippy, locked workspace tests (439 passed, 0 failed, 3 ignored), locked workspace check, and `git diff --check`.
+- The user reported the showcase was safe/working. CI's software-GPU regression suite also passed.
+- **7.6.5 ACCEPTED; PHASE 7.6 ACCEPTED.** No claim is made that unrelated character-controller capabilities outside the 7.6 contract are implemented.
