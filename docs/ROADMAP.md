@@ -3,7 +3,7 @@
 **Last reconciled:** 2026-12-09  
 **Repository:** `vivobook244/zyne-engine`  
 **Active branch:** `main`  
-**Documentation update:** Phase 5 and Phase 6 remain closed. Phase 7.1–7.5 are accepted, including physical-GPU Fox visual acceptance. Phase 7.6 Controllable Character Showcase is now in progress; its architecture and acceptance contract are recorded in [Phase 7.6 tracker](development/PHASE-7-6-CONTROLLABLE-CHARACTER-SHOWCASE.md).
+**Documentation update:** Phase 5 and Phase 6 remain closed. Phase 7.1–7.5 are accepted, including physical-GPU Fox visual acceptance. Phase 7.6.1–7.6.3 are accepted; 7.6.4 controllable showcase implementation is in progress, with CI/local/visual acceptance still pending.
 
 This is the master roadmap and status index for Phases 0–11. Whenever a phase or subphase is passed, record the transition in its tracker or the latest active-work Markdown file, including date, commit, validation evidence, and remaining limitations. The consolidated historical index is [docs/development/PHASE-CHECKPOINTS.md](development/PHASE-CHECKPOINTS.md); update it alongside the detailed tracker so phase history can be traced from one place.
 
@@ -36,7 +36,7 @@ The initial architecture audit and first collision/trigger slice are recorded in
 | 4 | Asset & Resource Pipeline | PARTIAL — 4.1–4.4 complete; 4.5 partial | [Phase 4 tracker](development/PHASE-4-ASSETS-RESOURCES.md); explicit missing-mesh-reference reporting remains open |
 | 5 | Materials, Lighting & Environment | **COMPLETED — 2026-12-01** | [Phase 5.5.4 tracker](development/PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md); [Phase 5 lighting/shadow closure](development/PHASE-5-LIGHTING-SHADOW-REGRESSION.md) |
 | 6 | Physics & Collision | **COMPLETED — 2026-12-02** | [Phase 6 tracker](development/PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](development/PHASE-6-COLLISION-HARDENING-AUDIT.md); CI #826 and user-reported Kali validation/showcase acceptance |
-| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1–7.5 accepted; 7.6 active** | [Phase 7 architecture audit](development/PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](development/PHASE-7-2-SKELETAL-ASSET-IMPORT.md); [Phase 7.3 tracker](development/PHASE-7-3-ANIMATION-RUNTIME.md); [Phase 7.4 tracker](development/PHASE-7-4-GPU-SKELETAL-SKINNING.md); [Phase 7.5 tracker](development/PHASE-7-5-CHARACTER-ANIMATION-STATE-MACHINE.md); [Phase 7.6 tracker](development/PHASE-7-6-CONTROLLABLE-CHARACTER-SHOWCASE.md) | 7.6 architecture is recorded. 7.6.1 movement and 7.6.2 follow camera are accepted; 7.6.3 combined runtime integration is active, followed by the licensed five-clip showcase asset and acceptance tests. |
+| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1–7.5 accepted; 7.6 active** | [Phase 7 architecture audit](development/PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](development/PHASE-7-2-SKELETAL-ASSET-IMPORT.md); [Phase 7.3 tracker](development/PHASE-7-3-ANIMATION-RUNTIME.md); [Phase 7.4 tracker](development/PHASE-7-4-GPU-SKELETAL-SKINNING.md); [Phase 7.5 tracker](development/PHASE-7-5-CHARACTER-ANIMATION-STATE-MACHINE.md); [Phase 7.6 tracker](development/PHASE-7-6-CONTROLLABLE-CHARACTER-SHOWCASE.md) | 7.6 architecture is recorded. 7.6.1 movement, 7.6.2 follow camera, and 7.6.3 combined runtime integration are accepted. 7.6.4 has a runnable example draft, CC0 asset setup script, and five-clip validation; CI, user-local validation, and physical-GPU visual acceptance remain pending. 7.6.5 regression/acceptance follows. |
 | 8 | Camera & Gameplay Framework | PLANNED | Not started |
 | 9 | Audio & Visual Effects | PLANNED | Not started |
 | 10 | ZYNE Studio | PLANNED | Not started |
@@ -235,7 +235,7 @@ The bundled Fox provides Survey, Walk, and Run only. Jump/Fall logic and explici
 
 Acceptance for 7.6 should require a runtime-controlled character whose input/movement state drives the animation state machine, correct grounded/airborne state behavior within the implemented movement model, stable hierarchy/skinning/shadow rendering, and documented runtime/lifecycle/resize checks. Physical-GPU review is required for the integrated showcase.
 
-**Next task:** implement Phase 7.6 — Controllable Character Showcase. Do not start Phase 8 or mark Phase 7 complete until 7.6 acceptance is satisfied.
+**Current task:** finish 7.6.4 — Controllable Character Showcase, then perform 7.6.5 regression and physical-GPU acceptance. Do not start Phase 8 or mark Phase 7 complete until 7.6 acceptance is satisfied.
 
 
 ## Phase 7.5 runtime integration acceptance — 2026-12-09
@@ -255,3 +255,12 @@ The accepted runtime includes deterministic five-state resolution, validated exp
 - Local test summary: **415 passed, 0 failed, 3 ignored**; all doc tests passed. The ignored tests require GPU access and corresponding GPU regressions ran in CI.
 - The final regression covers pruning despawned character animation state/controller/pose while preserving live entities. Multi-entity rollback on later-entity failure is also covered.
 - **Phase 7.5 ACCEPTED.** Phase 7 remains partial until 7.6 Controllable Character Showcase is accepted.
+
+
+## Phase 7.6.4 implementation checkpoint — 2026-12-10
+
+The combined runtime now exposes its own `PhysicsWorld` to the fixed-update scene callback through a backward-compatible default method, allowing the character movement controller to use the same world that the runtime steps for overlap events. Character state transitions configure looping explicitly: Idle, Walk, Run, and Jump loop; Fall is one-shot.
+
+A new `controllable_character_showcase` example composes the existing movement, camera, physics, animation-state, imported-model, and rendering APIs. Its arena and solid obstacle meshes are generated in code. The example requires the EvonX Knight CC0 rigged GLB with the five named clips and fails fast if a required clip is absent or ambiguous. The repository contains a setup script and asset-source/license note; the binary itself is not committed.
+
+Implementation head: `e0d21da`. Documentation/asset notes follow in the Phase 7.6 tracker. No CI run has been confirmed for these commits, and no user-local validation or physical-GPU review is claimed. Phase 7.6.4 remains open.
