@@ -51,3 +51,15 @@ pub trait ScenePhysicsEngine: SceneEngine {
         Ok(())
     }
 }
+
+/// Combined runtime contract for fixed-tick scene physics and character animation.
+///
+/// Implementing both parent traits opts an engine into the combined application
+/// lifecycle: its fixed-update callback applies movement and records the matching
+/// `CharacterMovementSnapshot` values; physics overlap detection runs immediately
+/// afterward; character animation consumes those snapshots after the variable update.
+pub trait SceneControllableCharacterEngine: ScenePhysicsEngine + crate::SceneCharacterAnimationEngine {}
+
+impl<T> SceneControllableCharacterEngine for T where
+    T: ScenePhysicsEngine + crate::SceneCharacterAnimationEngine
+{}
