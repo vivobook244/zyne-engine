@@ -168,3 +168,13 @@ The first regression expansion is implemented at `b540859c0f7ef44022b7ca1912e556
 - Safe rejection of updates targeting a despawned character without mutating controller state.
 
 Existing tests continue to cover normalized diagonal movement, edge-triggered jump while held, gravity ascent/descent, invalid configuration, and invalid delta rollback. GitHub Actions run #1261 has passed Ubuntu and Windows workspace validation, including strict Clippy, workspace tests, workspace check, and runtime smoke validation. The Mesa lavapipe GPU regression job is still running. User-local validation and combined runtime ordering/failure coverage remain pending; do not accept 7.6.5 yet.
+
+
+## 7.6.5 — Combined runtime ordering and failure regressions (2026-12-10)
+
+A second regression batch adds tests in `crates/zyne-runtime/src/application.rs`:
+- `controllable_character_callbacks_preserve_fixed_physics_and_animation_order`: verifies each fixed movement callback is followed by the physics step and overlap-event delivery, then variable update precedes character animation.
+- `fixed_movement_failure_skips_physics_events_and_character_animation`: verifies a failed movement callback prevents the physics/event and animation stages from running.
+- `character_animation_failure_prevents_render_extraction`: verifies render extraction does not run after character animation update fails.
+
+Implementation commit: `6ece4973615dcfdb4c16833bf6cb8506f9250655`; Clippy/type correction: `70e1cd717c64e5f645685098b5b924fa286555f8`. GitHub Actions #1267 has passed Ubuntu validation; Windows validation and Mesa lavapipe GPU regressions are still in progress. User-local validation remains pending.
