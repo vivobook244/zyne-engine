@@ -565,6 +565,31 @@ mod tests {
     }
 
     #[test]
+    fn clip_transition_blends_from_the_previous_pose_over_its_duration() {
+        let asset = asset();
+        let entity = SceneEntityId::new();
+        let mut poses = ImportedModelPoseRegistry::new();
+        register_pose(&mut poses, entity, &asset);
+        let mut animations = ImportedModelAnimationRegistry::new();
+        animations.register(entity, &asset, 0, &mut poses).unwrap();
+        animations.play(entity).unwrap();
+        animations.update(entity, &asset, &mut poses, 0.5).unwrap();
+        assert_eq!(poses.get(entity).unwrap().local_transforms()[0][3][0], 5.0);
+
+        animations
+            .switch_clip_with_transition(entity, &asset, &mut poses, 1, 0.2)
+            .unwrap();
+        animations.play(entity).unwrap();
+        animations.update(entity, &asset, &mut poses, 0.1).unwrap();
+        assert!((poses.get(entity).unwrap().local_transforms()[0][3][0] - 2.5).abs() < 1.0e-5);
+
+        animations.update(entity, &asset, &mut poses, 0.1).unwrap();
+        assert_eq!(poses.get(entity).unwrap().local_transforms()[0][3][0], 0.0);
+        animations.update(entity, &asset, &mut poses, 0.1).unwrap();
+        assert_eq!(poses.get(entity).unwrap().local_transforms()[0][3][0], 0.0);
+    }
+
+    #[test]
     fn failed_update_does_not_commit_playback_or_pose() {
         let asset = asset();
         let entity = SceneEntityId::new();

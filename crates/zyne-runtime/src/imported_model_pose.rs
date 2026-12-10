@@ -791,6 +791,50 @@ mod tests {
     }
 
     #[test]
+    fn blends_changed_local_transforms_without_mutating_source_poses() {
+        let imported = asset(vec![node(
+            0,
+            [
+                [1.0, 0.0, 0.0, 0.0],
+                [0.0, 1.0, 0.0, 0.0],
+                [0.0, 0.0, 1.0, 0.0],
+                [0.0, 0.0, 0.0, 1.0],
+            ],
+        )]);
+        let source = ImportedModelPose::bind_pose(&imported).unwrap();
+        let destination = source
+            .evaluate(
+                &imported,
+                &ImportedAnimation {
+                    index: 0,
+                    name: None,
+                    channels: vec![zyne_assets::ImportedAnimationChannel {
+                        index: 0,
+                        sampler_index: 0,
+                        target_node_index: 0,
+                        target_path: zyne_assets::AnimationTargetPath::Translation,
+                        interpolation: zyne_assets::AnimationInterpolation::Linear,
+                        key_times: vec![0.0],
+                        outputs: zyne_assets::ImportedAnimationOutputs::Vector3(vec![
+                            zyne_assets::ImportedVector3Keyframe {
+                                in_tangent: None,
+                                value: [4.0, 2.0, 0.0],
+                                out_tangent: None,
+                            },
+                        ]),
+                    }],
+                },
+                0.0,
+            )
+            .unwrap();
+
+        let halfway = source.blend_toward(&destination, 0.5).unwrap();
+        assert_eq!(halfway.local_transforms()[0][3], [2.0, 1.0, 0.0, 1.0]);
+        assert_eq!(source.local_transforms()[0][3], [0.0, 0.0, 0.0, 1.0]);
+        assert_eq!(destination.local_transforms()[0][3], [4.0, 2.0, 0.0, 1.0]);
+    }
+
+    #[test]
     fn bind_pose_registry_evaluation_is_transactional_and_instance_local() {
         use zyne_assets::{
             AnimationInterpolation, AnimationTargetPath, ImportedAnimationChannel,
