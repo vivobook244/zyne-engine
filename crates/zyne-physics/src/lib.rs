@@ -10,6 +10,9 @@ use std::collections::BTreeMap;
 use zyne_math::{Aabb3, Aabb3Error};
 use zyne_scene::{ColliderKind, Scene, SceneEntityId};
 
+/// Keeps repeated kinematic updates from accumulating tiny contact overlaps.
+const KINEMATIC_CONTACT_SKIN: f32 = 1.0e-4;
+
 /// Identifies an unordered pair of persistent scene entities.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ColliderPair {
@@ -212,6 +215,46 @@ fn translate_bounds(
     Aabb3::new(min, max).map_err(|source| PhysicsError { entity_id, source })
 }
 
+fn resolve_axis_displacement(
+    moving: Aabb3,
+    obstacle: Aabb3,
+    axis: usize,
+    requested: f32,
+) -> f32 {
+    if requested == 0.0 {
+        return 0.0;
+    }
+
+    let moving_center =
+        moving.min()[axis] + (moving.max()[axis] - moving.min()[axis]) * 0.5;
+    let obstacle_center =
+        obstacle.min()[axis] + (obstacle.max()[axis] - obstacle.min()[axis]) * 0.5;
+
+    if requested > 0.0 {
+        if moving_center > obstacle_center {
+            return requested;
+        }
+
+        let gap = obstacle.min()[axis] - moving.max()[axis];
+        if gap <= KINEMATIC_CONTACT_SKIN {
+            0.0
+        } else {
+            requested.min(gap - KINEMATIC_CONTACT_SKIN)
+        }
+    } else {
+        if moving_center < obstacle_center {
+            return requested;
+        }
+
+        let gap = obstacle.max()[axis] - moving.min()[axis];
+        if gap >= -KINEMATIC_CONTACT_SKIN {
+            0.0
+        } else {
+            requested.max(gap + KINEMATIC_CONTACT_SKIN)
+        }
+    }
+}
+
 fn find_overlaps(
     world_colliders: &mut [WorldCollider],
 ) -> (BTreeMap<ColliderPair, OverlapKind>, usize) {
@@ -326,10 +369,12 @@ impl PhysicsWorld {
     ///
     /// The requested movement is swept and resolved one world axis at a time
     /// (X, then Y, then Z). This prevents tunnelling through axis-aligned solid
-    /// bounds for this movement query and permits sliding along walls. Trigger
-    /// colliders never block movement. The scene is not mutated; the returned
-    /// value is the displacement that can safely be applied to the entity's
-    /// transform.
+    /// bounds for this movement query and permits sliding along walls. A small
+    /// contact skin absorbs floating-point drift; shallow initial penetration
+    /// blocks movement farther into an obstacle while still allowing escape.
+    /// Trigger colliders never block movement. The scene is not mutated; the
+    /// returned value is the displacement that can safely be applied to the
+    /// entity's transform.
     ///
     /// Collision geometry is represented by transformed world-space AABBs, so
     /// rotated shapes use their enclosing AABB. Other solid colliders are
@@ -400,17 +445,12 @@ impl PhysicsWorld {
                         continue;
                     }
 
-                    if requested > 0.0 && current_bounds.max()[axis] <= obstacle.min()[axis] {
-                        let gap = obstacle.min()[axis] - current_bounds.max()[axis];
-                        if allowed > gap {
-                            allowed = gap;
-                        }
-                    } else if requested < 0.0 && current_bounds.min()[axis] >= obstacle.max()[axis]
-                    {
-                        let gap = obstacle.max()[axis] - current_bounds.min()[axis];
-                        if allowed < gap {
-                            allowed = gap;
-                        }
+                    let obstacle_limit =
+                        resolve_axis_displacement(current_bounds, *obstacle, axis, requested);
+                    if requested > 0.0 {
+                        allowed = allowed.min(obstacle_limit);
+                    } else {
+                        allowed = allowed.max(obstacle_limit);
                     }
                 }
             }
@@ -568,9 +608,84 @@ mod tests {
         let resolved = physics
             .resolve_kinematic_motion(&scene, player, [5.0, 0.0, 0.0])
             .unwrap();
-        assert!((resolved[0] - 1.0).abs() < 1.0e-6);
+        assert!((resolved[0] - (1.0 - super::KINEMATIC_CONTACT_SKIN)).abs() < 1.0e-6);
         assert_eq!(resolved[1], 0.0);
         assert_eq!(resolved[2], 0.0);
+    }
+
+    #[test]
+    fn kinematic_motion_preserves_a_contact_skin_across_repeated_updates() {
+        let mut scene = Scene::new("Kinematic contact stability").unwrap();
+        let player = add_box_collider(
+            &mut scene,
+            1,
+            "Player",
+            [-2.0, 0.0, 0.0],
+            [1.0; 3],
+            ColliderKind::Solid,
+        );
+        add_box_collider(
+            &mut scene,
+            2,
+            "Wall",
+            [0.0, 0.0, 0.0],
+            [1.0; 3],
+            ColliderKind::Solid,
+        );
+
+        let physics = PhysicsWorld::new();
+        let first = physics
+            .resolve_kinematic_motion(&scene, player, [5.0, 0.0, 0.0])
+            .unwrap();
+        assert!((first[0] - (1.0 - super::KINEMATIC_CONTACT_SKIN)).abs() < 1.0e-6);
+
+        let mut transform = scene.entity_transform(player).unwrap();
+        let mut position = transform.translation();
+        position[0] += first[0];
+        transform = Transform3d::new(position, transform.rotation(), transform.scale()).unwrap();
+        assert!(scene.set_entity_transform(player, transform));
+
+        for _ in 0..8 {
+            let next = physics
+                .resolve_kinematic_motion(&scene, player, [0.01, 0.0, 0.0])
+                .unwrap();
+            assert_eq!(next[0], 0.0);
+        }
+    }
+
+    #[test]
+    fn kinematic_motion_blocks_deeper_shallow_penetration_but_allows_escape() {
+        let mut scene = Scene::new("Kinematic shallow penetration").unwrap();
+        let player = add_box_collider(
+            &mut scene,
+            1,
+            "Player",
+            [-0.999_95, 0.0, 0.0],
+            [1.0; 3],
+            ColliderKind::Solid,
+        );
+        add_box_collider(
+            &mut scene,
+            2,
+            "Wall",
+            [0.0, 0.0, 0.0],
+            [1.0; 3],
+            ColliderKind::Solid,
+        );
+
+        let physics = PhysicsWorld::new();
+        assert_eq!(
+            physics
+                .resolve_kinematic_motion(&scene, player, [0.1, 0.0, 0.0])
+                .unwrap(),
+            [0.0, 0.0, 0.0]
+        );
+        assert_eq!(
+            physics
+                .resolve_kinematic_motion(&scene, player, [-0.1, 0.0, 0.0])
+                .unwrap(),
+            [-0.1, 0.0, 0.0]
+        );
     }
 
     #[test]
