@@ -287,10 +287,18 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
         environment_asset.clone(),
     )?;
 
-    let character_mesh_ids =
-        register_imported_meshes(&character_asset, "character", &mut asset_registry, &mut mesh_cache)?;
-    let environment_mesh_ids =
-        register_imported_meshes(&environment_asset, "arena", &mut asset_registry, &mut mesh_cache)?;
+    let character_mesh_ids = register_imported_meshes(
+        &character_asset,
+        "character",
+        &mut asset_registry,
+        &mut mesh_cache,
+    )?;
+    let environment_mesh_ids = register_imported_meshes(
+        &environment_asset,
+        "arena",
+        &mut asset_registry,
+        &mut mesh_cache,
+    )?;
 
     let character_material_id = register_material(
         &mut asset_registry,
@@ -348,14 +356,16 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
     if !scene.set_entity_material_reference(character_entity, Some(character_material_id)) {
         return Err(subsystem_error("failed to assign character material"));
     }
-    scene.set_entity_collider(
+    if !scene.set_entity_collider(
         character_entity,
         Some(Collider3d::new(
             Aabb3::new([-0.32, 0.0, -0.32], [0.32, 1.8, 0.32])
                 .map_err(subsystem_error)?,
             ColliderKind::Solid,
         )),
-    );
+    ) {
+        return Err(subsystem_error("failed to assign character collider"));
+    }
 
     let ground_entity = scene
         .spawn_entity("Arena Ground", Transform3d::identity())
@@ -370,14 +380,16 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
         &environment_mesh_ids,
         ground_material_id,
     )?;
-    scene.set_entity_collider(
+    if !scene.set_entity_collider(
         ground_entity,
         Some(Collider3d::new(
             Aabb3::new([-8.0, -0.12, -8.0], [8.0, 0.0, 8.0])
                 .map_err(subsystem_error)?,
             ColliderKind::Solid,
         )),
-    );
+    ) {
+        return Err(subsystem_error("failed to assign arena ground collider"));
+    }
 
     let obstacles = [
         ("Obstacle North", [2.5, 0.55, 0.0], [1.0, 1.1, 1.0]),
@@ -403,14 +415,18 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
             &environment_mesh_ids,
             obstacle_material_id,
         )?;
-        scene.set_entity_collider(
+        if !scene.set_entity_collider(
             entity,
             Some(Collider3d::new(
                 Aabb3::new([-0.5, -0.5, -0.5], [0.5, 0.5, 0.5])
                     .map_err(subsystem_error)?,
                 ColliderKind::Solid,
             )),
-        );
+        ) {
+            return Err(subsystem_error(format!(
+                "failed to assign collider to {name}"
+            )));
+        }
         obstacle_entities.push(entity);
     }
 
@@ -440,9 +456,12 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
         .register_bind_pose(character_entity, &character_asset)
         .map_err(subsystem_error)?;
 
-    for (node_index, entity) in std::iter::once((0, ground_entity))
-        .chain(obstacle_entities.iter().enumerate().map(|(index, entity)| (index + 1, *entity)))
-    {
+    for (node_index, entity) in std::iter::once((0, ground_entity)).chain(
+        obstacle_entities
+            .iter()
+            .enumerate()
+            .map(|(index, entity)| (index + 1, *entity)),
+    ) {
         let node = environment_asset
             .nodes
             .get(node_index)
@@ -462,7 +481,11 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
         );
         bindings
             .register(
-                ImportedModelInstanceBinding::new(entity, environment_model_id, vec![node_binding]),
+                ImportedModelInstanceBinding::new(
+                    entity,
+                    environment_model_id,
+                    vec![node_binding],
+                ),
                 &environment_asset,
                 &asset_registry,
             )
@@ -484,9 +507,12 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
 
     let mut animations = ImportedModelAnimationRegistry::new();
     animations
-        .register(character_entity, &character_asset, clips.animation_index(
-            zyne_runtime::CharacterAnimationState::Idle,
-        ), &mut poses)
+        .register(
+            character_entity,
+            &character_asset,
+            clips.animation_index(zyne_runtime::CharacterAnimationState::Idle),
+            &mut poses,
+        )
         .map_err(subsystem_error)?;
     animations
         .set_looping(character_entity, true)
@@ -548,7 +574,11 @@ fn find_clip(asset: &ImportedAsset, accepted_names: &[&str]) -> ZyneResult<usize
         [index] => Ok(*index),
         [] => Err(subsystem_error(format!(
             "required character animation is missing: {accepted_names:?}; available clips: {:?}",
-            asset.animations.iter().map(|clip| clip.name.as_deref().unwrap_or("<unnamed>")).collect::<Vec<_>>()
+            asset
+                .animations
+                .iter()
+                .map(|clip| clip.name.as_deref().unwrap_or("<unnamed>"))
+                .collect::<Vec<_>>()
         ))),
         _ => Err(subsystem_error(format!(
             "character animation mapping is ambiguous for {accepted_names:?}: {matches:?}"
@@ -586,6 +616,7 @@ fn requested_direction(
     Some(direction)
 }
 
+#[allow(clippy::too_many_lines)] // Keep the small generated arena fixture beside its geometry.
 fn environment_asset() -> ImportedAsset {
     const IDENTITY: [[f32; 4]; 4] = [
         [1.0, 0.0, 0.0, 0.0],
