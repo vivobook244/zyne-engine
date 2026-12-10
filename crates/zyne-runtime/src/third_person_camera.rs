@@ -67,7 +67,7 @@ pub struct ThirdPersonCameraController {
 }
 
 impl ThirdPersonCameraController {
-    /// Creates a follow camera with the default configuration and zero yaw/pitch.
+    /// Creates a follow camera with the default configuration, zero yaw, and a slight downward view angle.
     ///
     /// # Errors
     ///
@@ -322,9 +322,11 @@ mod tests {
 
     #[test]
     fn right_drag_changes_yaw_and_pitch_with_pitch_clamping() {
-        let mut config = ThirdPersonCameraConfig::default();
-        config.min_pitch = -0.5;
-        config.max_pitch = 0.5;
+        let config = ThirdPersonCameraConfig {
+            min_pitch: -0.5,
+            max_pitch: 0.5,
+            ..ThirdPersonCameraConfig::default()
+        };
         let mut controller =
             ThirdPersonCameraController::with_config([0.0; 3], 1.0, config).unwrap();
         let initial_yaw = controller.yaw();
@@ -382,8 +384,10 @@ mod tests {
 
     #[test]
     fn rejects_invalid_configuration() {
-        let mut config = ThirdPersonCameraConfig::default();
-        config.max_distance = 0.5;
+        let config = ThirdPersonCameraConfig {
+            max_distance: 0.5,
+            ..ThirdPersonCameraConfig::default()
+        };
         assert!(ThirdPersonCameraController::with_config([0.0; 3], 1.0, config).is_err());
     }
 }
