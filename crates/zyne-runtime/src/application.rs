@@ -1061,4 +1061,147 @@ mod tests {
                 .all(|pair| pair == ["fixed", "physics"])
         );
     }
+
+    #[test]
+    fn controllable_character_callbacks_preserve_fixed_physics_and_animation_order() {
+        let callbacks = Rc::new(RefCell::new(Vec::new()));
+        let context = EngineContext::new(EngineConfig::default())
+            .expect("test engine configuration should be valid");
+        let now = Instant::now();
+        let last_frame = now
+            .checked_sub(Duration::from_millis(40))
+            .expect("40 ms should fit before the current instant");
+        let mut state = RuntimeState {
+            engine: RecordingEngine {
+                callbacks: Rc::clone(&callbacks),
+            },
+            context,
+            graphics: None,
+            render_hook: None,
+            fixed_update_hook: Some(Box::new(|engine, context, delta, input| {
+                engine.on_fixed_update_with_input(context, delta, input)?;
+                engine.callbacks.borrow_mut().push("physics-step");
+                engine.callbacks.borrow_mut().push("overlap-events");
+                Ok(())
+            })),
+            animation_update_hook: Some(Box::new(|engine, _delta| {
+                engine.callbacks.borrow_mut().push("character-animation");
+                Ok(())
+            })),
+            events: EventQueue::new(),
+            input: InputState::new(),
+            started: true,
+            suspended: false,
+            failure: None,
+            last_frame: Some(last_frame),
+            next_frame: Some(now),
+            accumulator: 0.0,
+            fixed_delta: 0.01,
+            frame_interval: Duration::from_millis(10),
+            max_frame_delta: 0.1,
+        };
+
+        update_runtime(&mut state).expect("combined runtime update should succeed");
+
+        let callbacks = callbacks.borrow();
+        let variable_index = callbacks
+            .iter()
+            .position(|&callback| callback == "variable")
+            .expect("variable update should run");
+        let fixed_callbacks = &callbacks[..variable_index];
+        assert!(!fixed_callbacks.is_empty());
+        assert_eq!(fixed_callbacks.len() % 3, 0);
+        for group in fixed_callbacks.chunks_exact(3) {
+            assert_eq!(group, ["fixed", "physics-step", "overlap-events"]);
+        }
+        assert_eq!(
+            &callbacks[variable_index..],
+            &["variable", "character-animation"]
+        );
+    }
+
+    #[test]
+    fn fixed_movement_failure_skips_physics_events_and_character_animation() {
+        let callbacks = Rc::new(RefCell::new(Vec::new()));
+        let context = EngineContext::new(EngineConfig::default())
+            .expect("test engine configuration should be valid");
+        let now = Instant::now();
+        let last_frame = now
+            .checked_sub(Duration::from_millis(20))
+            .expect("20 ms should fit before the current instant");
+        let mut state = RuntimeState {
+            engine: RecordingEngine {
+                callbacks: Rc::clone(&callbacks),
+            },
+            context,
+            graphics: None,
+            render_hook: None,
+            fixed_update_hook: Some(Box::new(|engine, context, delta, input| {
+                engine.on_fixed_update_with_input(context, delta, input)?;
+                Err(ZyneError::Subsystem("movement failed".to_owned()))
+            })),
+            animation_update_hook: Some(Box::new(|engine, _delta| {
+                engine.callbacks.borrow_mut().push("character-animation");
+                Ok(())
+            })),
+            events: EventQueue::new(),
+            input: InputState::new(),
+            started: true,
+            suspended: false,
+            failure: None,
+            last_frame: Some(last_frame),
+            next_frame: Some(now),
+            accumulator: 0.0,
+            fixed_delta: 0.01,
+            frame_interval: Duration::from_millis(10),
+            max_frame_delta: 0.1,
+        };
+
+        let result = update_runtime(&mut state);
+        assert!(matches!(result, Err(ZyneError::Subsystem(_))));
+        assert_eq!(*callbacks.borrow(), ["fixed"]);
+    }
+
+    #[test]
+    fn character_animation_failure_prevents_render_extraction() {
+        let callbacks = Rc::new(RefCell::new(Vec::new()));
+        let context = EngineContext::new(EngineConfig::default())
+            .expect("test engine configuration should be valid");
+        let mut state = RuntimeState {
+            engine: RecordingEngine {
+                callbacks: Rc::clone(&callbacks),
+            },
+            context,
+            graphics: None,
+            render_hook: None,
+            fixed_update_hook: None,
+            animation_update_hook: Some(Box::new(|engine, _delta| {
+                engine.callbacks.borrow_mut().push("character-animation");
+                Err(ZyneError::Subsystem("animation failed".to_owned()))
+            })),
+            events: EventQueue::new(),
+            input: InputState::new(),
+            started: true,
+            suspended: false,
+            failure: None,
+            last_frame: None,
+            next_frame: None,
+            accumulator: 0.0,
+            fixed_delta: 1.0,
+            frame_interval: Duration::from_secs(1),
+            max_frame_delta: 0.1,
+        };
+
+        let result = update_scene_animations_then_render(&mut state, 0.016, |state| {
+            state
+                .engine
+                .callbacks
+                .borrow_mut()
+                .push("render-extraction");
+            Ok(())
+        });
+        assert!(matches!(result, Err(ZyneError::Subsystem(_))));
+        assert_eq!(*callbacks.borrow(), ["character-animation"]);
+    }
+
 }
