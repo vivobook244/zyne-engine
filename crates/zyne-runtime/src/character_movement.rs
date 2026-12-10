@@ -388,7 +388,7 @@ mod tests {
         let player = scene
             .spawn_entity(
                 "Player",
-                Transform3d::new([0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap(),
+                Transform3d::new([0.0, 0.5, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap(),
             )
             .unwrap();
         scene.set_entity_collider(
