@@ -603,10 +603,8 @@ fn requested_direction(
     forward: [f32; 3],
     right: [f32; 3],
 ) -> Option<[f32; 3]> {
-    let forward_input = (if input.is_key_pressed(KeyCode::W) { 1.0 } else { 0.0 })
-        - (if input.is_key_pressed(KeyCode::S) { 1.0 } else { 0.0 });
-    let right_input = (if input.is_key_pressed(KeyCode::D) { 1.0 } else { 0.0 })
-        - (if input.is_key_pressed(KeyCode::A) { 1.0 } else { 0.0 });
+    let forward_input = key_axis(input, KeyCode::W, KeyCode::S);
+    let right_input = key_axis(input, KeyCode::D, KeyCode::A);
     let mut direction = [
         forward[0] * forward_input + right[0] * right_input,
         0.0,
@@ -622,6 +620,20 @@ fn requested_direction(
 }
 
 #[allow(clippy::too_many_lines)] // Keep the small generated arena fixture beside its geometry.
+fn key_axis(input: &InputState, positive: KeyCode, negative: KeyCode) -> f32 {
+    let positive = if input.is_key_pressed(positive) {
+        1.0
+    } else {
+        0.0
+    };
+    let negative = if input.is_key_pressed(negative) {
+        1.0
+    } else {
+        0.0
+    };
+    positive - negative
+}
+
 fn environment_asset() -> ImportedAsset {
     const IDENTITY: [[f32; 4]; 4] = [
         [1.0, 0.0, 0.0, 0.0],
