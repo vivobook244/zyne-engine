@@ -16,6 +16,7 @@ pub struct CharacterMovementConfig {
     run_speed: f32,
     jump_impulse: f32,
     gravity: f32,
+    fall_gravity_multiplier: f32,
     ground_probe_distance: f32,
 }
 
@@ -38,6 +39,7 @@ impl CharacterMovementConfig {
             run_speed,
             jump_impulse,
             gravity,
+            fall_gravity_multiplier: 2.0,
             ground_probe_distance,
         ];
         if !values.iter().all(|value| value.is_finite())
@@ -78,6 +80,28 @@ impl CharacterMovementConfig {
         self.gravity
     }
 
+    /// Returns the multiplier applied while the character is descending.
+    #[must_use]
+    pub const fn fall_gravity_multiplier(self) -> f32 {
+        self.fall_gravity_multiplier
+    }
+
+    /// Sets a stronger gravity multiplier for the descending portion of a jump.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the multiplier is non-finite or non-positive.
+    pub fn with_fall_gravity_multiplier(
+        mut self,
+        multiplier: f32,
+    ) -> Result<Self, CharacterMovementError> {
+        if !multiplier.is_finite() || multiplier <= 0.0 {
+            return Err(CharacterMovementError::InvalidConfiguration);
+        }
+        self.fall_gravity_multiplier = multiplier;
+        Ok(self)
+    }
+
     #[must_use]
     pub const fn ground_probe_distance(self) -> f32 {
         self.ground_probe_distance
@@ -91,6 +115,7 @@ impl Default for CharacterMovementConfig {
             run_speed: 5.0,
             jump_impulse: 5.0,
             gravity: 9.81,
+            fall_gravity_multiplier: 2.0,
             ground_probe_distance: 0.025,
         }
     }
@@ -343,7 +368,12 @@ fn vertical_velocity(
     } else if grounded {
         0.0
     } else {
-        current - config.gravity * delta_seconds
+        let gravity = if current <= 0.0 {
+            config.gravity * config.fall_gravity_multiplier
+        } else {
+            config.gravity
+        };
+        current - gravity * delta_seconds
     };
     if velocity.is_finite() {
         Ok(velocity)
@@ -375,8 +405,8 @@ fn horizontal_unit(vector: [f32; 3]) -> Option<[f32; 3]> {
 #[cfg(test)]
 mod tests {
     use super::{
-        CharacterMovementConfig, CharacterMovementController, CharacterMovementError,
-        CharacterMovementFrame,
+        vertical_velocity, CharacterMovementConfig, CharacterMovementController,
+        CharacterMovementError, CharacterMovementFrame,
     };
     use zyne_core::{ButtonState, InputEvent, InputState, KeyCode};
     use zyne_math::{Aabb3, Transform3d};
@@ -462,6 +492,32 @@ mod tests {
             )
             .unwrap();
         assert!((snapshot.horizontal_speed - 2.0).abs() < 1.0e-5);
+    }
+
+    #[test]
+    fn descending_uses_stronger_gravity_than_ascending() {
+        let config = CharacterMovementConfig::default()
+            .with_fall_gravity_multiplier(2.0)
+            .unwrap();
+
+        let ascending = vertical_velocity(config, 5.0, false, false, 0.1).unwrap();
+        let descending = vertical_velocity(config, -1.0, false, false, 0.1).unwrap();
+
+        assert!((ascending - 4.019).abs() < 1.0e-4);
+        assert!((descending - -2.962).abs() < 1.0e-4);
+    }
+
+    #[test]
+    fn fall_gravity_multiplier_rejects_invalid_values() {
+        let config = CharacterMovementConfig::default();
+        assert_eq!(
+            config.with_fall_gravity_multiplier(0.0),
+            Err(CharacterMovementError::InvalidConfiguration)
+        );
+        assert_eq!(
+            config.with_fall_gravity_multiplier(f32::INFINITY),
+            Err(CharacterMovementError::InvalidConfiguration)
+        );
     }
 
     #[test]

@@ -87,27 +87,34 @@ impl ControllableCharacterShowcase {
             )
             .map_err(subsystem_error)?;
 
-        if let Some(direction) = direction {
-            let transform = self
-                .scene
-                .entity_transform(self.character_entity)
-                .ok_or_else(|| subsystem_error("showcase character transform is missing"))?;
-            let target_yaw = direction[0].atan2(direction[2]);
-            self.facing_yaw = smooth_angle(self.facing_yaw, target_yaw, delta_seconds);
-            let half_yaw = self.facing_yaw * 0.5;
-            let rotation = [0.0, half_yaw.sin(), 0.0, half_yaw.cos()];
-            let rotated = Transform3d::new(transform.translation(), rotation, transform.scale())
-                .map_err(subsystem_error)?;
-            if !self
-                .scene
-                .set_entity_transform(self.character_entity, rotated)
-            {
-                return Err(subsystem_error("failed to rotate showcase character"));
-            }
-        }
-
         self.movement_snapshots
             .insert(self.character_entity, snapshot);
+        Ok(())
+    }
+
+    fn update_facing(&mut self, delta_seconds: f32, input: &InputState) -> ZyneResult<()> {
+        let direction = requested_direction(
+            input,
+            self.camera.movement_forward(),
+            self.camera.movement_right(),
+        );
+        let Some(direction) = direction else {
+            return Ok(());
+        };
+
+        let transform = self
+            .scene
+            .entity_transform(self.character_entity)
+            .ok_or_else(|| subsystem_error("showcase character transform is missing"))?;
+        let target_yaw = direction[0].atan2(direction[2]);
+        self.facing_yaw = smooth_angle(self.facing_yaw, target_yaw, delta_seconds);
+        let half_yaw = self.facing_yaw * 0.5;
+        let rotation = [0.0, half_yaw.sin(), 0.0, half_yaw.cos()];
+        let rotated = Transform3d::new(transform.translation(), rotation, transform.scale())
+            .map_err(subsystem_error)?;
+        if !self.scene.set_entity_transform(self.character_entity, rotated) {
+            return Err(subsystem_error("failed to rotate showcase character"));
+        }
         Ok(())
     }
 }
@@ -128,12 +135,12 @@ impl Engine for ControllableCharacterShowcase {
     fn on_update_with_input(
         &mut self,
         _context: &EngineContext,
-        _delta_seconds: f32,
+        delta_seconds: f32,
         input: &InputState,
     ) -> ZyneResult<()> {
         let target = self.character_target()?;
         self.camera.update(input, target).map_err(subsystem_error)?;
-        Ok(())
+        self.update_facing(delta_seconds, input)
     }
 
     fn camera(
