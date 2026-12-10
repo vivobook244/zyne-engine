@@ -37,6 +37,10 @@ pub enum ImportedModelPoseError {
     SingularBaseTransform { node_index: usize },
     /// Animation channel evaluation failed.
     Animation(LocalPoseEvaluationError),
+    /// The blend weight is outside the inclusive zero-to-one range.
+    InvalidBlendWeight,
+    /// Source and target poses contain different node counts.
+    BlendNodeCountMismatch { source_count: usize, target_count: usize },
 }
 
 impl fmt::Display for ImportedModelPoseError {
@@ -150,6 +154,63 @@ impl ImportedModelPose {
         time_seconds: f32,
     ) -> Result<Self, ImportedModelPoseError> {
         Self::bind_pose(asset)?.evaluate(asset, animation, time_seconds)
+    }
+
+    /// Blends this source pose toward a target pose using local-space TRS interpolation.
+    ///
+    /// Nodes whose matrices are identical are copied exactly, preserving imported
+    /// shear on untouched nodes. Nodes that differ must be decomposable into TRS;
+    /// translations and scales use linear interpolation and rotations use shortest-
+    /// path quaternion spherical interpolation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for an invalid blend weight, mismatched node counts, or
+    /// a changed node matrix that cannot be represented as a shear-free TRS pose.
+    pub fn blend_toward(
+        &self,
+        target: &Self,
+        weight: f32,
+    ) -> Result<Self, ImportedModelPoseError> {
+        if !weight.is_finite() || !(0.0..=1.0).contains(&weight) {
+            return Err(ImportedModelPoseError::InvalidBlendWeight);
+        }
+        if self.local_transforms.len() != target.local_transforms.len() {
+            return Err(ImportedModelPoseError::BlendNodeCountMismatch {
+                source_count: self.local_transforms.len(),
+                target_count: target.local_transforms.len(),
+            });
+        }
+        let mut local_transforms = Vec::with_capacity(self.local_transforms.len());
+        for (node_index, (source, destination)) in self
+            .local_transforms
+            .iter()
+            .zip(&target.local_transforms)
+            .enumerate()
+        {
+            if source == destination {
+                local_transforms.push(*source);
+                continue;
+            }
+            let source = matrix_to_transform(*source, node_index)?;
+            let destination = matrix_to_transform(*destination, node_index)?;
+            let source_translation = source.translation();
+            let target_translation = destination.translation();
+            let source_scale = source.scale();
+            let target_scale = destination.scale();
+            let translation = std::array::from_fn(|axis| {
+                source_translation[axis]
+                    + (target_translation[axis] - source_translation[axis]) * weight
+            });
+            let scale = std::array::from_fn(|axis| {
+                source_scale[axis] + (target_scale[axis] - source_scale[axis]) * weight
+            });
+            let rotation = slerp_quaternion(source.rotation(), destination.rotation(), weight);
+            let blended = Transform3d::new(translation, rotation, scale)
+                .map_err(|_| ImportedModelPoseError::InvalidBaseMatrix { node_index })?;
+            local_transforms.push(blended.to_matrix());
+        }
+        Ok(Self { local_transforms })
     }
 
     /// Returns all local matrices in imported source-node order.
@@ -284,6 +345,28 @@ impl ImportedModelPoseRegistry {
         Ok(())
     }
 
+    /// Replaces an entity pose with a blend from a captured source toward its current pose.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the entity has no pose or the poses cannot be blended.
+    pub fn blend_from(
+        &mut self,
+        entity_id: SceneEntityId,
+        source: &ImportedModelPose,
+        weight: f32,
+    ) -> Result<(), ImportedModelPoseRegistryError> {
+        let target = self
+            .by_entity
+            .get(&entity_id)
+            .ok_or(ImportedModelPoseRegistryError::EntityNotRegistered { entity_id })?;
+        let blended = source
+            .blend_toward(target, weight)
+            .map_err(ImportedModelPoseRegistryError::Pose)?;
+        self.by_entity.insert(entity_id, blended);
+        Ok(())
+    }
+
     /// Removes and returns an entity's pose snapshot.
     pub fn remove(&mut self, entity_id: SceneEntityId) -> Option<ImportedModelPose> {
         self.by_entity.remove(&entity_id)
@@ -309,6 +392,33 @@ impl ImportedModelPoseRegistry {
     pub fn is_empty(&self) -> bool {
         self.by_entity.is_empty()
     }
+}
+
+fn slerp_quaternion(source: [f32; 4], target: [f32; 4], weight: f32) -> [f32; 4] {
+    let mut destination = target;
+    let mut dot = source
+        .iter()
+        .zip(destination.iter())
+        .map(|(left, right)| left * right)
+        .sum::<f32>();
+    if dot < 0.0 {
+        destination = destination.map(|component| -component);
+        dot = -dot;
+    }
+    if dot > 0.9995 {
+        let blended = std::array::from_fn(|axis| {
+            source[axis] + (destination[axis] - source[axis]) * weight
+        });
+        let length = blended.iter().map(|value| value * value).sum::<f32>().sqrt();
+        return blended.map(|value| value / length);
+    }
+    let angle = dot.clamp(-1.0, 1.0).acos();
+    let sine = angle.sin();
+    let source_weight = ((1.0 - weight) * angle).sin() / sine;
+    let target_weight = (weight * angle).sin() / sine;
+    std::array::from_fn(|axis| {
+        source[axis] * source_weight + destination[axis] * target_weight
+    })
 }
 
 fn matrix_to_transform(

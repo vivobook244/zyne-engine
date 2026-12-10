@@ -70,7 +70,7 @@ pub fn apply_character_animation_state(
 
     if needs_switch {
         animations
-            .switch_clip(entity_id, asset, poses, target_animation)
+            .switch_clip_with_transition(entity_id, asset, poses, target_animation, 0.18)
             .map_err(CharacterAnimationIntegrationError::Animation)?;
     }
 

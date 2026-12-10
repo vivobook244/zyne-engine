@@ -26,6 +26,8 @@ pub enum ImportedModelAnimationError {
     AnimationAssetNotProvided { entity_id: SceneEntityId },
     /// Playback timing rejected an operation.
     Playback(AnimationPlaybackError),
+    /// A transition duration is negative or non-finite.
+    InvalidTransitionDuration,
     /// Pose evaluation failed. Playback state is not committed on failure.
     Pose(ImportedModelPoseRegistryError),
 }
@@ -63,6 +65,14 @@ impl ImportedModelAnimationController {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ImportedModelAnimationRegistry {
     by_entity: HashMap<SceneEntityId, ImportedModelAnimationController>,
+    transitions: HashMap<SceneEntityId, AnimationPoseTransition>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct AnimationPoseTransition {
+    source_pose: crate::ImportedModelPose,
+    elapsed_seconds: f32,
+    duration_seconds: f32,
 }
 
 impl ImportedModelAnimationRegistry {
@@ -108,6 +118,7 @@ impl ImportedModelAnimationRegistry {
                 playback,
             },
         );
+        self.transitions.remove(&entity_id);
         Ok(())
     }
 
@@ -230,6 +241,44 @@ impl ImportedModelAnimationRegistry {
         Ok(())
     }
 
+    /// Switches clips while blending from the entity's current evaluated pose.
+    ///
+    /// The new clip starts paused at time zero. A zero duration performs an
+    /// immediate switch; positive durations blend on subsequent update calls.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for an invalid duration, missing controller/pose, an
+    /// unknown clip, or failed initial pose evaluation.
+    pub fn switch_clip_with_transition(
+        &mut self,
+        entity_id: SceneEntityId,
+        asset: &ImportedAsset,
+        poses: &mut ImportedModelPoseRegistry,
+        animation_index: usize,
+        duration_seconds: f32,
+    ) -> Result<(), ImportedModelAnimationError> {
+        if !duration_seconds.is_finite() || duration_seconds < 0.0 {
+            return Err(ImportedModelAnimationError::InvalidTransitionDuration);
+        }
+        let source_pose = poses
+            .get(entity_id)
+            .cloned()
+            .ok_or(ImportedModelAnimationError::PoseNotRegistered { entity_id })?;
+        self.switch_clip(entity_id, asset, poses, animation_index)?;
+        if duration_seconds > 0.0 {
+            self.transitions.insert(
+                entity_id,
+                AnimationPoseTransition {
+                    source_pose,
+                    elapsed_seconds: 0.0,
+                    duration_seconds,
+                },
+            );
+        }
+        Ok(())
+    }
+
     /// Advances one entity by frame delta and evaluates its selected clip.
     ///
     /// Call from the owning engine's variable-update callback, passing its
@@ -252,10 +301,33 @@ impl ImportedModelAnimationRegistry {
             .advance(delta_seconds)
             .map_err(ImportedModelAnimationError::Playback)?;
         let animation = find_animation(asset, staged.animation_index)?;
-        poses
+        let mut staged_poses = poses.clone();
+        staged_poses
             .evaluate_from_bind_pose(entity_id, asset, animation, time)
             .map_err(ImportedModelAnimationError::Pose)?;
+        let mut staged_transition = self.transitions.get(&entity_id).cloned();
+        if let Some(transition) = &mut staged_transition {
+            transition.elapsed_seconds =
+                (transition.elapsed_seconds + delta_seconds).min(transition.duration_seconds);
+            let weight = transition.elapsed_seconds / transition.duration_seconds;
+            staged_poses
+                .blend_from(entity_id, &transition.source_pose, weight)
+                .map_err(|error| {
+                    ImportedModelAnimationError::Pose(
+                        crate::ImportedModelPoseRegistryError::Pose(error),
+                    )
+                })?;
+            if weight >= 1.0 {
+                staged_transition = None;
+            }
+        }
+        *poses = staged_poses;
         self.by_entity.insert(entity_id, staged);
+        if let Some(transition) = staged_transition {
+            self.transitions.insert(entity_id, transition);
+        } else {
+            self.transitions.remove(&entity_id);
+        }
         Ok(())
     }
 
@@ -283,6 +355,8 @@ impl ImportedModelAnimationRegistry {
         let live: HashSet<_> = live_entities.iter().copied().collect();
         self.by_entity
             .retain(|entity_id, _| live.contains(entity_id));
+        self.transitions
+            .retain(|entity_id, _| live.contains(entity_id));
         poses.retain_entities(live_entities);
 
         let assets: HashMap<_, _> = assets_by_entity.iter().copied().collect();
@@ -302,6 +376,7 @@ impl ImportedModelAnimationRegistry {
 
     /// Removes and returns an entity's controller.
     pub fn remove(&mut self, entity_id: SceneEntityId) -> Option<ImportedModelAnimationController> {
+        self.transitions.remove(&entity_id);
         self.by_entity.remove(&entity_id)
     }
 
