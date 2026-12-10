@@ -1,6 +1,6 @@
 # Phase 7.6 — Controllable Character Showcase
 
-**Status:** IN PROGRESS — 7.6.1–7.6.3 accepted; 7.6.4 showcase implementation started; CI/local/visual acceptance pending.  
+**Status:** 7.6.1–7.6.4 ACCEPTED; 7.6.5 regression audit in progress.  
 **Branch:** `main`  
 **Baseline:** `15b405d7ff2eeba004e96465798948e1cd051192`  
 **Started:** 2026-12-09
@@ -112,7 +112,7 @@ Visual acceptance on a real GPU must verify:
 - [x] Implement 7.6.1 character movement controller; CI and user-confirmed local validation accepted at `b3974ec`.
 - [x] Implement 7.6.2 third-person follow camera; CI #1193 and user-confirmed local validation accepted at `83f30ea`.
 - [x] Implement 7.6.3 combined runtime integration; CI #1199 and user-confirmed local validation accepted at `e1bd46c`.
-- [ ] Complete 7.6.4 controllable character showcase; implementation commits currently include `193740a`, `414d8f8`, `68b5f01`, `3375ac0`, `979f41f`, `91e4e2a`, `c170b74`, `cc208b4`, `e0d21da`, `a17d520`, `79e0e70`, `a2b0c21`, `77abbce`, `ac64e6d`, `8bfe51a`, `8dbfc4a`, `52f66e3`, `570c959`, `85b278d`, and `fbc200b`.
+- [x] Complete 7.6.4 controllable character showcase; implementation commits currently include `193740a`, `414d8f8`, `68b5f01`, `3375ac0`, `979f41f`, `91e4e2a`, `c170b74`, `cc208b4`, `e0d21da`, `a17d520`, `79e0e70`, `a2b0c21`, `77abbce`, `ac64e6d`, `8bfe51a`, `8dbfc4a`, `52f66e3`, `570c959`, `85b278d`, and `fbc200b`.
 - [ ] Complete 7.6.5 regression and visual acceptance.
 
 ### 7.6.4 implementation checkpoint — 2026-12-10
@@ -147,3 +147,24 @@ The implementation and subsequent corrections are now validated by GitHub Action
 - This supersedes the earlier pending/failed CI references (#1247 and #1249) for the movement-feel implementation.
 - User-local validation on this exact head is still pending. Physical-GPU visual acceptance of falling speed and continuous turning is also pending.
 - **Next:** user pulls `main` using `git pull --ff-only`, runs formatting, strict locked Clippy, locked workspace tests/check, and `git diff --check`; after those pass, re-test jump/fall and direction changes in the showcase. Do not mark Phase 7.6.4 accepted until local gates and visual acceptance are confirmed.
+
+
+## 7.6.4 — User acceptance (2026-12-10)
+
+The user confirmed the latest local workspace validation passed and visually accepted the showcase movement-feel corrections: falling after a jump is now appropriately responsive, and facing rotation while walking and changing direction is smooth.
+
+- GitHub Actions CI #1253 passed on the documented implementation head across Ubuntu workspace validation, Windows workspace validation, and Mesa lavapipe GPU pixel regressions.
+- The user pulled the latest documentation/code head and reported successful local formatting, strict locked Clippy, locked workspace tests, locked workspace check, and `git diff --check`.
+- The user explicitly confirmed the physical-GPU showcase now feels smooth.
+- **7.6.4 ACCEPTED.** This acceptance covers the showcase movement-feel review; the broader 7.6.5 regression checklist remains in progress.
+
+## 7.6.5 — Regression audit (2026-12-10)
+
+The first regression expansion adds controller-level coverage for:
+- Configured walk and run speeds, including actual scene displacement.
+- A complete jump, collision-grounded landing, key release, and subsequent re-jump.
+- Solid-wall blocking and diagonal movement sliding along the wall.
+- Independent grounded/jump state for two controllers in one scene.
+- Safe rejection of updates targeting a despawned character without mutating controller state.
+
+Existing tests continue to cover normalized diagonal movement, edge-triggered jump while held, gravity ascent/descent, invalid configuration, and invalid delta rollback. The remaining audit work is to run CI, validate locally on the user's machine, and review combined runtime ordering/failure coverage before accepting 7.6.5.
