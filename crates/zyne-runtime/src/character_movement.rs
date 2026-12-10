@@ -564,4 +564,384 @@ mod tests {
             .unwrap();
         assert!(!held.jump_requested);
     }
+
+    #[test]
+    fn walk_and_run_use_configured_speeds() {
+        let (mut scene, player) = setup();
+        let physics = PhysicsWorld::new();
+        let mut controller = CharacterMovementController::new();
+        let idle = InputState::new();
+        let grounded = controller
+            .update(
+                &mut scene,
+                &physics,
+                player,
+                CharacterMovementFrame::new(
+                    &idle,
+                    [0.0, 0.0, -1.0],
+                    [1.0, 0.0, 0.0],
+                    0.016,
+                ),
+            )
+            .unwrap();
+        assert!(grounded.grounded);
+
+        let mut walk_input = InputState::new();
+        press(&mut walk_input, KeyCode::W);
+        let before_walk = scene.entity_transform(player).unwrap().translation();
+        let walk = controller
+            .update(
+                &mut scene,
+                &physics,
+                player,
+                CharacterMovementFrame::new(
+                    &walk_input,
+                    [0.0, 0.0, -1.0],
+                    [1.0, 0.0, 0.0],
+                    0.1,
+                ),
+            )
+            .unwrap();
+        let after_walk = scene.entity_transform(player).unwrap().translation();
+        assert!((walk.horizontal_speed - 2.0).abs() < 1.0e-5);
+        assert!((after_walk[2] - before_walk[2] + 0.2).abs() < 1.0e-5);
+
+        let mut run_input = InputState::new();
+        press(&mut run_input, KeyCode::W);
+        press(&mut run_input, KeyCode::ShiftLeft);
+        let before_run = scene.entity_transform(player).unwrap().translation();
+        let run = controller
+            .update(
+                &mut scene,
+                &physics,
+                player,
+                CharacterMovementFrame::new(
+                    &run_input,
+                    [0.0, 0.0, -1.0],
+                    [1.0, 0.0, 0.0],
+                    0.1,
+                ),
+            )
+            .unwrap();
+        let after_run = scene.entity_transform(player).unwrap().translation();
+        assert!((run.horizontal_speed - 5.0).abs() < 1.0e-5);
+        assert!((after_run[2] - before_run[2] + 0.5).abs() < 1.0e-5);
+    }
+
+    #[test]
+    fn jump_lands_and_can_be_triggered_again_after_key_release() {
+        let (mut scene, player) = setup();
+        let physics = PhysicsWorld::new();
+        let mut controller = CharacterMovementController::new();
+        let mut input = InputState::new();
+        let basis_forward = [0.0, 0.0, -1.0];
+        let basis_right = [1.0, 0.0, 0.0];
+
+        let grounded = controller
+            .update(
+                &mut scene,
+                &physics,
+                player,
+                CharacterMovementFrame::new(
+                    &input,
+                    basis_forward,
+                    basis_right,
+                    0.016,
+                ),
+            )
+            .unwrap();
+        assert!(grounded.grounded);
+
+        press(&mut input, KeyCode::Space);
+        let launched = controller
+            .update(
+                &mut scene,
+                &physics,
+                player,
+                CharacterMovementFrame::new(
+                    &input,
+                    basis_forward,
+                    basis_right,
+                    0.016,
+                ),
+            )
+            .unwrap();
+        assert!(launched.jump_requested);
+
+        let mut landed = false;
+        for _ in 0..120 {
+            input.begin_frame();
+            let snapshot = controller
+                .update(
+                    &mut scene,
+                    &physics,
+                    player,
+                    CharacterMovementFrame::new(
+                        &input,
+                        basis_forward,
+                        basis_right,
+                        0.016,
+                    ),
+                )
+                .unwrap();
+            if snapshot.grounded {
+                landed = true;
+                break;
+            }
+        }
+        assert!(landed, "the character should return to the floor");
+        assert!(controller.is_grounded());
+        assert_eq!(controller.vertical_velocity(), 0.0);
+
+        input.begin_frame();
+        input.process_event(InputEvent::Key {
+            code: KeyCode::Space,
+            state: ButtonState::Released,
+            repeat: false,
+        });
+        controller
+            .update(
+                &mut scene,
+                &physics,
+                player,
+                CharacterMovementFrame::new(
+                    &input,
+                    basis_forward,
+                    basis_right,
+                    0.016,
+                ),
+            )
+            .unwrap();
+
+        input.begin_frame();
+        press(&mut input, KeyCode::Space);
+        let relaunched = controller
+            .update(
+                &mut scene,
+                &physics,
+                player,
+                CharacterMovementFrame::new(
+                    &input,
+                    basis_forward,
+                    basis_right,
+                    0.016,
+                ),
+            )
+            .unwrap();
+        assert!(relaunched.jump_requested);
+        assert!(relaunched.vertical_velocity > 0.0);
+    }
+
+    #[test]
+    fn controller_resolves_wall_blocking_and_allows_wall_sliding() {
+        let (mut scene, player) = setup();
+        let wall = scene
+            .spawn_entity(
+                "Wall",
+                Transform3d::new([0.0, 0.0, -1.2], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap(),
+            )
+            .unwrap();
+        scene.set_entity_collider(
+            wall,
+            Some(Collider3d::new(
+                Aabb3::new([-2.0, -1.0, -0.5], [2.0, 1.0, 0.5]).unwrap(),
+                ColliderKind::Solid,
+            )),
+        );
+
+        let physics = PhysicsWorld::new();
+        let mut controller = CharacterMovementController::new();
+        let idle = InputState::new();
+        assert!(
+            controller
+                .update(
+                    &mut scene,
+                    &physics,
+                    player,
+                    CharacterMovementFrame::new(
+                        &idle,
+                        [0.0, 0.0, -1.0],
+                        [1.0, 0.0, 0.0],
+                        0.016,
+                    ),
+                )
+                .unwrap()
+                .grounded
+        );
+
+        let mut forward_input = InputState::new();
+        press(&mut forward_input, KeyCode::W);
+        let blocked = controller
+            .update(
+                &mut scene,
+                &physics,
+                player,
+                CharacterMovementFrame::new(
+                    &forward_input,
+                    [0.0, 0.0, -1.0],
+                    [1.0, 0.0, 0.0],
+                    0.2,
+                ),
+            )
+            .unwrap();
+        let blocked_position = scene.entity_transform(player).unwrap().translation();
+        assert!(blocked.horizontal_speed < 2.0);
+        assert!(blocked_position[2] > -0.31);
+
+        let mut diagonal_input = InputState::new();
+        press(&mut diagonal_input, KeyCode::W);
+        press(&mut diagonal_input, KeyCode::D);
+        let before_slide = scene.entity_transform(player).unwrap().translation();
+        let sliding = controller
+            .update(
+                &mut scene,
+                &physics,
+                player,
+                CharacterMovementFrame::new(
+                    &diagonal_input,
+                    [0.0, 0.0, -1.0],
+                    [1.0, 0.0, 0.0],
+                    0.1,
+                ),
+            )
+            .unwrap();
+        let after_slide = scene.entity_transform(player).unwrap().translation();
+        assert!(sliding.horizontal_speed > 0.0);
+        assert!(after_slide[0] > before_slide[0] + 0.1);
+        assert!((after_slide[2] - before_slide[2]).abs() < 1.0e-5);
+    }
+
+    #[test]
+    fn independent_controllers_keep_their_own_ground_and_jump_state() {
+        let (mut scene, first_player) = setup();
+        let second_player = scene
+            .spawn_entity(
+                "Second Player",
+                Transform3d::new([3.0, 0.5, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap(),
+            )
+            .unwrap();
+        scene.set_entity_collider(
+            second_player,
+            Some(Collider3d::new(
+                Aabb3::new([-0.4, -0.5, -0.4], [0.4, 0.5, 0.4]).unwrap(),
+                ColliderKind::Solid,
+            )),
+        );
+
+        let physics = PhysicsWorld::new();
+        let mut first_controller = CharacterMovementController::new();
+        let mut second_controller = CharacterMovementController::new();
+        let idle = InputState::new();
+        let basis_forward = [0.0, 0.0, -1.0];
+        let basis_right = [1.0, 0.0, 0.0];
+
+        assert!(
+            first_controller
+                .update(
+                    &mut scene,
+                    &physics,
+                    first_player,
+                    CharacterMovementFrame::new(
+                        &idle,
+                        basis_forward,
+                        basis_right,
+                        0.016,
+                    ),
+                )
+                .unwrap()
+                .grounded
+        );
+        assert!(
+            second_controller
+                .update(
+                    &mut scene,
+                    &physics,
+                    second_player,
+                    CharacterMovementFrame::new(
+                        &idle,
+                        basis_forward,
+                        basis_right,
+                        0.016,
+                    ),
+                )
+                .unwrap()
+                .grounded
+        );
+
+        let mut jump_input = InputState::new();
+        press(&mut jump_input, KeyCode::Space);
+        let first = first_controller
+            .update(
+                &mut scene,
+                &physics,
+                first_player,
+                CharacterMovementFrame::new(
+                    &jump_input,
+                    basis_forward,
+                    basis_right,
+                    0.016,
+                ),
+            )
+            .unwrap();
+        let second = second_controller
+            .update(
+                &mut scene,
+                &physics,
+                second_player,
+                CharacterMovementFrame::new(
+                    &idle,
+                    basis_forward,
+                    basis_right,
+                    0.016,
+                ),
+            )
+            .unwrap();
+
+        assert!(first.jump_requested);
+        assert!(!first.grounded);
+        assert!(second.grounded);
+        assert_eq!(second.vertical_velocity, 0.0);
+    }
+
+    #[test]
+    fn despawned_character_is_rejected_without_mutating_controller_state() {
+        let (mut scene, player) = setup();
+        let physics = PhysicsWorld::new();
+        let mut controller = CharacterMovementController::new();
+        let idle = InputState::new();
+        let initial = controller
+            .update(
+                &mut scene,
+                &physics,
+                player,
+                CharacterMovementFrame::new(
+                    &idle,
+                    [0.0, 0.0, -1.0],
+                    [1.0, 0.0, 0.0],
+                    0.016,
+                ),
+            )
+            .unwrap();
+        assert!(initial.grounded);
+        let state_before = controller;
+
+        assert!(scene.despawn_entity(player));
+        let result = controller.update(
+            &mut scene,
+            &physics,
+            player,
+            CharacterMovementFrame::new(
+                &idle,
+                [0.0, 0.0, -1.0],
+                [1.0, 0.0, 0.0],
+                0.016,
+            ),
+        );
+        assert_eq!(
+            result,
+            Err(CharacterMovementError::MissingEntityOrCollider(player))
+        );
+        assert_eq!(controller, state_before);
+    }
+
 }
