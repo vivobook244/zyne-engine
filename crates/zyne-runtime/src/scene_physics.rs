@@ -1,7 +1,7 @@
 //! Fixed-tick scene physics integration contracts for applications.
 
 use zyne_core::{EngineContext, InputState, ZyneResult};
-use zyne_physics::OverlapEvent;
+use zyne_physics::{OverlapEvent, PhysicsWorld};
 use zyne_scene::Scene;
 
 use crate::SceneEngine;
@@ -32,6 +32,26 @@ pub trait ScenePhysicsEngine: SceneEngine {
         input: &InputState,
     ) -> ZyneResult<()> {
         self.on_fixed_update_with_input(context, fixed_delta_seconds, input)
+    }
+
+    /// Updates gameplay with access to the exact physics world the runtime will
+    /// step immediately after this callback.
+    ///
+    /// Character movement controllers should use this borrowed world for
+    /// kinematic collision resolution instead of creating a second physics
+    /// world. The default preserves existing implementations.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the fixed update cannot complete.
+    fn on_fixed_update_with_scene_and_physics(
+        &mut self,
+        context: &EngineContext,
+        fixed_delta_seconds: f32,
+        input: &InputState,
+        _physics: &PhysicsWorld,
+    ) -> ZyneResult<()> {
+        self.on_fixed_update_with_scene(context, fixed_delta_seconds, input)
     }
 
     /// Receives the transitions produced by the physics step immediately
