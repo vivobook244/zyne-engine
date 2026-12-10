@@ -253,8 +253,7 @@ impl CharacterMovementController {
         } else {
             false
         };
-        let jump_requested =
-            grounded_for_jump && frame.input.just_key_pressed(KeyCode::Space);
+        let jump_requested = grounded_for_jump && frame.input.just_key_pressed(KeyCode::Space);
         let mut next_velocity = vertical_velocity(
             self.config,
             self.vertical_velocity,
@@ -550,12 +549,7 @@ mod tests {
                 &mut scene,
                 &PhysicsWorld::new(),
                 player,
-                CharacterMovementFrame::new(
-                    &input,
-                    [0.0, 0.0, -1.0],
-                    [1.0, 0.0, 0.0],
-                    0.016,
-                ),
+                CharacterMovementFrame::new(&input, [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], 0.016),
             )
             .unwrap();
 
@@ -567,12 +561,8 @@ mod tests {
     #[test]
     fn first_update_does_not_allow_jump_when_character_spawns_airborne() {
         let (mut scene, player) = setup();
-        let airborne = Transform3d::new(
-            [0.0, 1.5, 0.0],
-            [0.0, 0.0, 0.0, 1.0],
-            [1.0; 3],
-        )
-        .unwrap();
+        let airborne =
+            Transform3d::new([0.0, 1.5, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap();
         assert!(scene.set_entity_transform(player, airborne));
         let mut input = InputState::new();
         press(&mut input, KeyCode::Space);
