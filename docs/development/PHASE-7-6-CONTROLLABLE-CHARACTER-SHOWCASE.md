@@ -112,7 +112,7 @@ Visual acceptance on a real GPU must verify:
 - [x] Implement 7.6.1 character movement controller; CI and user-confirmed local validation accepted at `b3974ec`.
 - [x] Implement 7.6.2 third-person follow camera; CI #1193 and user-confirmed local validation accepted at `83f30ea`.
 - [x] Implement 7.6.3 combined runtime integration; CI #1199 and user-confirmed local validation accepted at `e1bd46c`.
-- [ ] Complete 7.6.4 controllable character showcase; implementation commits currently include `193740a`, `414d8f8`, `68b5f01`, `3375ac0`, `979f41f`, `91e4e2a`, `c170b74`, `cc208b4`, `e0d21da`, `a17d520`, and `79e0e70`.
+- [ ] Complete 7.6.4 controllable character showcase; implementation commits currently include `193740a`, `414d8f8`, `68b5f01`, `3375ac0`, `979f41f`, `91e4e2a`, `c170b74`, `cc208b4`, `e0d21da`, `a17d520`, `79e0e70`, `a2b0c21`, and `77abbce`.
 - [ ] Complete 7.6.5 regression and visual acceptance.
 
 ### 7.6.4 implementation checkpoint — 2026-12-10
