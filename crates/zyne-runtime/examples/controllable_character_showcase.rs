@@ -36,8 +36,8 @@ use zyne_runtime::{
     ImportedModelPoseRegistry, InputState, KeyCode, Scene, SceneAnimatedModelEngine,
     SceneAnimationData, SceneAnimationEngine, SceneCharacterAnimationData,
     SceneCharacterAnimationEngine, SceneEngine, SceneMaterialEngine, ScenePhysicsEngine,
-    SceneTextureEngine, ThirdPersonCameraController, Transform3d, ZyneError,
-    ZyneResult, imported_primitive_to_mesh_data,
+    SceneTextureEngine, ThirdPersonCameraController, Transform3d, ZyneError, ZyneResult,
+    imported_primitive_to_mesh_data,
 };
 use zyne_scene::{Collider3d, ColliderKind, DirectionalLight, SceneEntityId};
 
@@ -94,12 +94,8 @@ impl ControllableCharacterShowcase {
             let yaw = direction[0].atan2(direction[2]);
             let half_yaw = yaw * 0.5;
             let rotation = [0.0, half_yaw.sin(), 0.0, half_yaw.cos()];
-            let rotated = Transform3d::new(
-                transform.translation(),
-                rotation,
-                transform.scale(),
-            )
-            .map_err(subsystem_error)?;
+            let rotated = Transform3d::new(transform.translation(), rotation, transform.scale())
+                .map_err(subsystem_error)?;
             if !self.scene.set_entity_transform(self.character_entity, rotated) {
                 return Err(subsystem_error("failed to rotate showcase character"));
             }
@@ -354,7 +350,9 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
         .set_entity_asset_references(character_entity, &character_references)
         .map_err(subsystem_error)?
     {
-        return Err(subsystem_error("failed to assign character asset references"));
+        return Err(subsystem_error(
+            "failed to assign character asset references",
+        ));
     }
     if !scene.set_entity_material_reference(character_entity, Some(character_material_id)) {
         return Err(subsystem_error("failed to assign character material"));
@@ -362,8 +360,7 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
     if !scene.set_entity_collider(
         character_entity,
         Some(Collider3d::new(
-            Aabb3::new([-0.32, 0.0, -0.32], [0.32, 1.8, 0.32])
-                .map_err(subsystem_error)?,
+            Aabb3::new([-0.32, 0.0, -0.32], [0.32, 1.8, 0.32]).map_err(subsystem_error)?,
             ColliderKind::Solid,
         )),
     ) {
@@ -386,8 +383,7 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
     if !scene.set_entity_collider(
         ground_entity,
         Some(Collider3d::new(
-            Aabb3::new([-8.0, -0.12, -8.0], [8.0, 0.0, 8.0])
-                .map_err(subsystem_error)?,
+            Aabb3::new([-8.0, -0.12, -8.0], [8.0, 0.0, 8.0]).map_err(subsystem_error)?,
             ColliderKind::Solid,
         )),
     ) {
@@ -404,8 +400,7 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
         let entity = scene
             .spawn_entity(
                 name,
-                Transform3d::new(position, [0.0, 0.0, 0.0, 1.0], scale)
-                    .map_err(subsystem_error)?,
+                Transform3d::new(position, [0.0, 0.0, 0.0, 1.0], scale).map_err(subsystem_error)?,
             )
             .map_err(subsystem_error)?;
         bind_environment_node(
@@ -421,8 +416,7 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
         if !scene.set_entity_collider(
             entity,
             Some(Collider3d::new(
-                Aabb3::new([-0.5, -0.5, -0.5], [0.5, 0.5, 0.5])
-                    .map_err(subsystem_error)?,
+                Aabb3::new([-0.5, -0.5, -0.5], [0.5, 0.5, 0.5]).map_err(subsystem_error)?,
                 ColliderKind::Solid,
             )),
         ) {
@@ -439,7 +433,9 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
     let key_light = DirectionalLight::new([0.35, -0.8, -0.55], [1.0, 0.96, 0.88], 2.2)
         .map_err(subsystem_error)?;
     if !scene.set_entity_directional_light(key_light_entity, Some(key_light)) {
-        return Err(subsystem_error("failed to assign showcase directional light"));
+        return Err(subsystem_error(
+            "failed to assign showcase directional light",
+        ));
     }
 
     let character_node_bindings = build_node_bindings(&character_asset, &character_mesh_ids)?;
@@ -486,11 +482,7 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
         );
         bindings
             .register(
-                ImportedModelInstanceBinding::new(
-                    entity,
-                    environment_model_id,
-                    vec![node_binding],
-                ),
+                ImportedModelInstanceBinding::new(entity, environment_model_id, vec![node_binding]),
                 &environment_asset,
                 &asset_registry,
             )
@@ -528,8 +520,8 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
         (character_model_id, character_asset),
         (environment_model_id, environment_asset),
     ]);
-    let camera = ThirdPersonCameraController::new([0.0, 1.0, 0.0], 16.0 / 9.0)
-        .map_err(subsystem_error)?;
+    let camera =
+        ThirdPersonCameraController::new([0.0, 1.0, 0.0], 16.0 / 9.0).map_err(subsystem_error)?;
     let movement_snapshots = HashMap::from([(
         character_entity,
         CharacterMovementSnapshot {
@@ -598,11 +590,7 @@ fn normalize_clip_name(name: &str) -> String {
         .collect()
 }
 
-fn requested_direction(
-    input: &InputState,
-    forward: [f32; 3],
-    right: [f32; 3],
-) -> Option<[f32; 3]> {
+fn requested_direction(input: &InputState, forward: [f32; 3], right: [f32; 3]) -> Option<[f32; 3]> {
     let forward_input = key_axis(input, KeyCode::W, KeyCode::S);
     let right_input = key_axis(input, KeyCode::D, KeyCode::A);
     let mut direction = [
@@ -674,8 +662,8 @@ fn environment_asset() -> ImportedAsset {
         joint_indices: None,
         joint_weights: None,
         indices: vec![
-            0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 3, 7, 6, 3, 6, 2, 1, 2, 6, 1,
-            6, 5, 0, 4, 7, 0, 7, 3,
+            0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 3, 7, 6, 3, 6, 2, 1, 2, 6, 1, 6,
+            5, 0, 4, 7, 0, 7, 3,
         ],
     };
     ImportedAsset {
@@ -791,10 +779,10 @@ fn entity_asset_references(
             .get(&mesh_index)
             .ok_or_else(|| subsystem_error(format!("missing converted mesh {mesh_index}")))?;
         for id in ids {
-        if !references.contains(id) {
-            references.push(*id);
+            if !references.contains(id) {
+                references.push(*id);
+            }
         }
-    }
     }
     Ok(references)
 }
