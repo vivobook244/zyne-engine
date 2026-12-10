@@ -706,7 +706,7 @@ mod tests {
         let resolved = physics
             .resolve_kinematic_motion(&scene, player, [5.0, 0.0, 2.0])
             .unwrap();
-        assert!((resolved[0] - 1.0).abs() < 1.0e-6);
+        assert!((resolved[0] - (1.0 - super::KINEMATIC_CONTACT_SKIN)).abs() < 1.0e-6);
         assert_eq!(resolved[1], 0.0);
         assert!((resolved[2] - 2.0).abs() < 1.0e-6);
     }
@@ -735,7 +735,7 @@ mod tests {
         let resolved = physics
             .resolve_kinematic_motion(&scene, player, [0.0, -5.0, 0.0])
             .unwrap();
-        assert!((resolved[1] + 0.5).abs() < 1.0e-6);
+        assert!((resolved[1] + (0.5 - super::KINEMATIC_CONTACT_SKIN)).abs() < 1.0e-6);
     }
 
     #[test]
