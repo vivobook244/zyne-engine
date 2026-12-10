@@ -13,8 +13,8 @@
 //! - Hold right mouse and move: orbit camera
 //! - Mouse wheel: zoom
 //!
-//! The arena meshes are generated in this example. The character GLB contains
-//! explicit Idle, Walk, Run, Jump, and Fall down clips; startup fails if any
+//! The arena meshes are generated in this example. The Vuena Knight GLB contains
+//! explicit idle, walk, run, jump, and fall clips; startup fails if any
 //! required clip is missing or ambiguous.
 
 use std::{collections::HashMap, path::PathBuf};
@@ -243,7 +243,7 @@ fn main() -> ZyneResult<()> {
 #[allow(clippy::too_many_lines)] // Keep the runnable scene and resource wiring together for auditability.
 fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
     let character_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../assets/showcase/controllable-character/evonx-knight-rigged.glb");
+        .join("../../assets/showcase/controllable-character/vuena-knight.glb");
     if !character_path.is_file() {
         return Err(subsystem_error(format!(
             "showcase character asset is missing at {}. Run scripts/download_controllable_character_asset.sh first",
@@ -257,7 +257,7 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
         find_clip(&character_asset, &["walk"])?,
         find_clip(&character_asset, &["run"])?,
         find_clip(&character_asset, &["jump"])?,
-        find_clip(&character_asset, &["fall down"])?,
+        find_clip(&character_asset, &["fall"])?,
     );
 
     let environment_asset = environment_asset();
@@ -272,8 +272,8 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
         &mut asset_registry,
         &mut imported_asset_cache,
         character_model_id,
-        "EvonX Knight — CC0",
-        "assets/showcase/controllable-character/evonx-knight-rigged.glb",
+        "Vuena Knight — CC0",
+        "assets/showcase/controllable-character/vuena-knight.glb",
         character_asset.clone(),
     )?;
     let environment_model_id = ResourceId::new();
