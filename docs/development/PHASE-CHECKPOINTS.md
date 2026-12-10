@@ -465,3 +465,11 @@ Detailed tracker: [Phase 7.4 — GPU Skeletal Skinning](PHASE-7-4-GPU-SKELETAL-S
 - **Current audit code head:** `b540859c0f7ef44022b7ca1912e5563b2c46f410` (`b540859`); formatting follow-ups: `20b3ced`, `1ebcf60`, `4aa8d1f`, and `b540859`.
 - GitHub Actions #1261: Ubuntu and Windows workspace validation passed, including Clippy, tests, workspace check, and runtime smoke. Mesa lavapipe GPU pixel regressions are still in progress. User-local validation remains pending; do not treat 7.6.5 as accepted.
 - Next: wait for CI on the regression commit, then user pulls `main` and runs the established local gates. Continue with combined runtime ordering/failure coverage only after this test batch is green.
+
+
+## Phase 7.6.5 — Combined runtime regression checkpoint (2026-12-10)
+
+- Added application lifecycle tests for fixed movement → physics step → overlap events → variable update → character animation ordering, plus movement-stage and animation-stage failure short-circuit behavior.
+- Implementation: `6ece4973615dcfdb4c16833bf6cb8506f9250655`; Clippy/type correction: `70e1cd717c64e5f645685098b5b924fa286555f8`.
+- GitHub Actions #1267: Ubuntu workspace validation passed, including fmt, strict Clippy, tests, workspace check, and runtime smoke. Windows and Mesa lavapipe GPU regression jobs remain in progress.
+- **Status: 7.6.5 IN PROGRESS.** Wait for all CI jobs to pass before asking the user to pull and run local validation.
