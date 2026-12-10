@@ -4,7 +4,7 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 asset_dir="$repo_root/assets/showcase/controllable-character"
 asset_path="$asset_dir/vuena-knight.glb"
-asset_url="https://evonx.ai/vuena-knight.glb"
+asset_url="https://raw.githubusercontent.com/Vuena/free-low-poly-characters-cc0/main/GLB/blocky_03_knight.glb"
 
 mkdir -p "$asset_dir"
 
