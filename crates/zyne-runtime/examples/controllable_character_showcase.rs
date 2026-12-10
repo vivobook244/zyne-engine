@@ -55,6 +55,7 @@ struct ControllableCharacterShowcase {
     character_states: CharacterAnimationStateRegistry,
     movement_snapshots: HashMap<SceneEntityId, CharacterMovementSnapshot>,
     movement: CharacterMovementController,
+    facing_yaw: f32,
     camera: ThirdPersonCameraController,
     character_entity: SceneEntityId,
 }
@@ -91,8 +92,9 @@ impl ControllableCharacterShowcase {
                 .scene
                 .entity_transform(self.character_entity)
                 .ok_or_else(|| subsystem_error("showcase character transform is missing"))?;
-            let yaw = direction[0].atan2(direction[2]);
-            let half_yaw = yaw * 0.5;
+            let target_yaw = direction[0].atan2(direction[2]);
+            self.facing_yaw = smooth_angle(self.facing_yaw, target_yaw, delta_seconds);
+            let half_yaw = self.facing_yaw * 0.5;
             let rotation = [0.0, half_yaw.sin(), 0.0, half_yaw.cos()];
             let rotated = Transform3d::new(transform.translation(), rotation, transform.scale())
                 .map_err(subsystem_error)?;
@@ -549,6 +551,7 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
         character_states,
         movement_snapshots,
         movement: CharacterMovementController::new(),
+        facing_yaw: std::f32::consts::PI,
         camera,
         character_entity,
     })
@@ -623,6 +626,51 @@ fn key_axis(input: &InputState, positive: KeyCode, negative: KeyCode) -> f32 {
         0.0
     };
     positive - negative
+}
+
+const CHARACTER_TURN_RESPONSE: f32 = 12.0;
+
+/// Smoothly turns toward the requested heading using the shortest angular path.
+fn smooth_angle(current: f32, target: f32, delta_seconds: f32) -> f32 {
+    let delta = (target - current + std::f32::consts::PI)
+        .rem_euclid(std::f32::consts::TAU)
+        - std::f32::consts::PI;
+    let blend = 1.0 - (-CHARACTER_TURN_RESPONSE * delta_seconds).exp();
+    current + delta * blend
+}
+
+#[cfg(test)]
+mod facing_tests {
+    use super::smooth_angle;
+
+    #[test]
+    fn character_turning_uses_the_shortest_path_across_angle_wrap() {
+        let current = 179.0_f32.to_radians();
+        let target = -179.0_f32.to_radians();
+        let next = smooth_angle(current, target, 1.0 / 60.0);
+        let turned = (next - current + std::f32::consts::PI)
+            .rem_euclid(std::f32::consts::TAU)
+            - std::f32::consts::PI;
+
+        assert!(turned > 0.0);
+        assert!(turned < 2.0_f32.to_radians());
+    }
+
+    #[test]
+    fn character_turning_smooths_large_direction_changes_without_overshooting() {
+        let current = 0.0;
+        let target = std::f32::consts::PI;
+        let next = smooth_angle(current, target, 1.0 / 60.0);
+
+        assert!(next > current);
+        assert!(next < target);
+    }
+
+    #[test]
+    fn character_turning_does_not_change_without_elapsed_time() {
+        let current = 0.75;
+        assert_eq!(smooth_angle(current, -2.0, 0.0), current);
+    }
 }
 
 fn environment_asset() -> ImportedAsset {
