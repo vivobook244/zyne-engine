@@ -258,7 +258,7 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
         find_clip(&character_asset, &["walk"])?,
         find_clip(&character_asset, &["run"])?,
         find_clip(&character_asset, &["jump"])?,
-        find_clip(&character_asset, &["fall down", "fall"])?,
+        find_clip(&character_asset, &["fall down"])?,
     );
 
     let environment_asset = environment_asset();
@@ -350,9 +350,12 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
         .map_err(subsystem_error)?;
     let character_references =
         entity_asset_references(character_model_id, &character_asset, &character_mesh_ids)?;
-    scene
+    if !scene
         .set_entity_asset_references(character_entity, &character_references)
-        .map_err(subsystem_error)?;
+        .map_err(subsystem_error)?
+    {
+        return Err(subsystem_error("failed to assign character asset references"));
+    }
     if !scene.set_entity_material_reference(character_entity, Some(character_material_id)) {
         return Err(subsystem_error("failed to assign character material"));
     }
@@ -435,7 +438,9 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
         .map_err(subsystem_error)?;
     let key_light = DirectionalLight::new([0.35, -0.8, -0.55], [1.0, 0.96, 0.88], 2.2)
         .map_err(subsystem_error)?;
-    scene.set_entity_directional_light(key_light_entity, Some(key_light));
+    if !scene.set_entity_directional_light(key_light_entity, Some(key_light)) {
+        return Err(subsystem_error("failed to assign showcase directional light"));
+    }
 
     let character_node_bindings = build_node_bindings(&character_asset, &character_mesh_ids)?;
     let mut bindings = ImportedModelBindingRegistry::new();
@@ -735,9 +740,14 @@ fn bind_environment_node(
         .ok_or_else(|| subsystem_error(format!("arena mesh {mesh_index} is missing")))?;
     let mut references = vec![model_id];
     references.extend(primitive_ids.iter().copied());
-    scene
+    if !scene
         .set_entity_asset_references(entity, &references)
-        .map_err(subsystem_error)?;
+        .map_err(subsystem_error)?
+    {
+        return Err(subsystem_error(format!(
+            "failed to assign asset references to arena node {node_index}"
+        )));
+    }
     if !scene.set_entity_material_reference(entity, Some(material_id)) {
         return Err(subsystem_error(format!(
             "failed to assign material to arena node {node_index}"
@@ -768,7 +778,11 @@ fn entity_asset_references(
         let ids = mesh_ids
             .get(&mesh_index)
             .ok_or_else(|| subsystem_error(format!("missing converted mesh {mesh_index}")))?;
-        references.extend(ids.iter().copied());
+        for id in ids {
+        if !references.contains(id) {
+            references.push(*id);
+        }
+    }
     }
     Ok(references)
 }
