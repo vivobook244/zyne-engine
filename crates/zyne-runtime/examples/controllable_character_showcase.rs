@@ -632,8 +632,7 @@ const CHARACTER_TURN_RESPONSE: f32 = 12.0;
 
 /// Smoothly turns toward the requested heading using the shortest angular path.
 fn smooth_angle(current: f32, target: f32, delta_seconds: f32) -> f32 {
-    let delta = (target - current + std::f32::consts::PI)
-        .rem_euclid(std::f32::consts::TAU)
+    let delta = (target - current + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
         - std::f32::consts::PI;
     let blend = 1.0 - (-CHARACTER_TURN_RESPONSE * delta_seconds).exp();
     current + delta * blend
@@ -648,8 +647,7 @@ mod facing_tests {
         let current = 179.0_f32.to_radians();
         let target = -179.0_f32.to_radians();
         let next = smooth_angle(current, target, 1.0 / 60.0);
-        let turned = (next - current + std::f32::consts::PI)
-            .rem_euclid(std::f32::consts::TAU)
+        let turned = (next - current + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
             - std::f32::consts::PI;
 
         assert!(turned > 0.0);
