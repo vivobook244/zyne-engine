@@ -3,8 +3,8 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 asset_dir="$repo_root/assets/showcase/controllable-character"
-asset_path="$asset_dir/evonx-knight-rigged.glb"
-asset_url="https://evonx.ai/evonx-knight-rigged.glb"
+asset_path="$asset_dir/vuena-knight.glb"
+asset_url="https://evonx.ai/vuena-knight.glb"
 
 mkdir -p "$asset_dir"
 
@@ -17,7 +17,7 @@ if [[ -s "$asset_path" ]]; then
     rm -f "$asset_path"
 fi
 
-printf 'Downloading the CC0 EvonX Knight showcase character...\n'
+printf 'Downloading the CC0 Vuena Knight showcase character...\n'
 curl --fail --location --retry 3 --output "$asset_path.tmp" "$asset_url"
 magic="$(od -An -N4 -t x1 "$asset_path.tmp" | tr -d ' \n')"
 if [[ "$magic" != "676c5446" ]]; then
