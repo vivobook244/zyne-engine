@@ -576,12 +576,7 @@ mod tests {
                 &mut scene,
                 &physics,
                 player,
-                CharacterMovementFrame::new(
-                    &idle,
-                    [0.0, 0.0, -1.0],
-                    [1.0, 0.0, 0.0],
-                    0.016,
-                ),
+                CharacterMovementFrame::new(&idle, [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], 0.016),
             )
             .unwrap();
         assert!(grounded.grounded);
@@ -875,12 +870,7 @@ mod tests {
                 &mut scene,
                 &physics,
                 first_player,
-                CharacterMovementFrame::new(
-                    &jump_input,
-                    basis_forward,
-                    basis_right,
-                    0.016,
-                ),
+                CharacterMovementFrame::new(&jump_input, basis_forward, basis_right, 0.016),
             )
             .unwrap();
         let second = second_controller
@@ -888,12 +878,7 @@ mod tests {
                 &mut scene,
                 &physics,
                 second_player,
-                CharacterMovementFrame::new(
-                    &idle,
-                    basis_forward,
-                    basis_right,
-                    0.016,
-                ),
+                CharacterMovementFrame::new(&idle, basis_forward, basis_right, 0.016),
             )
             .unwrap();
 
@@ -930,12 +915,7 @@ mod tests {
             &mut scene,
             &physics,
             player,
-            CharacterMovementFrame::new(
-                &idle,
-                [0.0, 0.0, -1.0],
-                [1.0, 0.0, 0.0],
-                0.016,
-            ),
+            CharacterMovementFrame::new(&idle, [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], 0.016),
         );
         assert_eq!(
             result,
@@ -943,5 +923,4 @@ mod tests {
         );
         assert_eq!(controller, state_before);
     }
-
 }
