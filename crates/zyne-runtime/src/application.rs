@@ -14,8 +14,9 @@ use zyne_platform::{
 
 use crate::{
     ApplicationConfig, EventQueue, InputState, SceneAnimatedModelEngine, SceneAnimationEngine,
-    SceneCharacterAnimationEngine, SceneEngine, SceneMaterialEngine, SceneMaterialRenderer,
-    SceneMeshRenderer, ScenePhysicsEngine, SceneTextureEngine,
+    SceneCharacterAnimationEngine, SceneControllableCharacterEngine, SceneEngine,
+    SceneMaterialEngine, SceneMaterialRenderer, SceneMeshRenderer, ScenePhysicsEngine,
+    SceneTextureEngine,
 };
 
 const MAX_FIXED_UPDATES_PER_FRAME: u32 = 8;
@@ -354,6 +355,81 @@ impl Application {
                 .map_err(|error| ZyneError::Subsystem(error.to_string()))
         });
         self.run_with_hooks(engine, Some(render_hook), None, Some(animation_hook))
+    }
+
+    /// Runs a controllable character scene with fixed-tick physics and animated-model rendering.
+    ///
+    /// The engine implements both `ScenePhysicsEngine` and
+    /// `SceneCharacterAnimationEngine`. Its fixed-update callback is responsible
+    /// for applying character movement and publishing movement snapshots. The
+    /// runtime then steps collision detection and delivers overlap events. After
+    /// the variable update succeeds, character states and animation playback are
+    /// advanced before imported models are rendered with the engine's current camera.
+    ///
+    /// Existing physics-only and animation-only entry points remain unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns the first runtime, physics, character-animation, asset upload,
+    /// graphics, or platform error.
+    pub fn run_scene_with_controllable_characters<E: SceneControllableCharacterEngine>(
+        self,
+        engine: E,
+    ) -> ZyneResult<()> {
+        let mut mesh_renderer = SceneMeshRenderer::new();
+        let mut material_renderer = SceneMaterialRenderer::new();
+        let render_hook: SceneRenderHook<E> = Box::new(move |engine, graphics, camera| {
+            material_renderer
+                .sync_materials(
+                    graphics,
+                    engine.scene(),
+                    engine.asset_registry(),
+                    engine.material_cache(),
+                )
+                .map_err(|error| ZyneError::Subsystem(error.to_string()))?;
+            material_renderer
+                .sync_textures(
+                    graphics,
+                    engine.scene(),
+                    engine.asset_registry(),
+                    engine.material_cache(),
+                    engine.texture_cache(),
+                )
+                .map_err(|error| ZyneError::Subsystem(error.to_string()))?;
+            mesh_renderer
+                .sync_and_render_imported_models(
+                    &material_renderer,
+                    graphics,
+                    engine.scene(),
+                    engine.imported_model_assets(),
+                    engine.imported_model_bindings(),
+                    engine.imported_model_poses(),
+                    engine.mesh_cache(),
+                    camera,
+                )
+                .map_err(|error| ZyneError::Subsystem(error.to_string()))?;
+            Ok(())
+        });
+        let mut physics = PhysicsWorld::new();
+        let fixed_update_hook: SceneFixedUpdateHook<E> =
+            Box::new(move |engine, context, fixed_delta_seconds, input| {
+                engine.on_fixed_update_with_scene(context, fixed_delta_seconds, input)?;
+                let events = physics
+                    .step(engine.scene_mut())
+                    .map_err(|error| ZyneError::Subsystem(error.to_string()))?;
+                engine.on_physics_events(context, events)
+            });
+        let animation_hook: SceneAnimationUpdateHook<E> = Box::new(|engine, delta_seconds| {
+            engine
+                .update_scene_character_animations(delta_seconds)
+                .map_err(|error| ZyneError::Subsystem(error.to_string()))
+        });
+        self.run_with_hooks(
+            engine,
+            Some(render_hook),
+            Some(fixed_update_hook),
+            Some(animation_hook),
+        )
     }
 
     fn run_with_render_hook<E: Engine>(
