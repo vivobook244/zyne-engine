@@ -215,18 +215,12 @@ fn translate_bounds(
     Aabb3::new(min, max).map_err(|source| PhysicsError { entity_id, source })
 }
 
-fn resolve_axis_displacement(
-    moving: Aabb3,
-    obstacle: Aabb3,
-    axis: usize,
-    requested: f32,
-) -> f32 {
+fn resolve_axis_displacement(moving: Aabb3, obstacle: Aabb3, axis: usize, requested: f32) -> f32 {
     if requested == 0.0 {
         return 0.0;
     }
 
-    let moving_center =
-        moving.min()[axis] + (moving.max()[axis] - moving.min()[axis]) * 0.5;
+    let moving_center = moving.min()[axis] + (moving.max()[axis] - moving.min()[axis]) * 0.5;
     let obstacle_center =
         obstacle.min()[axis] + (obstacle.max()[axis] - obstacle.min()[axis]) * 0.5;
 
