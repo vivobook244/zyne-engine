@@ -426,10 +426,10 @@ Detailed tracker: [Phase 7.4 — GPU Skeletal Skinning](PHASE-7-4-GPU-SKELETAL-S
 ## Phase 7.6.4 implementation checkpoint — 2026-12-10
 
 - Accepted prerequisites: 7.6.1 movement controller at `b3974ec`; 7.6.2 third-person follow camera at `83f30ea`; 7.6.3 combined physics + animated-model runtime at `e1bd46c`.
-- Implementation code head: `77abbce44f8fbd2734408fa978625d6b1b9fdfcd`.
+- Implementation code head: `8bfe51a76eea8a13563dd67619666a31aa0246a5`.
 - Added a backward-compatible fixed-update callback that exposes the runtime-owned `PhysicsWorld` to character movement; the runtime steps that same world after the callback.
 - Added explicit animation playback loop-mode selection and regression coverage: Idle/Walk/Run/Jump loop; Fall is one-shot.
 - Added `crates/zyne-runtime/examples/controllable_character_showcase.rs`, generated arena geometry and solid obstacle colliders, third-person follow controls, and explicit five-state clip-name validation.
 - Selected EvonX Knight rigged GLB (CC0 1.0), whose published asset description lists the required Idle/Walk/Run/Jump/Fall down clips. The repository contains an asset download script and license/source note; the binary is not checked in.
-- No CI run has been confirmed for this implementation head. User-local workspace validation and physical-GPU visual acceptance are not yet complete.
+- CI #1222 failed only at formatting on Ubuntu and Windows; the rustfmt corrections are committed at `ac64e6d` and `8bfe51a`, and a fresh green run is pending. User-local workspace validation and physical-GPU visual acceptance are not yet complete.
 - **Status: 7.6.4 IN PROGRESS / NOT ACCEPTED.** Next: verify asset download and imported clip names, obtain green CI, have the user run all local gates, then visually review movement, collisions, five animation states, camera, resize, and focus loss.
