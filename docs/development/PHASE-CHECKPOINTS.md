@@ -454,3 +454,13 @@ Detailed tracker: [Phase 7.4 — GPU Skeletal Skinning](PHASE-7-4-GPU-SKELETAL-S
 - GitHub Actions Rust CI #1251 succeeded on all three jobs: Ubuntu workspace validation, Windows workspace validation, and Mesa lavapipe GPU pixel regressions ([run](https://github.com/vivobook244/zyne-engine/actions/runs/48508099801)). The workflow completed with conclusion `success` for head `9a53a30`.
 - User-local validation against this head and physical-GPU showcase review remain pending. Do not mark Phase 7.6.4 accepted yet.
 - **Status: IMPLEMENTATION + GITHUB CI GREEN; LOCAL VALIDATION AND VISUAL ACCEPTANCE PENDING.** Next: user pulls `main` with `git pull --ff-only`, runs the established local gates, then tests jump/fall speed and smooth direction changes in the showcase. Tune only from observed results.
+
+
+## Phase 7.6 — Showcase acceptance and regression audit (2026-12-10)
+
+- User-confirmed local validation passed at the pulled documentation/code head: `cargo fmt --all -- --check`, strict locked Clippy, locked workspace tests, locked workspace check, and `git diff --check`.
+- User physically tested the controllable-character showcase and confirmed jump/fall and direction-change turning now feel smooth. **Phase 7.6.4 is accepted.**
+- CI #1253 succeeded on Ubuntu, Windows, and Mesa lavapipe GPU pixel regression jobs for the corresponding documentation/code head.
+- Regression audit 7.6.5 adds controller-level tests for walk/run displacement, jump/landing/re-jump, wall blocking/sliding, independent controllers, and safe behavior after character despawn.
+- **Current audit code commit:** `5655f3387c332b4f7cc8a0b4a55d1d76ece2d7ad` (`test(character): cover movement controller regressions`). CI and user-local validation for this new test commit are pending; do not treat 7.6.5 as accepted.
+- Next: wait for CI on the regression commit, then user pulls `main` and runs the established local gates. Continue with combined runtime ordering/failure coverage only after this test batch is green.
