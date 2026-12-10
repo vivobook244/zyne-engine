@@ -137,3 +137,13 @@ Character state transitions now set explicit playback loop modes: Idle/Walk/Run/
 - Added regression tests for distinct ascent/descent acceleration and rejection of invalid multiplier values.
 - CI #1247 was queued at checkpoint time. User-local validation and physical-GPU review are pending; do not mark Phase 7.6.4 accepted from implementation presence alone.
 - Next: verify green CI, then user pulls the exact head and runs local formatting, strict Clippy, workspace tests/check, and diff check. Re-test the showcase jump/fall and continuous direction changes before adjusting tuning values or closing 7.6.4.
+
+
+### 7.6.4 — Movement-feel follow-up: CI result (2026-12-10)
+
+The implementation and subsequent corrections are now validated by GitHub Actions on the exact current `main` head, `9a53a3028ebca9947ab00907fd77f05cda5daace` (`9a53a30`). The correction commits are `76b8adb`, `b3e4751`, and `9a53a30`; they fix the config initializer placement, Rustfmt import order, and an obsolete fixed-tick facing calculation respectively.
+
+- GitHub Actions Rust CI #1251: **SUCCESS** on Ubuntu, Windows, and Mesa lavapipe GPU pixel regression jobs. [View run #1251](https://github.com/vivobook244/zyne-engine/actions/runs/48508099801).
+- This supersedes the earlier pending/failed CI references (#1247 and #1249) for the movement-feel implementation.
+- User-local validation on this exact head is still pending. Physical-GPU visual acceptance of falling speed and continuous turning is also pending.
+- **Next:** user pulls `main` using `git pull --ff-only`, runs formatting, strict locked Clippy, locked workspace tests/check, and `git diff --check`; after those pass, re-test jump/fall and direction changes in the showcase. Do not mark Phase 7.6.4 accepted until local gates and visual acceptance are confirmed.
