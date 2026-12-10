@@ -91,7 +91,9 @@ impl ThirdPersonCameraController {
         validate_config(config)?;
         let controller = Self {
             config,
-            distance: config.initial_distance.clamp(config.min_distance, config.max_distance),
+            distance: config
+                .initial_distance
+                .clamp(config.min_distance, config.max_distance),
             yaw: 0.0,
             pitch: 0.2,
             aspect_ratio,
@@ -145,7 +147,13 @@ impl ThirdPersonCameraController {
                 .clamp(self.config.min_distance, self.config.max_distance);
         }
 
-        let camera = self.build_camera(target, self.aspect_ratio, next_yaw, next_pitch, next_distance)?;
+        let camera = self.build_camera(
+            target,
+            self.aspect_ratio,
+            next_yaw,
+            next_pitch,
+            next_distance,
+        )?;
         self.yaw = next_yaw;
         self.pitch = next_pitch;
         self.distance = next_distance;
@@ -269,18 +277,21 @@ fn validate_config(config: ThirdPersonCameraConfig) -> Result<(), CameraError> {
     if !config
         .target_offset
         .iter()
-        .chain([
-            config.initial_distance,
-            config.min_distance,
-            config.max_distance,
-            config.look_sensitivity,
-            config.zoom_sensitivity,
-            config.min_pitch,
-            config.max_pitch,
-            config.vertical_fov_radians,
-            config.near,
-            config.far,
-        ].iter())
+        .chain(
+            [
+                config.initial_distance,
+                config.min_distance,
+                config.max_distance,
+                config.look_sensitivity,
+                config.zoom_sensitivity,
+                config.min_pitch,
+                config.max_pitch,
+                config.vertical_fov_radians,
+                config.near,
+                config.far,
+            ]
+            .iter(),
+        )
         .all(|value| value.is_finite())
     {
         return Err(CameraError::NonFiniteParameter);
@@ -299,9 +310,7 @@ fn validate_config(config: ThirdPersonCameraConfig) -> Result<(), CameraError> {
     if config.near <= 0.0 || config.far <= config.near {
         return Err(CameraError::InvalidClipPlanes);
     }
-    if config.vertical_fov_radians <= 0.0
-        || config.vertical_fov_radians >= std::f32::consts::PI
-    {
+    if config.vertical_fov_radians <= 0.0 || config.vertical_fov_radians >= std::f32::consts::PI {
         return Err(CameraError::InvalidFieldOfView);
     }
     Ok(())
@@ -316,7 +325,9 @@ mod tests {
     fn follows_a_moving_target_and_applies_target_offset() {
         let controller = ThirdPersonCameraController::new([1.0, 2.0, 3.0], 16.0 / 9.0)
             .expect("controller should be valid");
-        let camera = controller.camera([4.0, 5.0, 6.0]).expect("camera should be valid");
+        let camera = controller
+            .camera([4.0, 5.0, 6.0])
+            .expect("camera should be valid");
         assert_eq!(camera.target(), [4.0, 6.4, 6.0]);
     }
 
@@ -378,7 +389,10 @@ mod tests {
         let mut controller = ThirdPersonCameraController::new([0.0; 3], 1.0).unwrap();
         assert!(controller.camera_with_aspect_ratio([0.0; 3], 0.0).is_err());
         assert_eq!(controller.set_aspect_ratio(2.0), Ok(()));
-        assert_eq!(controller.camera([f32::NAN, 0.0, 0.0]).unwrap_err(), zyne_math::CameraError::NonFiniteParameter);
+        assert_eq!(
+            controller.camera([f32::NAN, 0.0, 0.0]).unwrap_err(),
+            zyne_math::CameraError::NonFiniteParameter
+        );
         assert_eq!(controller.distance(), 5.0);
     }
 
