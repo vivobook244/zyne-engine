@@ -96,6 +96,33 @@ impl Default for CharacterMovementConfig {
     }
 }
 
+
+/// Per-tick input and camera basis supplied to a character movement update.
+#[derive(Clone, Copy, Debug)]
+pub struct CharacterMovementFrame<'a> {
+    input: &'a InputState,
+    forward: [f32; 3],
+    right: [f32; 3],
+    delta_seconds: f32,
+}
+
+impl<'a> CharacterMovementFrame<'a> {
+    #[must_use]
+    pub const fn new(
+        input: &'a InputState,
+        forward: [f32; 3],
+        right: [f32; 3],
+        delta_seconds: f32,
+    ) -> Self {
+        Self {
+            input,
+            forward,
+            right,
+            delta_seconds,
+        }
+    }
+}
+
 /// Errors returned by the character movement controller.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum CharacterMovementError {
@@ -168,24 +195,9 @@ impl CharacterMovementController {
         scene: &mut Scene,
         physics: &PhysicsWorld,
         entity_id: SceneEntityId,
-        input: &InputState,
-        forward: [f32; 3],
-        right: [f32; 3],
-        delta_seconds: f32,
+        frame: CharacterMovementFrame<'_>,
     ) -> Result<CharacterMovementSnapshot, CharacterMovementError> {
-        if !delta_seconds.is_finite() || delta_seconds <= 0.0 {
-            return Err(CharacterMovementError::InvalidDeltaTime);
-        }
-        if !forward
-            .iter()
-            .chain(right.iter())
-            .all(|value| value.is_finite())
-        {
-            return Err(CharacterMovementError::InvalidMovementBasis);
-        }
-        let forward =
-            horizontal_unit(forward).ok_or(CharacterMovementError::InvalidMovementBasis)?;
-        let right = horizontal_unit(right).ok_or(CharacterMovementError::InvalidMovementBasis)?;
+        validate_frame(frame)?;
         let previous_transform = scene
             .entity_transform(entity_id)
             .ok_or(CharacterMovementError::MissingEntityOrCollider(entity_id))?;
@@ -193,74 +205,30 @@ impl CharacterMovementController {
             return Err(CharacterMovementError::MissingEntityOrCollider(entity_id));
         }
 
-        let f = (if input.is_key_pressed(KeyCode::W) {
-            1.0
-        } else {
-            0.0
-        }) - (if input.is_key_pressed(KeyCode::S) {
-            1.0
-        } else {
-            0.0
-        });
-        let r = (if input.is_key_pressed(KeyCode::D) {
-            1.0
-        } else {
-            0.0
-        }) - (if input.is_key_pressed(KeyCode::A) {
-            1.0
-        } else {
-            0.0
-        });
-        let mut direction = [
-            forward[0] * f + right[0] * r,
-            0.0,
-            forward[2] * f + right[2] * r,
-        ];
-        let length = (direction[0] * direction[0] + direction[2] * direction[2]).sqrt();
-        if length > 0.0 {
-            direction[0] /= length;
-            direction[2] /= length;
-        }
-
-        let running =
-            input.is_key_pressed(KeyCode::ShiftLeft) || input.is_key_pressed(KeyCode::ShiftRight);
-        let speed = if running {
-            self.config.run_speed
-        } else {
-            self.config.walk_speed
-        };
+        let direction = movement_direction(frame);
+        let speed = movement_speed(self.config, frame.input);
         let horizontal = [
-            direction[0] * speed * delta_seconds,
+            direction[0] * speed * frame.delta_seconds,
             0.0,
-            direction[2] * speed * delta_seconds,
+            direction[2] * speed * frame.delta_seconds,
         ];
-
-        let jump_requested = self.grounded && input.just_key_pressed(KeyCode::Space);
-        let mut next_velocity = if jump_requested {
-            self.config.jump_impulse
-        } else if self.grounded {
-            0.0
-        } else {
-            self.vertical_velocity - self.config.gravity * delta_seconds
-        };
-        if !next_velocity.is_finite() {
-            return Err(CharacterMovementError::InvalidDeltaTime);
-        }
-
-        let desired = [horizontal[0], next_velocity * delta_seconds, horizontal[2]];
+        let jump_requested = self.grounded && frame.input.just_key_pressed(KeyCode::Space);
+        let mut next_velocity = vertical_velocity(
+            self.config,
+            self.vertical_velocity,
+            self.grounded,
+            jump_requested,
+            frame.delta_seconds,
+        )?;
+        let desired = [
+            horizontal[0],
+            next_velocity * frame.delta_seconds,
+            horizontal[2],
+        ];
         let resolved = physics
             .resolve_kinematic_motion(scene, entity_id, desired)
             .map_err(CharacterMovementError::Physics)?;
-        let mut translation = previous_transform.translation();
-        for axis in 0..3 {
-            translation[axis] += resolved[axis];
-        }
-        let next_transform = Transform3d::new(
-            translation,
-            previous_transform.rotation(),
-            previous_transform.scale(),
-        )
-        .map_err(|_| CharacterMovementError::InvalidTransform)?;
+        let next_transform = moved_transform(previous_transform, resolved)?;
         if (resolved[1] - desired[1]).abs() > 1.0e-6 {
             next_velocity = 0.0;
         }
@@ -280,8 +248,8 @@ impl CharacterMovementController {
                 return Err(CharacterMovementError::Physics(error));
             }
         };
-        let grounded =
-            probe[1] > -self.config.ground_probe_distance + 1.0e-6 && next_velocity <= 0.0;
+        let grounded = probe[1] > -self.config.ground_probe_distance + 1.0e-6
+            && next_velocity <= 0.0;
         if grounded {
             next_velocity = 0.0;
         }
@@ -289,7 +257,8 @@ impl CharacterMovementController {
         self.vertical_velocity = next_velocity;
         self.grounded = grounded;
         let horizontal_speed =
-            (resolved[0] * resolved[0] + resolved[2] * resolved[2]).sqrt() / delta_seconds;
+            (resolved[0] * resolved[0] + resolved[2] * resolved[2]).sqrt()
+                / frame.delta_seconds;
         Ok(CharacterMovementSnapshot {
             horizontal_speed,
             grounded,
@@ -303,6 +272,85 @@ impl Default for CharacterMovementController {
     fn default() -> Self {
         Self::new()
     }
+}
+
+
+fn validate_frame(frame: CharacterMovementFrame<'_>) -> Result<(), CharacterMovementError> {
+    if !frame.delta_seconds.is_finite() || frame.delta_seconds <= 0.0 {
+        return Err(CharacterMovementError::InvalidDeltaTime);
+    }
+    if !frame
+        .forward
+        .iter()
+        .chain(frame.right.iter())
+        .all(|value| value.is_finite())
+    {
+        return Err(CharacterMovementError::InvalidMovementBasis);
+    }
+    horizontal_unit(frame.forward).ok_or(CharacterMovementError::InvalidMovementBasis)?;
+    horizontal_unit(frame.right).ok_or(CharacterMovementError::InvalidMovementBasis)?;
+    Ok(())
+}
+
+fn movement_direction(frame: CharacterMovementFrame<'_>) -> [f32; 3] {
+    let forward = horizontal_unit(frame.forward).expect("frame basis was validated");
+    let right = horizontal_unit(frame.right).expect("frame basis was validated");
+    let forward_input = f32::from(frame.input.is_key_pressed(KeyCode::W))
+        - f32::from(frame.input.is_key_pressed(KeyCode::S));
+    let right_input = f32::from(frame.input.is_key_pressed(KeyCode::D))
+        - f32::from(frame.input.is_key_pressed(KeyCode::A));
+    let mut direction = [
+        forward[0] * forward_input + right[0] * right_input,
+        0.0,
+        forward[2] * forward_input + right[2] * right_input,
+    ];
+    let length = (direction[0] * direction[0] + direction[2] * direction[2]).sqrt();
+    if length > 0.0 {
+        direction[0] /= length;
+        direction[2] /= length;
+    }
+    direction
+}
+
+fn movement_speed(config: CharacterMovementConfig, input: &InputState) -> f32 {
+    if input.is_key_pressed(KeyCode::ShiftLeft) || input.is_key_pressed(KeyCode::ShiftRight) {
+        config.run_speed
+    } else {
+        config.walk_speed
+    }
+}
+
+fn vertical_velocity(
+    config: CharacterMovementConfig,
+    current: f32,
+    grounded: bool,
+    jump_requested: bool,
+    delta_seconds: f32,
+) -> Result<f32, CharacterMovementError> {
+    let velocity = if jump_requested {
+        config.jump_impulse
+    } else if grounded {
+        0.0
+    } else {
+        current - config.gravity * delta_seconds
+    };
+    if velocity.is_finite() {
+        Ok(velocity)
+    } else {
+        Err(CharacterMovementError::InvalidDeltaTime)
+    }
+}
+
+fn moved_transform(
+    previous: Transform3d,
+    resolved: [f32; 3],
+) -> Result<Transform3d, CharacterMovementError> {
+    let mut translation = previous.translation();
+    for (axis, displacement) in translation.iter_mut().zip(resolved) {
+        *axis += displacement;
+    }
+    Transform3d::new(translation, previous.rotation(), previous.scale())
+        .map_err(|_| CharacterMovementError::InvalidTransform)
 }
 
 fn horizontal_unit(vector: [f32; 3]) -> Option<[f32; 3]> {
@@ -373,10 +421,12 @@ mod tests {
             &mut scene,
             &PhysicsWorld::new(),
             player,
-            &InputState::new(),
-            [0.0, 0.0, -1.0],
-            [1.0, 0.0, 0.0],
-            f32::NAN,
+            CharacterMovementFrame::new(
+                &InputState::new(),
+                [0.0, 0.0, -1.0],
+                [1.0, 0.0, 0.0],
+                f32::NAN,
+            ),
         );
         assert_eq!(result, Err(CharacterMovementError::InvalidDeltaTime));
         assert_eq!(scene.entity_transform(player), Some(before));
@@ -394,10 +444,12 @@ mod tests {
                 &mut scene,
                 &PhysicsWorld::new(),
                 player,
-                &input,
-                [0.0, 0.0, -1.0],
-                [1.0, 0.0, 0.0],
-                0.1,
+                CharacterMovementFrame::new(
+                    &input,
+                    [0.0, 0.0, -1.0],
+                    [1.0, 0.0, 0.0],
+                    0.1,
+                ),
             )
             .unwrap();
         assert!((snapshot.horizontal_speed - 2.0).abs() < 1.0e-5);
@@ -414,10 +466,12 @@ mod tests {
                 &mut scene,
                 &physics,
                 player,
-                &idle,
-                [0.0, 0.0, -1.0],
-                [1.0, 0.0, 0.0],
-                0.016,
+                CharacterMovementFrame::new(
+                    &idle,
+                    [0.0, 0.0, -1.0],
+                    [1.0, 0.0, 0.0],
+                    0.016,
+                ),
             )
             .unwrap();
         assert!(first.grounded);
@@ -429,10 +483,12 @@ mod tests {
                 &mut scene,
                 &physics,
                 player,
-                &jump,
-                [0.0, 0.0, -1.0],
-                [1.0, 0.0, 0.0],
-                0.016,
+                CharacterMovementFrame::new(
+                    &jump,
+                    [0.0, 0.0, -1.0],
+                    [1.0, 0.0, 0.0],
+                    0.016,
+                ),
             )
             .unwrap();
         assert!(launched.jump_requested);
@@ -448,10 +504,12 @@ mod tests {
                 &mut scene,
                 &physics,
                 player,
-                &jump,
-                [0.0, 0.0, -1.0],
-                [1.0, 0.0, 0.0],
-                0.016,
+                CharacterMovementFrame::new(
+                    &jump,
+                    [0.0, 0.0, -1.0],
+                    [1.0, 0.0, 0.0],
+                    0.016,
+                ),
             )
             .unwrap();
         assert!(!held.jump_requested);
