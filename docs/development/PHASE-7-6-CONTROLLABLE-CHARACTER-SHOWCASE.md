@@ -1,6 +1,6 @@
 # Phase 7.6 — Controllable Character Showcase
 
-**Status:** IN PROGRESS — 7.6.1 and 7.6.2 accepted; 7.6.3 implementation in progress.  
+**Status:** IN PROGRESS — 7.6.1–7.6.3 accepted; 7.6.4 showcase implementation started; CI/local/visual acceptance pending.  
 **Branch:** `main`  
 **Baseline:** `15b405d7ff2eeba004e96465798948e1cd051192`  
 **Started:** 2026-12-09
@@ -111,6 +111,18 @@ Visual acceptance on a real GPU must verify:
 - [x] Record Phase 7.6 architecture and acceptance contract.
 - [x] Implement 7.6.1 character movement controller; CI and user-confirmed local validation accepted at `b3974ec`.
 - [x] Implement 7.6.2 third-person follow camera; CI #1193 and user-confirmed local validation accepted at `83f30ea`.
-- [ ] Implement and test 7.6.3 combined runtime integration.
-- [ ] Add licensed five-clip asset and 7.6.4 showcase.
+- [x] Implement 7.6.3 combined runtime integration; CI #1199 and user-confirmed local validation accepted at `e1bd46c`.
+- [ ] Complete 7.6.4 controllable character showcase; implementation commits currently include `193740a`, `414d8f8`, `68b5f01`, `3375ac0`, `979f41f`, `91e4e2a`, `c170b74`, `cc208b4`, and `e0d21da`.
 - [ ] Complete 7.6.5 regression and visual acceptance.
+
+### 7.6.4 implementation checkpoint — 2026-12-10
+
+The showcase example is now authored at `crates/zyne-runtime/examples/controllable_character_showcase.rs`. It composes the existing movement controller, the third-person follow camera, the combined physics/animation lifecycle, an imported animated character, a generated arena, solid obstacle colliders, and explicit five-state clip lookup. Startup rejects missing or ambiguous clips.
+
+The selected asset is the EvonX Knight rigged character. Its published asset page documents one GLB containing a 24-bone humanoid rig and 12 clips, including Idle, Walk, Run, Jump, and Fall down, under CC0 1.0: https://evonx.ai/free-game-assets/rigged-3d-characters. The binary is not checked into the repository. `scripts/download_controllable_character_asset.sh` prepares the expected local asset path; its downloaded bytes are checked for the GLB magic header.
+
+A runtime integration gap was closed to let the movement callback borrow the same `PhysicsWorld` instance that the application steps immediately afterward. `ScenePhysicsEngine::on_fixed_update_with_scene_and_physics` defaults to the previous callback for compatibility, and both physics-enabled application entry points now invoke it.
+
+Character state transitions now set explicit playback loop modes: Idle/Walk/Run/Jump loop, while Fall is a one-shot. A regression test covers those mode changes.
+
+**Not yet accepted:** no CI run has been confirmed for the new commits, and no user-local validation or physical-GPU visual review has been performed. The asset download URL is encoded in the setup script but has not been downloaded/verified in this environment. Do not mark 7.6.4 complete until the five clip names are confirmed by the actual imported asset, all workspace gates pass, and the user reviews movement, collisions, animation, camera, resize, and focus-loss behavior.
