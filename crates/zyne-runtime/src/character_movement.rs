@@ -39,7 +39,6 @@ impl CharacterMovementConfig {
             run_speed,
             jump_impulse,
             gravity,
-            fall_gravity_multiplier: 2.0,
             ground_probe_distance,
         ];
         if !values.iter().all(|value| value.is_finite())
@@ -56,6 +55,7 @@ impl CharacterMovementConfig {
             run_speed,
             jump_impulse,
             gravity,
+            fall_gravity_multiplier: 2.0,
             ground_probe_distance,
         })
     }

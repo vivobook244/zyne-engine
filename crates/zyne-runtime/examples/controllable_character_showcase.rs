@@ -112,7 +112,10 @@ impl ControllableCharacterShowcase {
         let rotation = [0.0, half_yaw.sin(), 0.0, half_yaw.cos()];
         let rotated = Transform3d::new(transform.translation(), rotation, transform.scale())
             .map_err(subsystem_error)?;
-        if !self.scene.set_entity_transform(self.character_entity, rotated) {
+        if !self
+            .scene
+            .set_entity_transform(self.character_entity, rotated)
+        {
             return Err(subsystem_error("failed to rotate showcase character"));
         }
         Ok(())
