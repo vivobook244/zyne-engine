@@ -34,8 +34,9 @@ use zyne_runtime::{
     CharacterMovementSnapshot, Engine, EngineContext, ImportedModelAnimationRegistry,
     ImportedModelBindingRegistry, ImportedModelInstanceBinding, ImportedModelNodeBinding,
     ImportedModelPoseRegistry, InputState, KeyCode, Scene, SceneAnimatedModelEngine,
-    SceneCharacterAnimationData, SceneCharacterAnimationEngine, SceneEngine, SceneMaterialEngine,
-    ScenePhysicsEngine, SceneTextureEngine, ThirdPersonCameraController, Transform3d, ZyneError,
+    SceneAnimationData, SceneAnimationEngine, SceneCharacterAnimationData,
+    SceneCharacterAnimationEngine, SceneEngine, SceneMaterialEngine, ScenePhysicsEngine,
+    SceneTextureEngine, ThirdPersonCameraController, Transform3d, ZyneError,
     ZyneResult, imported_primitive_to_mesh_data,
 };
 use zyne_scene::{Collider3d, ColliderKind, DirectionalLight, SceneEntityId};
@@ -55,7 +56,6 @@ struct ControllableCharacterShowcase {
     movement_snapshots: HashMap<SceneEntityId, CharacterMovementSnapshot>,
     movement: CharacterMovementController,
     camera: ThirdPersonCameraController,
-    character_model_id: ResourceId,
     character_entity: SceneEntityId,
 }
 
@@ -190,6 +190,18 @@ impl SceneAnimatedModelEngine for ControllableCharacterShowcase {
 
     fn imported_model_poses(&self) -> &ImportedModelPoseRegistry {
         &self.poses
+    }
+}
+
+impl SceneAnimationEngine for ControllableCharacterShowcase {
+    fn scene_animation_data(&mut self) -> SceneAnimationData<'_> {
+        SceneAnimationData::new(
+            &self.scene,
+            &self.bindings,
+            &self.imported_asset_cache,
+            &mut self.animations,
+            &mut self.poses,
+        )
     }
 }
 
@@ -511,7 +523,6 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
         movement_snapshots,
         movement: CharacterMovementController::new(),
         camera,
-        character_model_id,
         character_entity,
     })
 }
@@ -556,10 +567,20 @@ fn requested_direction(
     forward: [f32; 3],
     right: [f32; 3],
 ) -> Option<[f32; 3]> {
-    let forward_input = f32::from(input.is_key_pressed(KeyCode::W))
-        - f32::from(input.is_key_pressed(KeyCode::S));
-    let right_input = f32::from(input.is_key_pressed(KeyCode::D))
-        - f32::from(input.is_key_pressed(KeyCode::A));
+    let forward_input = if input.is_key_pressed(KeyCode::W) {
+        1.0
+    } else if input.is_key_pressed(KeyCode::S) {
+        -1.0
+    } else {
+        0.0
+    };
+    let right_input = if input.is_key_pressed(KeyCode::D) {
+        1.0
+    } else if input.is_key_pressed(KeyCode::A) {
+        -1.0
+    } else {
+        0.0
+    };
     let mut direction = [
         forward[0] * forward_input + right[0] * right_input,
         0.0,
