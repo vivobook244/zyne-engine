@@ -1,6 +1,6 @@
 # Phase 7.6 — Controllable Character Showcase
 
-**Status:** IN PROGRESS — architecture contract recorded; implementation not yet accepted.  
+**Status:** IN PROGRESS — 7.6.1 and 7.6.2 accepted; 7.6.3 implementation in progress.  
 **Branch:** `main`  
 **Baseline:** `15b405d7ff2eeba004e96465798948e1cd051192`  
 **Started:** 2026-12-09
@@ -57,15 +57,17 @@ Add a camera controller that follows a target position with configurable offset/
 
 Provide one coherent application entry point or equivalent public integration that preserves fixed-tick movement/physics ordering and variable-tick animation updates while rendering imported animated models with materials and textures.
 
-The combined lifecycle must:
-1. Consume input and update character movement during fixed updates.
-2. Apply collision-resolved transforms and establish ground contact.
-3. Step overlap detection and deliver physics events.
-4. Publish movement snapshots for animation.
-5. Advance animation playback after variable update.
-6. Render the animated model with the current camera.
+The implementation uses a combined `SceneControllableCharacterEngine` contract, composed from the existing `ScenePhysicsEngine` and `SceneCharacterAnimationEngine` contracts, plus `Application::run_scene_with_controllable_characters`.
 
-Preserve existing entry points and their behavior.
+The combined lifecycle must:
+1. Consume input and update character movement during fixed updates through the engine callback.
+2. Apply collision-resolved transforms and establish ground contact before returning from that callback.
+3. Step overlap detection and deliver physics events immediately after the callback.
+4. Keep the engine-owned movement snapshots aligned with the fixed-tick transforms; the animation integration consumes them after variable update.
+5. Advance character state selection and animation playback after the variable update.
+6. Render imported animated models with materials, textures, and the engine's current camera.
+
+Preserve existing entry points and their behavior. The combined contract does not own or duplicate per-character movement controllers; the game engine owns those controllers and snapshot storage.
 
 ### 7.6.4 — Controllable character showcase
 
@@ -107,8 +109,8 @@ Visual acceptance on a real GPU must verify:
 - [x] Repository baseline and existing subsystem audit.
 - [x] User approved using a new five-clip character asset.
 - [x] Record Phase 7.6 architecture and acceptance contract.
-- [ ] Implement and test 7.6.1 character movement controller.
-- [ ] Implement and test 7.6.2 third-person follow camera.
+- [x] Implement 7.6.1 character movement controller; CI and user-confirmed local validation accepted at `b3974ec`.
+- [x] Implement 7.6.2 third-person follow camera; CI #1193 and user-confirmed local validation accepted at `83f30ea`.
 - [ ] Implement and test 7.6.3 combined runtime integration.
 - [ ] Add licensed five-clip asset and 7.6.4 showcase.
 - [ ] Complete 7.6.5 regression and visual acceptance.
