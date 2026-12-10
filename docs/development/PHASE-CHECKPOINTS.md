@@ -445,3 +445,12 @@ Detailed tracker: [Phase 7.4 — GPU Skeletal Skinning](PHASE-7-4-GPU-SKELETAL-S
 - GitHub Actions Rust CI #1247 was queued for the implementation commit when this checkpoint was recorded. Do not treat it as validated until the workflow succeeds on Ubuntu, Windows, and Mesa lavapipe GPU regressions.
 - User-local validation and physical-GPU showcase review are pending. The user explicitly follows the sequence: GitHub CI green first, then pull to the local PC, then run local validation as the final gate.
 - **Status: IMPLEMENTED; CI AND LOCAL VALIDATION PENDING.** Next: wait for CI; if green, user pulls `main` and runs the established local gates, then re-evaluates fall speed and turning smoothness in the showcase. Tune the multiplier/turn response only from observed results.
+
+
+## Phase 7.6 — Movement-feel CI correction checkpoint (2026-12-10)
+
+- Final implementation/correction head: `9a53a3028ebca9947ab00907fd77f05cda5daace` (`9a53a30`), branch `main`.
+- Follow-up commits after the initial implementation: `76b8adb` (correct config initialization), `b3e4751` (Rustfmt import ordering), and `9a53a30` (remove obsolete fixed-tick facing calculation). These resolve the initial CI failures observed on #1247 and #1249.
+- GitHub Actions Rust CI #1251 succeeded on all three jobs: Ubuntu workspace validation, Windows workspace validation, and Mesa lavapipe GPU pixel regressions ([run](https://github.com/vivobook244/zyne-engine/actions/runs/48508099801)). The workflow completed with conclusion `success` for head `9a53a30`.
+- User-local validation against this head and physical-GPU showcase review remain pending. Do not mark Phase 7.6.4 accepted yet.
+- **Status: IMPLEMENTATION + GITHUB CI GREEN; LOCAL VALIDATION AND VISUAL ACCEPTANCE PENDING.** Next: user pulls `main` with `git pull --ff-only`, runs the established local gates, then tests jump/fall speed and smooth direction changes in the showcase. Tune only from observed results.
