@@ -79,6 +79,9 @@ pub fn apply_character_animation_state(
     // intentionally preserve an explicit pause from the owning application.
     if state_changed || needs_switch {
         animations
+            .set_looping(entity_id, target_state != CharacterAnimationState::Fall)
+            .map_err(CharacterAnimationIntegrationError::Animation)?;
+        animations
             .play(entity_id)
             .map_err(CharacterAnimationIntegrationError::Animation)?;
     }
@@ -238,6 +241,46 @@ mod tests {
             animations.get(entity).unwrap().playback().time_seconds(),
             0.0
         );
+    }
+
+    #[test]
+    fn jump_and_locomotion_loop_while_fall_is_a_one_shot() {
+        let asset = asset_with_valid_clips();
+        let entity = SceneEntityId::new();
+        let (mut states, mut animations, mut poses) = register(entity, &asset);
+
+        apply_character_animation_state(
+            &mut states,
+            &mut animations,
+            &mut poses,
+            entity,
+            &asset,
+            movement(0.0, true, 0.0),
+        )
+        .unwrap();
+        assert!(animations.get(entity).unwrap().playback().is_looping());
+
+        apply_character_animation_state(
+            &mut states,
+            &mut animations,
+            &mut poses,
+            entity,
+            &asset,
+            movement(0.0, false, 2.0),
+        )
+        .unwrap();
+        assert!(animations.get(entity).unwrap().playback().is_looping());
+
+        apply_character_animation_state(
+            &mut states,
+            &mut animations,
+            &mut poses,
+            entity,
+            &asset,
+            movement(0.0, false, -1.0),
+        )
+        .unwrap();
+        assert!(!animations.get(entity).unwrap().playback().is_looping());
     }
 
     #[test]
