@@ -295,10 +295,24 @@ fn validate_frame(frame: CharacterMovementFrame<'_>) -> Result<(), CharacterMove
 fn movement_direction(frame: CharacterMovementFrame<'_>) -> [f32; 3] {
     let forward = horizontal_unit(frame.forward).expect("frame basis was validated");
     let right = horizontal_unit(frame.right).expect("frame basis was validated");
-    let forward_input = f32::from(frame.input.is_key_pressed(KeyCode::W))
-        - f32::from(frame.input.is_key_pressed(KeyCode::S));
-    let right_input = f32::from(frame.input.is_key_pressed(KeyCode::D))
-        - f32::from(frame.input.is_key_pressed(KeyCode::A));
+    let forward_input = (if frame.input.is_key_pressed(KeyCode::W) {
+        1.0
+    } else {
+        0.0
+    }) - (if frame.input.is_key_pressed(KeyCode::S) {
+        1.0
+    } else {
+        0.0
+    });
+    let right_input = (if frame.input.is_key_pressed(KeyCode::D) {
+        1.0
+    } else {
+        0.0
+    }) - (if frame.input.is_key_pressed(KeyCode::A) {
+        1.0
+    } else {
+        0.0
+    });
     let mut direction = [
         forward[0] * forward_input + right[0] * right_input,
         0.0,
