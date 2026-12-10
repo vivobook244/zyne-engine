@@ -263,4 +263,4 @@ The combined runtime now exposes its own `PhysicsWorld` to the fixed-update scen
 
 A new `controllable_character_showcase` example composes the existing movement, camera, physics, animation-state, imported-model, and rendering APIs. Its arena and solid obstacle meshes are generated in code. The example requires the EvonX Knight CC0 rigged GLB with the five named clips and fails fast if a required clip is absent or ambiguous. The repository contains a setup script and asset-source/license note; the binary itself is not committed.
 
-Implementation code head: `79e0e70`. Documentation/asset notes follow in the Phase 7.6 tracker. No CI run has been confirmed for these commits, and no user-local validation or physical-GPU review is claimed. Phase 7.6.4 remains open.
+Implementation code head: `77abbce`. Documentation/asset notes follow in the Phase 7.6 tracker. No CI run has been confirmed for these commits, and no user-local validation or physical-GPU review is claimed. Phase 7.6.4 remains open.
