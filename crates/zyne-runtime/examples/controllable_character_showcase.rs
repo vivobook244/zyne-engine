@@ -241,6 +241,7 @@ fn main() -> ZyneResult<()> {
         .run_scene_with_controllable_characters(build_engine()?)
 }
 
+#[allow(clippy::too_many_lines)] // Keep the runnable scene and resource wiring together for auditability.
 fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
     let character_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../assets/showcase/controllable-character/evonx-knight-rigged.glb");
@@ -567,10 +568,10 @@ fn requested_direction(
     forward: [f32; 3],
     right: [f32; 3],
 ) -> Option<[f32; 3]> {
-    let forward_input = if input.is_key_pressed(KeyCode::W) { 1.0 } else { 0.0 }
-        - if input.is_key_pressed(KeyCode::S) { 1.0 } else { 0.0 };
-    let right_input = if input.is_key_pressed(KeyCode::D) { 1.0 } else { 0.0 }
-        - if input.is_key_pressed(KeyCode::A) { 1.0 } else { 0.0 };
+    let forward_input = (if input.is_key_pressed(KeyCode::W) { 1.0 } else { 0.0 })
+        - (if input.is_key_pressed(KeyCode::S) { 1.0 } else { 0.0 });
+    let right_input = (if input.is_key_pressed(KeyCode::D) { 1.0 } else { 0.0 })
+        - (if input.is_key_pressed(KeyCode::A) { 1.0 } else { 0.0 });
     let mut direction = [
         forward[0] * forward_input + right[0] * right_input,
         0.0,
@@ -686,6 +687,7 @@ fn environment_asset() -> ImportedAsset {
     }
 }
 
+#[allow(clippy::too_many_arguments)] // This helper binds one scene instance to one imported arena node.
 fn bind_environment_node(
     scene: &mut Scene,
     entity: SceneEntityId,
