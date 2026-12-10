@@ -160,11 +160,11 @@ The user confirmed the latest local workspace validation passed and visually acc
 
 ## 7.6.5 — Regression audit (2026-12-10)
 
-The first regression expansion adds controller-level coverage for:
+The first regression expansion is implemented at `b540859c0f7ef44022b7ca1912e5563b2c46f410` (`b540859`). Formatting-only follow-ups (`20b3ced`, `1ebcf60`, `4aa8d1f`) corrected the initial Rustfmt failures. Controller-level coverage now includes:
 - Configured walk and run speeds, including actual scene displacement.
 - A complete jump, collision-grounded landing, key release, and subsequent re-jump.
 - Solid-wall blocking and diagonal movement sliding along the wall.
 - Independent grounded/jump state for two controllers in one scene.
 - Safe rejection of updates targeting a despawned character without mutating controller state.
 
-Existing tests continue to cover normalized diagonal movement, edge-triggered jump while held, gravity ascent/descent, invalid configuration, and invalid delta rollback. The remaining audit work is to run CI, validate locally on the user's machine, and review combined runtime ordering/failure coverage before accepting 7.6.5.
+Existing tests continue to cover normalized diagonal movement, edge-triggered jump while held, gravity ascent/descent, invalid configuration, and invalid delta rollback. GitHub Actions run #1261 has passed Ubuntu and Windows workspace validation, including strict Clippy, workspace tests, workspace check, and runtime smoke validation. The Mesa lavapipe GPU regression job is still running. User-local validation and combined runtime ordering/failure coverage remain pending; do not accept 7.6.5 yet.
