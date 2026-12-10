@@ -589,12 +589,7 @@ mod tests {
                 &mut scene,
                 &physics,
                 player,
-                CharacterMovementFrame::new(
-                    &walk_input,
-                    [0.0, 0.0, -1.0],
-                    [1.0, 0.0, 0.0],
-                    0.1,
-                ),
+                CharacterMovementFrame::new(&walk_input, [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], 0.1),
             )
             .unwrap();
         let after_walk = scene.entity_transform(player).unwrap().translation();
@@ -610,12 +605,7 @@ mod tests {
                 &mut scene,
                 &physics,
                 player,
-                CharacterMovementFrame::new(
-                    &run_input,
-                    [0.0, 0.0, -1.0],
-                    [1.0, 0.0, 0.0],
-                    0.1,
-                ),
+                CharacterMovementFrame::new(&run_input, [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], 0.1),
             )
             .unwrap();
         let after_run = scene.entity_transform(player).unwrap().translation();
@@ -637,12 +627,7 @@ mod tests {
                 &mut scene,
                 &physics,
                 player,
-                CharacterMovementFrame::new(
-                    &input,
-                    basis_forward,
-                    basis_right,
-                    0.016,
-                ),
+                CharacterMovementFrame::new(&input, basis_forward, basis_right, 0.016),
             )
             .unwrap();
         assert!(grounded.grounded);
@@ -653,12 +638,7 @@ mod tests {
                 &mut scene,
                 &physics,
                 player,
-                CharacterMovementFrame::new(
-                    &input,
-                    basis_forward,
-                    basis_right,
-                    0.016,
-                ),
+                CharacterMovementFrame::new(&input, basis_forward, basis_right, 0.016),
             )
             .unwrap();
         assert!(launched.jump_requested);
@@ -671,12 +651,7 @@ mod tests {
                     &mut scene,
                     &physics,
                     player,
-                    CharacterMovementFrame::new(
-                        &input,
-                        basis_forward,
-                        basis_right,
-                        0.016,
-                    ),
+                    CharacterMovementFrame::new(&input, basis_forward, basis_right, 0.016),
                 )
                 .unwrap();
             if snapshot.grounded {
@@ -771,12 +746,7 @@ mod tests {
                 &mut scene,
                 &physics,
                 player,
-                CharacterMovementFrame::new(
-                    &forward_input,
-                    [0.0, 0.0, -1.0],
-                    [1.0, 0.0, 0.0],
-                    0.2,
-                ),
+                CharacterMovementFrame::new(&forward_input, [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], 0.2),
             )
             .unwrap();
         let blocked_position = scene.entity_transform(player).unwrap().translation();
@@ -899,12 +869,7 @@ mod tests {
                 &mut scene,
                 &physics,
                 player,
-                CharacterMovementFrame::new(
-                    &idle,
-                    [0.0, 0.0, -1.0],
-                    [1.0, 0.0, 0.0],
-                    0.016,
-                ),
+                CharacterMovementFrame::new(&idle, [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], 0.016,),
             )
             .unwrap();
         assert!(initial.grounded);
