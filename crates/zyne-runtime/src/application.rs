@@ -212,7 +212,7 @@ impl Application {
         let mut physics = PhysicsWorld::new();
         let fixed_update_hook: SceneFixedUpdateHook<E> =
             Box::new(move |engine, context, fixed_delta_seconds, input| {
-                engine.on_fixed_update_with_scene(context, fixed_delta_seconds, input)?;
+                engine.on_fixed_update_with_scene_and_physics(context, fixed_delta_seconds, input, &physics)?;
                 let events = physics
                     .step(engine.scene())
                     .map_err(|error| ZyneError::Subsystem(error.to_string()))?;
@@ -413,7 +413,7 @@ impl Application {
         let mut physics = PhysicsWorld::new();
         let fixed_update_hook: SceneFixedUpdateHook<E> =
             Box::new(move |engine, context, fixed_delta_seconds, input| {
-                engine.on_fixed_update_with_scene(context, fixed_delta_seconds, input)?;
+                engine.on_fixed_update_with_scene_and_physics(context, fixed_delta_seconds, input, &physics)?;
                 let events = physics
                     .step(engine.scene_mut())
                     .map_err(|error| ZyneError::Subsystem(error.to_string()))?;
