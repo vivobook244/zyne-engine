@@ -1203,5 +1203,4 @@ mod tests {
         assert!(matches!(result, Err(ZyneError::Subsystem(_))));
         assert_eq!(*callbacks.borrow(), ["character-animation"]);
     }
-
 }
