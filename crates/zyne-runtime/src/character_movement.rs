@@ -723,7 +723,7 @@ mod tests {
                     &mut scene,
                     &physics,
                     player,
-                    CharacterMovementFrame::new(&idle, [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], 0.016),
+                    CharacterMovementFrame::new(&idle, [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], 0.016,),
                 )
                 .unwrap()
                 .grounded
@@ -802,12 +802,7 @@ mod tests {
                     &mut scene,
                     &physics,
                     second_player,
-                    CharacterMovementFrame::new(
-                        &idle,
-                        basis_forward,
-                        basis_right,
-                        0.016,
-                    ),
+                    CharacterMovementFrame::new(&idle, basis_forward, basis_right, 0.016,),
                 )
                 .unwrap()
                 .grounded
@@ -849,7 +844,7 @@ mod tests {
                 &mut scene,
                 &physics,
                 player,
-                CharacterMovementFrame::new(&idle, [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], 0.016,),
+                CharacterMovementFrame::new(&idle, [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], 0.016),
             )
             .unwrap();
         assert!(initial.grounded);
