@@ -432,8 +432,8 @@ impl PhysicsWorld {
                     let overlaps_on_other_axes = (0..3)
                         .filter(|other_axis| *other_axis != axis)
                         .all(|other_axis| {
-                            current_bounds.min()[other_axis] <= obstacle.max()[other_axis]
-                                && current_bounds.max()[other_axis] >= obstacle.min()[other_axis]
+                            current_bounds.min()[other_axis] < obstacle.max()[other_axis]
+                                && current_bounds.max()[other_axis] > obstacle.min()[other_axis]
                         });
                     if !overlaps_on_other_axes {
                         continue;
