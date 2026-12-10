@@ -40,7 +40,10 @@ pub enum ImportedModelPoseError {
     /// The blend weight is outside the inclusive zero-to-one range.
     InvalidBlendWeight,
     /// Source and target poses contain different node counts.
-    BlendNodeCountMismatch { source_count: usize, target_count: usize },
+    BlendNodeCountMismatch {
+        source_count: usize,
+        target_count: usize,
+    },
 }
 
 impl fmt::Display for ImportedModelPoseError {
@@ -167,11 +170,7 @@ impl ImportedModelPose {
     ///
     /// Returns an error for an invalid blend weight, mismatched node counts, or
     /// a changed node matrix that cannot be represented as a shear-free TRS pose.
-    pub fn blend_toward(
-        &self,
-        target: &Self,
-        weight: f32,
-    ) -> Result<Self, ImportedModelPoseError> {
+    pub fn blend_toward(&self, target: &Self, weight: f32) -> Result<Self, ImportedModelPoseError> {
         if !weight.is_finite() || !(0.0..=1.0).contains(&weight) {
             return Err(ImportedModelPoseError::InvalidBlendWeight);
         }
@@ -406,19 +405,20 @@ fn slerp_quaternion(source: [f32; 4], target: [f32; 4], weight: f32) -> [f32; 4]
         dot = -dot;
     }
     if dot > 0.9995 {
-        let blended = std::array::from_fn(|axis| {
-            source[axis] + (destination[axis] - source[axis]) * weight
-        });
-        let length = blended.iter().map(|value| value * value).sum::<f32>().sqrt();
+        let blended =
+            std::array::from_fn(|axis| source[axis] + (destination[axis] - source[axis]) * weight);
+        let length = blended
+            .iter()
+            .map(|value| value * value)
+            .sum::<f32>()
+            .sqrt();
         return blended.map(|value| value / length);
     }
     let angle = dot.clamp(-1.0, 1.0).acos();
     let sine = angle.sin();
     let source_weight = ((1.0 - weight) * angle).sin() / sine;
     let target_weight = (weight * angle).sin() / sine;
-    std::array::from_fn(|axis| {
-        source[axis] * source_weight + destination[axis] * target_weight
-    })
+    std::array::from_fn(|axis| source[axis] * source_weight + destination[axis] * target_weight)
 }
 
 fn matrix_to_transform(
