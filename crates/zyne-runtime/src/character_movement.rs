@@ -674,12 +674,7 @@ mod tests {
                 &mut scene,
                 &physics,
                 player,
-                CharacterMovementFrame::new(
-                    &input,
-                    basis_forward,
-                    basis_right,
-                    0.016,
-                ),
+                CharacterMovementFrame::new(&input, basis_forward, basis_right, 0.016),
             )
             .unwrap();
 
@@ -728,12 +723,7 @@ mod tests {
                     &mut scene,
                     &physics,
                     player,
-                    CharacterMovementFrame::new(
-                        &idle,
-                        [0.0, 0.0, -1.0],
-                        [1.0, 0.0, 0.0],
-                        0.016,
-                    ),
+                    CharacterMovementFrame::new(&idle, [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], 0.016),
                 )
                 .unwrap()
                 .grounded
@@ -762,12 +752,7 @@ mod tests {
                 &mut scene,
                 &physics,
                 player,
-                CharacterMovementFrame::new(
-                    &diagonal_input,
-                    [0.0, 0.0, -1.0],
-                    [1.0, 0.0, 0.0],
-                    0.1,
-                ),
+                CharacterMovementFrame::new(&diagonal_input, [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], 0.1),
             )
             .unwrap();
         let after_slide = scene.entity_transform(player).unwrap().translation();
@@ -806,12 +791,7 @@ mod tests {
                     &mut scene,
                     &physics,
                     first_player,
-                    CharacterMovementFrame::new(
-                        &idle,
-                        basis_forward,
-                        basis_right,
-                        0.016,
-                    ),
+                    CharacterMovementFrame::new(&idle, basis_forward, basis_right, 0.016,),
                 )
                 .unwrap()
                 .grounded
