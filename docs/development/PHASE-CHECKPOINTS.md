@@ -1,6 +1,6 @@
 # ZYNE Engine — Phase Checkpoints
 
-**Checkpoint date:** 2026-12-09  
+**Checkpoint date:** 2026-12-10  
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
 **Phase 5 closure record:** `32377d75d2def777a9c64882ce354cb4d317b10d` — Phase 5 visual acceptance and lighting/shadow regression closure.  
@@ -28,7 +28,7 @@ This file is the compact historical index for tracing project progress across ev
 | 4 | Asset & Resource Pipeline | **PARTIAL — 4.1–4.4 complete; 4.5 partial** | [Phase 4 tracker](PHASE-4-ASSETS-RESOURCES.md) | 4.4 validation is recorded complete from user-reported local gates and CI #827. 4.5 persistence and most registry/cache resolution exist; explicit missing-mesh-reference reporting remains open. |
 | 5 | Materials, Lighting & Environment | **COMPLETED — 2026-12-01** | [Phase 5.5.1 HDR](PHASE-5-5-1-HDR-FOUNDATION.md), [5.5.2 tone mapping](PHASE-5-5-2-TONE-MAPPING.md), [5.5.3 exposure](PHASE-5-5-3-EXPOSURE-CONTROL.md), [5.5.4 material textures](PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md), [lighting/shadow closure](PHASE-5-LIGHTING-SHADOW-REGRESSION.md) | No remaining Phase 5 acceptance item reported open. User confirmed physical-GPU visual review passed for lighting balance, shadow placement/quality, HDR/ACES highlights, and resize stability. |
 | 6 | Physics & Collision | **COMPLETED — 2026-12-02** | [Phase 6 tracker](PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](PHASE-6-COLLISION-HARDENING-AUDIT.md) | Roadmap acceptance (collision and trigger detection) passed CI #826 and user-reported local validation/showcase review. Rigid-body dynamics and other documented non-goals remain deferred. |
-| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1–7.5 accepted; 7.6 active** | [Phase 7 architecture audit](PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.5 tracker](PHASE-7-5-CHARACTER-ANIMATION-STATE-MACHINE.md); [Phase 7.6 tracker](PHASE-7-6-CONTROLLABLE-CHARACTER-SHOWCASE.md) | Phase 7.6 architecture/acceptance contract recorded at baseline `15b405d`. 7.6.1 movement, 7.6.2 follow camera, and 7.6.3 combined runtime are accepted. 7.6.4 showcase implementation is in progress at `e0d21da`; it includes the combined physics-world callback, five-clip mapping, generated obstacle arena, CC0 character setup script, and example. CI, local validation, and physical-GPU visual acceptance remain pending; 7.6.5 regression/acceptance follows. |
+| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1–7.6 accepted; 7.7 active** | [Phase 7 architecture audit](PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.5 tracker](PHASE-7-5-CHARACTER-ANIMATION-STATE-MACHINE.md); [Phase 7.6 tracker](PHASE-7-6-CONTROLLABLE-CHARACTER-SHOWCASE.md); [Phase 7.7 tracker](PHASE-7-7-CONTROLLABLE-CHARACTER-POLISH.md) | 7.6.1–7.6.5 regression/acceptance is recorded complete at `db591dd` with CI #1267 and user-confirmed local validation. Phase 7.7 audit identified an initial-frame jump edge case; fix and spawn-grounded/airborne regressions are implemented at `fd03054`, with CI #1272 green on Ubuntu, Windows, and Mesa lavapipe. Local validation of the 7.7 code head is the next gate; further showcase/API audit follows. |
 | 8 | Camera & Gameplay Framework | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 9 | Audio & Visual Effects | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 10 | ZYNE Studio | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
@@ -473,3 +473,24 @@ Detailed tracker: [Phase 7.4 — GPU Skeletal Skinning](PHASE-7-4-GPU-SKELETAL-S
 - Implementation: `6ece4973615dcfdb4c16833bf6cb8506f9250655`; Clippy/type correction: `70e1cd717c64e5f645685098b5b924fa286555f8`.
 - GitHub Actions #1267: Ubuntu workspace validation passed, including fmt, strict Clippy, tests, workspace check, and runtime smoke. Windows and Mesa lavapipe GPU regression jobs remain in progress.
 - **Status: 7.6.5 IN PROGRESS.** Wait for all CI jobs to pass before asking the user to pull and run local validation.
+
+
+## Phase 7.6 — Controllable Character Showcase: ACCEPTED (2026-12-10)
+
+- Final regression/code documentation head before Phase 7.7: `db591dd50db7ae61ed5f1cb7eacbac6603322275`.
+- 7.6.1 movement controller, 7.6.2 third-person follow camera, 7.6.3 combined physics/animation runtime, 7.6.4 showcase and movement-feel corrections, and 7.6.5 controller/runtime regression expansion are accepted.
+- CI #1267 succeeded on Ubuntu, Windows, and Mesa lavapipe GPU pixel regressions ([run](https://github.com/vivobook244/zyne-engine/actions/runs/48517382328)).
+- User-confirmed local gates passed after pulling `db591dd`: `cargo fmt --all -- --check`, strict locked workspace Clippy, locked workspace tests (439 passed, 0 failed, 3 ignored), locked workspace check, and `git diff --check`.
+- The local workspace retained unrelated/pre-existing user changes to `Cargo.lock` and untracked `assets/showcase/controllable-character/vuena-knight.glb`; these were not staged, modified, or discarded.
+- The user confirmed the showcase was safe/working after the local acceptance checks. Existing CI Mesa GPU pixel regressions also passed.
+- **Phase 7.6 ACCEPTED.** This closes the controllable-character showcase scope; general character-controller features such as slopes, step climbing, moving platforms, root motion, and networking remain explicit non-goals.
+
+## Phase 7.7 — Controllable Character Showcase Polish & Architecture Audit (2026-12-10)
+
+- Detailed tracker: [Phase 7.7 — Controllable Character Showcase Polish & Architecture Audit](PHASE-7-7-CONTROLLABLE-CHARACTER-POLISH.md).
+- Audit found that a newly constructed `CharacterMovementController` had no grounded history until its first movement update. A Space edge arriving on that first update could therefore be ignored even when the character spawned on a solid floor.
+- Initial fix at `7c19801`, with Rustfmt corrections at `80e550e` and final `fd03054317d9a91da36b24a98c9f95dfad48531f` (`fd03054`): probe ground contact before consuming the initial jump edge when the controller has no grounded history and zero vertical velocity.
+- Added regressions for jumping on the first update when spawned grounded and rejecting the first-update jump when spawned airborne.
+- CI #1272: **SUCCESS** on Ubuntu workspace validation, Windows workspace validation, and Mesa lavapipe GPU pixel regressions ([run](https://github.com/vivobook244/zyne-engine/actions/runs/48523172390)).
+- User-local validation of `fd03054` is pending. Do not mark 7.7.1 accepted until the user pulls this exact code/docs head and runs all five local gates.
+- **Status: INITIAL FIX IMPLEMENTED; CI GREEN; LOCAL VALIDATION PENDING.** Next: user pulls `main`, validates locally, then continue the showcase/API architecture audit from observed source and test coverage.
