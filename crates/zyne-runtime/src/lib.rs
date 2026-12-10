@@ -44,6 +44,7 @@ pub use character_animation_state_registry::{
 };
 pub use character_movement::{
     CharacterMovementConfig, CharacterMovementController, CharacterMovementError,
+    CharacterMovementFrame,
 };
 pub use event_queue::EventQueue;
 pub use imported_model_animation::{
