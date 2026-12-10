@@ -236,11 +236,29 @@ impl CharacterMovementController {
             0.0,
             direction[2] * speed * frame.delta_seconds,
         ];
-        let jump_requested = self.grounded && frame.input.just_key_pressed(KeyCode::Space);
+        // A newly created controller has no grounded history yet. Probe before
+        // consuming the first jump edge so a jump pressed on the spawn frame
+        // is not lost when the character already stands on a solid surface.
+        let grounded_for_jump = if self.grounded {
+            true
+        } else if self.vertical_velocity == 0.0 {
+            let probe = physics
+                .resolve_kinematic_motion(
+                    scene,
+                    entity_id,
+                    [0.0, -self.config.ground_probe_distance, 0.0],
+                )
+                .map_err(CharacterMovementError::Physics)?;
+            probe[1] > -self.config.ground_probe_distance + 1.0e-6
+        } else {
+            false
+        };
+        let jump_requested =
+            grounded_for_jump && frame.input.just_key_pressed(KeyCode::Space);
         let mut next_velocity = vertical_velocity(
             self.config,
             self.vertical_velocity,
-            self.grounded,
+            grounded_for_jump,
             jump_requested,
             frame.delta_seconds,
         )?;
@@ -518,6 +536,65 @@ mod tests {
             config.with_fall_gravity_multiplier(f32::INFINITY),
             Err(CharacterMovementError::InvalidConfiguration)
         );
+    }
+
+    #[test]
+    fn jump_on_first_update_works_when_character_spawns_grounded() {
+        let (mut scene, player) = setup();
+        let mut input = InputState::new();
+        press(&mut input, KeyCode::Space);
+        let mut controller = CharacterMovementController::new();
+
+        let snapshot = controller
+            .update(
+                &mut scene,
+                &PhysicsWorld::new(),
+                player,
+                CharacterMovementFrame::new(
+                    &input,
+                    [0.0, 0.0, -1.0],
+                    [1.0, 0.0, 0.0],
+                    0.016,
+                ),
+            )
+            .unwrap();
+
+        assert!(snapshot.jump_requested);
+        assert!(snapshot.vertical_velocity > 0.0);
+        assert!(!snapshot.grounded);
+    }
+
+    #[test]
+    fn first_update_does_not_allow_jump_when_character_spawns_airborne() {
+        let (mut scene, player) = setup();
+        let airborne = Transform3d::new(
+            [0.0, 1.5, 0.0],
+            [0.0, 0.0, 0.0, 1.0],
+            [1.0; 3],
+        )
+        .unwrap();
+        assert!(scene.set_entity_transform(player, airborne));
+        let mut input = InputState::new();
+        press(&mut input, KeyCode::Space);
+        let mut controller = CharacterMovementController::new();
+
+        let snapshot = controller
+            .update(
+                &mut scene,
+                &PhysicsWorld::new(),
+                player,
+                CharacterMovementFrame::new(
+                    &input,
+                    [0.0, 0.0, -1.0],
+                    [1.0, 0.0, 0.0],
+                    0.016,
+                ),
+            )
+            .unwrap();
+
+        assert!(!snapshot.jump_requested);
+        assert!(!snapshot.grounded);
+        assert!(snapshot.vertical_velocity < 0.0);
     }
 
     #[test]
