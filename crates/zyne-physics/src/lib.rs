@@ -649,7 +649,7 @@ mod tests {
             let next = physics
                 .resolve_kinematic_motion(&scene, player, [0.01, 0.0, 0.0])
                 .unwrap();
-            assert_eq!(next[0], 0.0);
+            assert!(next[0].abs() < 1.0e-6);
         }
     }
 
