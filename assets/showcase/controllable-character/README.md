@@ -1,15 +1,15 @@
 # Controllable Character Showcase Asset
 
-The runnable showcase uses the **EvonX Knight rigged character**.
+The runnable showcase uses the **Vuena Knight rigged character**.
 
-- Source: https://evonx.ai/free-game-assets/rigged-3d-characters
+- Source: https://github.com/Vuena/free-low-poly-characters-cc0
 - License: CC0 1.0 (public-domain dedication; commercial use permitted)
 - Asset format: GLB / glTF 2.0
-- Rig: 24-bone humanoid skeleton
-- Required clips: `Idle`, `Walk`, `Run`, `Jump`, and `Fall down`
-- Expected local filename: `evonx-knight-rigged.glb`
+- Rig: 22-bone humanoid skeleton
+- Required clips: `idle`, `walk`, `run`, `jump`, and `fall`
+- Expected local filename: `vuena-knight.glb`
 
-The asset is intentionally not committed as a binary. Download it automatically from the source page's published model path:
+The asset is intentionally not committed as a binary. Download the verified GLB directly from the creator's public CC0 repository:
 
 ```bash
 bash scripts/download_controllable_character_asset.sh
