@@ -76,7 +76,6 @@ impl ControllableCharacterShowcase {
     ) -> ZyneResult<()> {
         let forward = self.camera.movement_forward();
         let right = self.camera.movement_right();
-        let direction = requested_direction(input, forward, right);
         let snapshot = self
             .movement
             .update(
