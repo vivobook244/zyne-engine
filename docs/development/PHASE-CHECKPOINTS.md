@@ -433,3 +433,15 @@ Detailed tracker: [Phase 7.4 — GPU Skeletal Skinning](PHASE-7-4-GPU-SKELETAL-S
 - Selected Vuena Knight from `Vuena/free-low-poly-characters-cc0` (CC0 1.0), with the required `idle`, `walk`, `run`, `jump`, and `fall` clips and a 22-bone Mixamo-named skeleton. The setup script downloads the exact public raw GLB file and checks its signature; the binary is not checked in.
 - User-reported local validation: workspace tests and `cargo check` passed; `cargo fmt` found one formatting difference and Clippy found one redundant closure. Both are fixed at `8dbfc4a`. The first EvonX URL returned 404; the script now points to the verified Vuena repository asset at `fbc200b`. CI #1232 is running. Latest-head local validation and physical-GPU visual acceptance are pending.
 - **Status: 7.6.4 IN PROGRESS / NOT ACCEPTED.** Next: verify asset download and imported clip names, obtain green CI, have the user run all local gates, then visually review movement, collisions, five animation states, camera, resize, and focus loss.
+
+
+
+## Phase 7.6 — Character movement feel checkpoint (2026-12-10)
+
+- Implementation commit: `c7ba7dbfdc481891e986fe726a71134715c7fedd` — [fall gravity and variable-frame character turning](https://github.com/vivobook244/zyne-engine/commit/c7ba7dbfdc481891e986fe726a71134715c7fedd).
+- `CharacterMovementConfig` now supports a validated `fall_gravity_multiplier`, defaulting to `2.0`. Gravity remains normal while ascending and is multiplied during descent; the jump impulse and apex height behavior are otherwise unchanged.
+- Controllable showcase facing is now updated from the variable-frame callback after camera input, rather than the fixed-tick movement callback. Shortest-angle exponential smoothing is retained, but now advances at render-frame cadence.
+- Added CPU regressions for ascent/descent gravity values and invalid fall multiplier values.
+- GitHub Actions Rust CI #1247 was queued for the implementation commit when this checkpoint was recorded. Do not treat it as validated until the workflow succeeds on Ubuntu, Windows, and Mesa lavapipe GPU regressions.
+- User-local validation and physical-GPU showcase review are pending. The user explicitly follows the sequence: GitHub CI green first, then pull to the local PC, then run local validation as the final gate.
+- **Status: IMPLEMENTED; CI AND LOCAL VALIDATION PENDING.** Next: wait for CI; if green, user pulls `main` and runs the established local gates, then re-evaluates fall speed and turning smoothness in the showcase. Tune the multiplier/turn response only from observed results.

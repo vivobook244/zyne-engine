@@ -126,3 +126,14 @@ A runtime integration gap was closed to let the movement callback borrow the sam
 Character state transitions now set explicit playback loop modes: Idle/Walk/Run/Jump loop, while Fall is a one-shot. A regression test covers those mode changes.
 
 **Validation state:** the user reported workspace tests and `cargo check` pass (graphics 69 passed / 2 ignored; runtime 162 passed; all other suites and doctests passed), but local `cargo fmt` found one remaining formatting change and Clippy found one redundant closure. Both are corrected in `8dbfc4a`. The first asset URL returned HTTP 404; the setup now uses the verified raw GitHub path for Vuena Knight (`fbc200b`). CI #1232 is running. User-local validation against these latest commits and physical-GPU visual review are still pending. Do not mark 7.6.4 complete until the five clip names are confirmed by the actual imported asset, all workspace gates pass, and the user reviews movement, collisions, animation, camera, resize, and focus-loss behavior.
+
+
+
+## 7.6.4 — Movement-feel follow-up (2026-12-10)
+
+- Implementation commit: `c7ba7dbfdc481891e986fe726a71134715c7fedd`.
+- Falling acceleration now uses a configurable `fall_gravity_multiplier` (default `2.0`), applied only when vertical velocity is non-positive. Ascending gravity and jump impulse remain unchanged.
+- Character facing updates in the variable-frame `on_update_with_input` callback, after camera input is processed. The fixed-tick callback remains responsible for movement, collision, and movement snapshots; rotation no longer advances only at the fixed physics cadence.
+- Added regression tests for distinct ascent/descent acceleration and rejection of invalid multiplier values.
+- CI #1247 was queued at checkpoint time. User-local validation and physical-GPU review are pending; do not mark Phase 7.6.4 accepted from implementation presence alone.
+- Next: verify green CI, then user pulls the exact head and runs local formatting, strict Clippy, workspace tests/check, and diff check. Re-test the showcase jump/fall and continuous direction changes before adjusting tuning values or closing 7.6.4.
