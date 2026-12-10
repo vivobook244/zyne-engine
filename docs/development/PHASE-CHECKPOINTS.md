@@ -462,5 +462,6 @@ Detailed tracker: [Phase 7.4 — GPU Skeletal Skinning](PHASE-7-4-GPU-SKELETAL-S
 - User physically tested the controllable-character showcase and confirmed jump/fall and direction-change turning now feel smooth. **Phase 7.6.4 is accepted.**
 - CI #1253 succeeded on Ubuntu, Windows, and Mesa lavapipe GPU pixel regression jobs for the corresponding documentation/code head.
 - Regression audit 7.6.5 adds controller-level tests for walk/run displacement, jump/landing/re-jump, wall blocking/sliding, independent controllers, and safe behavior after character despawn.
-- **Current audit code commit:** `5655f3387c332b4f7cc8a0b4a55d1d76ece2d7ad` (`test(character): cover movement controller regressions`). CI and user-local validation for this new test commit are pending; do not treat 7.6.5 as accepted.
+- **Current audit code head:** `b540859c0f7ef44022b7ca1912e5563b2c46f410` (`b540859`); formatting follow-ups: `20b3ced`, `1ebcf60`, `4aa8d1f`, and `b540859`.
+- GitHub Actions #1261: Ubuntu and Windows workspace validation passed, including Clippy, tests, workspace check, and runtime smoke. Mesa lavapipe GPU pixel regressions are still in progress. User-local validation remains pending; do not treat 7.6.5 as accepted.
 - Next: wait for CI on the regression commit, then user pulls `main` and runs the established local gates. Continue with combined runtime ordering/failure coverage only after this test batch is green.
