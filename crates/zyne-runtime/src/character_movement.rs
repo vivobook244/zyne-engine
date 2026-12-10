@@ -685,12 +685,7 @@ mod tests {
                 &mut scene,
                 &physics,
                 player,
-                CharacterMovementFrame::new(
-                    &input,
-                    basis_forward,
-                    basis_right,
-                    0.016,
-                ),
+                CharacterMovementFrame::new(&input, basis_forward, basis_right, 0.016),
             )
             .unwrap();
         assert!(relaunched.jump_requested);
@@ -752,7 +747,12 @@ mod tests {
                 &mut scene,
                 &physics,
                 player,
-                CharacterMovementFrame::new(&diagonal_input, [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], 0.1),
+                CharacterMovementFrame::new(
+                    &diagonal_input,
+                    [0.0, 0.0, -1.0],
+                    [1.0, 0.0, 0.0],
+                    0.1,
+                ),
             )
             .unwrap();
         let after_slide = scene.entity_transform(player).unwrap().translation();
