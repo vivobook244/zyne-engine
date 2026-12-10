@@ -96,7 +96,6 @@ impl Default for CharacterMovementConfig {
     }
 }
 
-
 /// Per-tick input and camera basis supplied to a character movement update.
 #[derive(Clone, Copy, Debug)]
 pub struct CharacterMovementFrame<'a> {
@@ -248,8 +247,8 @@ impl CharacterMovementController {
                 return Err(CharacterMovementError::Physics(error));
             }
         };
-        let grounded = probe[1] > -self.config.ground_probe_distance + 1.0e-6
-            && next_velocity <= 0.0;
+        let grounded =
+            probe[1] > -self.config.ground_probe_distance + 1.0e-6 && next_velocity <= 0.0;
         if grounded {
             next_velocity = 0.0;
         }
@@ -257,8 +256,7 @@ impl CharacterMovementController {
         self.vertical_velocity = next_velocity;
         self.grounded = grounded;
         let horizontal_speed =
-            (resolved[0] * resolved[0] + resolved[2] * resolved[2]).sqrt()
-                / frame.delta_seconds;
+            (resolved[0] * resolved[0] + resolved[2] * resolved[2]).sqrt() / frame.delta_seconds;
         Ok(CharacterMovementSnapshot {
             horizontal_speed,
             grounded,
@@ -273,7 +271,6 @@ impl Default for CharacterMovementController {
         Self::new()
     }
 }
-
 
 fn validate_frame(frame: CharacterMovementFrame<'_>) -> Result<(), CharacterMovementError> {
     if !frame.delta_seconds.is_finite() || frame.delta_seconds <= 0.0 {
@@ -458,12 +455,7 @@ mod tests {
                 &mut scene,
                 &PhysicsWorld::new(),
                 player,
-                CharacterMovementFrame::new(
-                    &input,
-                    [0.0, 0.0, -1.0],
-                    [1.0, 0.0, 0.0],
-                    0.1,
-                ),
+                CharacterMovementFrame::new(&input, [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], 0.1),
             )
             .unwrap();
         assert!((snapshot.horizontal_speed - 2.0).abs() < 1.0e-5);
@@ -480,12 +472,7 @@ mod tests {
                 &mut scene,
                 &physics,
                 player,
-                CharacterMovementFrame::new(
-                    &idle,
-                    [0.0, 0.0, -1.0],
-                    [1.0, 0.0, 0.0],
-                    0.016,
-                ),
+                CharacterMovementFrame::new(&idle, [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], 0.016),
             )
             .unwrap();
         assert!(first.grounded);
@@ -497,12 +484,7 @@ mod tests {
                 &mut scene,
                 &physics,
                 player,
-                CharacterMovementFrame::new(
-                    &jump,
-                    [0.0, 0.0, -1.0],
-                    [1.0, 0.0, 0.0],
-                    0.016,
-                ),
+                CharacterMovementFrame::new(&jump, [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], 0.016),
             )
             .unwrap();
         assert!(launched.jump_requested);
@@ -518,12 +500,7 @@ mod tests {
                 &mut scene,
                 &physics,
                 player,
-                CharacterMovementFrame::new(
-                    &jump,
-                    [0.0, 0.0, -1.0],
-                    [1.0, 0.0, 0.0],
-                    0.016,
-                ),
+                CharacterMovementFrame::new(&jump, [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], 0.016),
             )
             .unwrap();
         assert!(!held.jump_requested);
