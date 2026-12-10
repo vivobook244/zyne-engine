@@ -24,6 +24,7 @@ mod scene_loading;
 mod scene_materials;
 mod scene_physics;
 mod scene_renderer;
+mod third_person_camera;
 
 pub use animation::{AnimationSamplingError, SampledAnimationValue, sample_animation_channel};
 pub use animation_playback::{AnimationPlayback, AnimationPlaybackError};
@@ -31,6 +32,7 @@ pub use animation_pose::{LocalPoseEvaluationError, evaluate_local_pose};
 pub use application::Application;
 pub use application_config::ApplicationConfig;
 pub use camera_controller::OrbitCameraController;
+pub use third_person_camera::{ThirdPersonCameraConfig, ThirdPersonCameraController};
 pub use character_animation_integration::{
     CharacterAnimationIntegrationError, apply_character_animation_state,
 };
