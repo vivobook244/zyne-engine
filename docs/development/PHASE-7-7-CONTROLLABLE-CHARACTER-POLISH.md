@@ -1,6 +1,6 @@
 # Phase 7.7 — Controllable Character Showcase Polish & Architecture Audit
 
-**Status:** IN PROGRESS — 7.7.1–7.7.3 accepted; 7.7.4 input timing implemented and CI-green; local validation pending.  
+**Status:** IN PROGRESS — 7.7.1–7.7.4 accepted; 7.7.5 transactional orbit-camera correction implemented and CI-green; local validation pending.  
 **Branch:** `main`  
 **Started:** 2026-12-10  
 **Prerequisite:** Phase 7.6 accepted at `db591dd50db7ae61ed5f1cb7eacbac6603322275`.
@@ -109,8 +109,8 @@ A newly constructed `CharacterMovementController` starts without grounded histor
 - Rustfmt correction: `492bd21`.
 - Clippy-driven helper extraction: `35190bb` (final code head).
 - GitHub Actions #1286: **SUCCESS** on Ubuntu workspace validation, Windows workspace validation, and Mesa lavapipe GPU pixel regressions ([run](https://github.com/vivobook244/zyne-engine/actions/runs/48702833463)).
-- User-local validation and physical-GPU ground-contact review are pending.
-- **Status: IMPLEMENTED; CI GREEN; LOCAL VALIDATION AND VISUAL REVIEW PENDING.**
+- User-confirmed local validation passed all five gates (446 passed, 0 failed, 3 ignored), and physical-GPU review confirmed the character settles on the box, falls after leaving its edge, and lands on the lower floor.
+- **7.7.3 ACCEPTED.**
 ## 7.7.4 — Input timing and focus-loss semantics
 
 ### Audit finding
@@ -137,19 +137,19 @@ Input reset on window focus loss previously released held keys and mouse buttons
 - Fixed-update catch-up regression: `5eef21a`.
 - Formatting corrections: `efc9dc7` and final `a5cea62`.
 - GitHub Actions Rust CI #1293: **SUCCESS** on Ubuntu workspace validation, Windows workspace validation, and Mesa lavapipe GPU pixel regressions ([run](https://github.com/vivobook244/zyne-engine/actions/runs/48715022146)).
-- User-local validation of the exact code/docs head is pending.
+- User-confirmed local validation at docs/code head `d806420`: all five gates passed (447 passed, 0 failed, 3 ignored); existing `Cargo.lock` and untracked Vuena Knight GLB were preserved.
 
-**Status: IMPLEMENTED; CI GREEN; LOCAL VALIDATION PENDING.**
+**7.7.4 ACCEPTED.**
 
 ## Further audit queue
 
-After 7.7.3 passes CI, local gates, and physical-GPU review, continue with a source-and-test audit before assigning another implementation slice:
+With 7.7.3 and 7.7.4 accepted, continue with a source-and-test audit before assigning another implementation slice:
 
-1. Ground contact semantics — implemented in 7.7.3; await acceptance.
-2. Input timing — implemented in 7.7.4; await local validation.
-3. Camera/character update ordering: camera-relative movement basis, facing smoothing, and frame/fixed-tick responsibilities.
-4. Animation snapshot consistency: movement facts must reflect collision-resolved motion and the correct grounded/jump state.
-5. Public API ergonomics and error contracts: avoid redundant state ownership, ambiguous defaults, or partial mutation on failure.
+1. Ground contact semantics — 7.7.3 accepted.
+2. Input timing — 7.7.4 accepted.
+3. Camera/character update ordering: camera-relative movement basis, facing smoothing, and frame/fixed-tick responsibilities; current showcase samples camera yaw on the preceding variable update for fixed movement, a one-frame timing trade-off not changed in this slice.
+4. Animation snapshot consistency: source audit found movement facts use collision-resolved horizontal displacement and final grounded/jump state; no defect confirmed.
+5. Public API ergonomics and error contracts: 7.7.5 found and fixed non-transactional orbit-camera state mutation on invalid camera construction; broader API audit remains open.
 
 Each finding must include source evidence, an observable failure mode, and a minimal regression proposal. Do not implement speculative abstractions.
 
@@ -170,3 +170,35 @@ Each finding must include source evidence, an observable failure mode, and a min
 ## Current next step
 
 User pulls the CI-green code and documentation commits on `main`, runs the five local gates, and reports the result. Preserve the pre-existing local changes to `Cargo.lock` and the downloaded Vuena Knight asset; do not stage or discard them as part of this phase. After local validation, perform a focused source-and-test audit of camera/character update ordering, animation snapshot consistency, and public API/error contracts before proposing any further implementation.
+
+## 7.7.5 — Runtime consistency audit (initial slice)
+
+### Audit finding
+
+OrbitCameraController::update() previously mutated yaw, pitch, pan target, zoom distance, and cursor history before validating the resulting Camera3d. Extremely large but finite cursor coordinates can overflow when converted to the controller's f32 calculations. In that case, update() returned an error after corrupting controller state.
+
+### Implementation
+
+- Stage all input-driven changes on a cloned controller.
+- Build and validate the candidate camera before committing the staged controller state.
+- On failure, preserve the prior controller state and return the existing CameraError.
+- Keep the public API and valid-input behavior unchanged.
+
+### Regression coverage
+
+- invalid_orbit_drag_preserves_controller_state
+- invalid_pan_preserves_controller_state
+
+### Implementation and CI record
+
+- Initial transactional implementation: c81129b.
+- Rustfmt follow-ups: 3d24d99 and final 2d5634a.
+- GitHub Actions #1298: SUCCESS on Ubuntu workspace validation, Windows workspace validation, and Mesa lavapipe GPU pixel regressions (https://github.com/vivobook244/zyne-engine/actions/runs/48727794575).
+- The first two CI attempts failed only on Rustfmt differences; the final CI-green head is 2d5634adc9c6b30c950c81cdf9c17cd18a3514c4.
+- Local validation of this new head is pending. No physical-GPU visual acceptance is required for this internal error-path correction.
+
+**Status: IMPLEMENTED; CI GREEN; LOCAL VALIDATION PENDING.**
+
+## Current next step
+
+User pulls the CI-green code and documentation commits on main, runs the five local gates, and reports the result. Preserve the pre-existing local Cargo.lock modification and the downloaded Vuena Knight asset; do not stage or discard them. After local validation, continue the remaining audit of camera/character update ordering and broader public API contracts; animation snapshot consistency has not shown a defect in the current source audit.
