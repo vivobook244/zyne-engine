@@ -883,11 +883,24 @@ mod tests {
     }
 
     #[derive(Debug, PartialEq, Eq)]
+    enum FrameKeyObservation {
+        JustPressed,
+        Held,
+        JustReleased,
+        Up,
+    }
+
+    #[derive(Debug, PartialEq, Eq)]
+    enum FixedKeyObservation {
+        JustPressed,
+        JustReleased,
+        Up,
+    }
+
+    #[derive(Debug, PartialEq, Eq)]
     struct InputObservation {
-        just_pressed: bool,
-        held: bool,
-        just_released: bool,
-        fixed_just_pressed: bool,
+        frame: FrameKeyObservation,
+        fixed: FixedKeyObservation,
     }
 
     struct InputRecordingEngine {
@@ -905,12 +918,25 @@ mod tests {
             _fixed_delta_seconds: f32,
             input: &InputState,
         ) -> ZyneResult<()> {
-            self.observations.borrow_mut().push(InputObservation {
-                just_pressed: input.just_key_pressed(KeyCode::Space),
-                held: input.is_key_pressed(KeyCode::Space),
-                just_released: input.just_key_released(KeyCode::Space),
-                fixed_just_pressed: input.just_fixed_key_pressed(KeyCode::Space),
-            });
+            let frame = if input.just_key_pressed(KeyCode::Space) {
+                FrameKeyObservation::JustPressed
+            } else if input.just_key_released(KeyCode::Space) {
+                FrameKeyObservation::JustReleased
+            } else if input.is_key_pressed(KeyCode::Space) {
+                FrameKeyObservation::Held
+            } else {
+                FrameKeyObservation::Up
+            };
+            let fixed = if input.just_fixed_key_pressed(KeyCode::Space) {
+                FixedKeyObservation::JustPressed
+            } else if input.just_fixed_key_released(KeyCode::Space) {
+                FixedKeyObservation::JustReleased
+            } else {
+                FixedKeyObservation::Up
+            };
+            self.observations
+                .borrow_mut()
+                .push(InputObservation { frame, fixed });
             Ok(())
         }
 
@@ -971,10 +997,8 @@ mod tests {
         let observations = observations.borrow();
         assert!(!observations.is_empty(), "fixed update should run");
         assert!(observations.iter().all(|observation| {
-            !observation.just_pressed
-                && !observation.held
-                && observation.just_released
-                && !observation.fixed_just_pressed
+            observation.frame == FrameKeyObservation::JustReleased
+                && observation.fixed == FixedKeyObservation::JustReleased
         }));
     }
 
@@ -1042,19 +1066,15 @@ mod tests {
         assert_eq!(
             observations[0],
             InputObservation {
-                just_pressed: false,
-                held: true,
-                just_released: false,
-                fixed_just_pressed: true,
+                frame: FrameKeyObservation::Held,
+                fixed: FixedKeyObservation::JustPressed,
             }
         );
         assert_eq!(
             observations[1],
             InputObservation {
-                just_pressed: false,
-                held: true,
-                just_released: false,
-                fixed_just_pressed: false,
+                frame: FrameKeyObservation::Held,
+                fixed: FixedKeyObservation::Up,
             }
         );
     }
