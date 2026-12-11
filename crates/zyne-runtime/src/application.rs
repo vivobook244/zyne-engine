@@ -996,21 +996,19 @@ mod tests {
 
         let observations = observations.borrow();
         assert!(!observations.is_empty(), "fixed update should run");
-        assert_eq!(
-            observations[0].frame,
-            FrameKeyObservation::JustReleased
+        assert_eq!(observations[0].frame, FrameKeyObservation::JustReleased);
+        assert_eq!(observations[0].fixed, FixedKeyObservation::JustReleased);
+        assert!(
+            observations
+                .iter()
+                .all(|observation| { observation.frame == FrameKeyObservation::JustReleased })
         );
-        assert_eq!(
-            observations[0].fixed,
-            FixedKeyObservation::JustReleased
+        assert!(
+            observations
+                .iter()
+                .skip(1)
+                .all(|observation| observation.fixed == FixedKeyObservation::Up)
         );
-        assert!(observations.iter().all(|observation| {
-            observation.frame == FrameKeyObservation::JustReleased
-        }));
-        assert!(observations
-            .iter()
-            .skip(1)
-            .all(|observation| observation.fixed == FixedKeyObservation::Up));
     }
 
     #[test]
