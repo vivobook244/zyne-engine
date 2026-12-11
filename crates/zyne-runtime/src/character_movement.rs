@@ -309,23 +309,7 @@ impl CharacterMovementController {
             probe[1] > -self.config.ground_probe_distance + 1.0e-6 && next_velocity <= 0.0;
         if grounded {
             next_velocity = 0.0;
-            // A probe may find a floor before the movement sweep reaches it.
-            // Consume that safe downward displacement so "grounded" never
-            // leaves the character hovering within the probe tolerance.
-            if probe[1] < 0.0 {
-                let grounded_transform = match moved_transform(next_transform, [0.0, probe[1], 0.0])
-                {
-                    Ok(transform) => transform,
-                    Err(error) => {
-                        let _ = scene.set_entity_transform(entity_id, previous_transform);
-                        return Err(error);
-                    }
-                };
-                if !scene.set_entity_transform(entity_id, grounded_transform) {
-                    let _ = scene.set_entity_transform(entity_id, previous_transform);
-                    return Err(CharacterMovementError::MissingEntityOrCollider(entity_id));
-                }
-            }
+            snap_to_ground(scene, entity_id, previous_transform, next_transform, probe)?;
         }
 
         self.entity_id = Some(entity_id);
@@ -443,6 +427,31 @@ fn moved_transform(
     }
     Transform3d::new(translation, previous.rotation(), previous.scale())
         .map_err(|_| CharacterMovementError::InvalidTransform)
+}
+
+fn snap_to_ground(
+    scene: &mut Scene,
+    entity_id: SceneEntityId,
+    previous_transform: Transform3d,
+    next_transform: Transform3d,
+    probe: [f32; 3],
+) -> Result<(), CharacterMovementError> {
+    // Consume the safe downward probe displacement to avoid hovering within
+    // the configured ground-probe tolerance.
+    if probe[1] < 0.0 {
+        let grounded_transform = match moved_transform(next_transform, [0.0, probe[1], 0.0]) {
+            Ok(transform) => transform,
+            Err(error) => {
+                let _ = scene.set_entity_transform(entity_id, previous_transform);
+                return Err(error);
+            }
+        };
+        if !scene.set_entity_transform(entity_id, grounded_transform) {
+            let _ = scene.set_entity_transform(entity_id, previous_transform);
+            return Err(CharacterMovementError::MissingEntityOrCollider(entity_id));
+        }
+    }
+    Ok(())
 }
 
 fn horizontal_unit(vector: [f32; 3]) -> Option<[f32; 3]> {
