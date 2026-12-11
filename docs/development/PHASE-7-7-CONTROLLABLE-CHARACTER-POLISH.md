@@ -1,6 +1,6 @@
 # Phase 7.7 — Controllable Character Showcase Polish & Architecture Audit
 
-**Status:** IN PROGRESS — 7.7.1 locally validated; 7.7.2 implementation and CI green; user-local validation of 7.7.2 pending.  
+**Status:** IN PROGRESS — 7.7.1 and 7.7.2 accepted; 7.7.3 ground-contact correction implemented, CI and local validation pending.  
 **Branch:** `main`  
 **Started:** 2026-12-10  
 **Prerequisite:** Phase 7.6 accepted at `db591dd50db7ae61ed5f1cb7eacbac6603322275`.
@@ -78,14 +78,43 @@ A newly constructed `CharacterMovementController` starts without grounded histor
 - Borrowed-frame lifetime correction: `288ace7599d76913d484f2d4edc07cdfd0b4ad3d` (CI caught a Rustfmt layout difference).
 - Final formatting correction: `415bb4e858bc5b0a14da5e32838f1ed121a22747` (`415bb4e`).
 - GitHub Actions Rust CI #1278: **SUCCESS** on Ubuntu workspace validation, Windows workspace validation, and Mesa lavapipe GPU pixel regressions ([run](https://github.com/vivobook244/zyne-engine/actions/runs/48698553739)).
-- User-local validation of the exact code/docs head is pending.
-- **7.7.2 is implemented and CI-green, but is not accepted** until user-local validation passes.
+- User-confirmed local validation at cb36b1e: fmt, strict locked Clippy, locked workspace tests (440 passed, 0 failed, 3 ignored), locked workspace check, and git diff --check all passed. The two workspace manifest metadata warnings (authors, repository) remain non-failing.
+- **7.7.2 ACCEPTED.**
 
+## 7.7.3 — Ground contact semantics
+
+### Audit findings
+
+- The configured ground probe defaults to 0.025 world units. The controller previously treated any downward probe result shorter than that distance as grounded and zeroed vertical velocity, but did not apply the probe's safe downward displacement. A character starting or landing within the probe tolerance could therefore remain suspended above a floor indefinitely.
+- The physics resolver already defines the correct support contract: only compatible Solid colliders block kinematic movement; Trigger colliders and mutually incompatible collision filters are ignored. Ground probing uses this same resolver, so these are not independent support sources.
+- Ground support is based on strict horizontal overlap during the vertical sweep. Partial overlap with a platform supports the character; after horizontal movement removes all overlap, the next ground probe reports airborne. Edge/corner-only touching does not provide a vertical support interval.
+
+### Implementation
+
+- When the post-movement probe confirms grounded state while returning a negative safe displacement, apply that displacement to the character transform. This settles the character at the physics resolver's existing contact skin instead of leaving it hovering within the probe tolerance.
+- Preserve the existing KINEMATIC_CONTACT_SKIN, solid/trigger behavior, mutual collision-filter rules, and axis-separated movement resolver. No physics API or collision semantics are changed.
+- If constructing or committing the snapped transform fails, restore the pre-update transform and return the existing typed error; controller state is committed only after the operation succeeds.
+
+### Regression coverage
+
+- ground_probe_snaps_a_nearby_character_down_to_contact_skin
+- trigger_colliders_do_not_support_the_character
+- incompatible_collision_filter_does_not_support_the_character
+- walking_fully_off_a_platform_transitions_to_airborne
+
+### Implementation and CI record
+
+- Ground-contact correction: bcd776c.
+- Platform fixture correction: e63f890.
+- Rustfmt correction: 492bd21.
+- GitHub Actions #1283: pending on final code head 492bd21; require Ubuntu, Windows, and Mesa lavapipe jobs to succeed.
+- User-local validation and physical-GPU ground-contact review are pending.
+- **Status: IMPLEMENTED; CI AND LOCAL VALIDATION PENDING.**
 ## Further audit queue
 
-After 7.7.2 passes the local gate, continue with a source-and-test audit before assigning another implementation slice:
+After 7.7.3 passes CI, local gates, and physical-GPU review, continue with a source-and-test audit before assigning another implementation slice:
 
-1. Ground contact semantics: probe distance, edge/platform behavior, and consistency between first-update and subsequent-update grounding.
+1. Ground contact semantics — implemented in 7.7.3; await acceptance.
 2. Input timing: edge-triggered jump behavior across fixed-update catch-up and focus loss.
 3. Camera/character update ordering: camera-relative movement basis, facing smoothing, and frame/fixed-tick responsibilities.
 4. Animation snapshot consistency: movement facts must reflect collision-resolved motion and the correct grounded/jump state.
