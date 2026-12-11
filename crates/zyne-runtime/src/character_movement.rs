@@ -177,7 +177,6 @@ pub struct CharacterMovementController {
     entity_id: Option<SceneEntityId>,
     vertical_velocity: f32,
     grounded: bool,
-    jump_press_consumed: bool,
 }
 
 impl CharacterMovementController {
@@ -193,7 +192,6 @@ impl CharacterMovementController {
             entity_id: None,
             vertical_velocity: 0.0,
             grounded: false,
-            jump_press_consumed: false,
         }
     }
 
@@ -271,8 +269,8 @@ impl CharacterMovementController {
         } else {
             false
         };
-        let jump_pressed = frame.input.just_key_pressed(KeyCode::Space);
-        let jump_requested = grounded_for_jump && jump_pressed && !self.jump_press_consumed;
+        let jump_requested =
+            grounded_for_jump && frame.input.just_fixed_key_pressed(KeyCode::Space);
         let mut next_velocity = vertical_velocity(
             self.config,
             self.vertical_velocity,
@@ -318,7 +316,6 @@ impl CharacterMovementController {
         self.entity_id = Some(entity_id);
         self.vertical_velocity = next_velocity;
         self.grounded = grounded;
-        self.jump_press_consumed = jump_pressed;
         let horizontal_speed =
             (resolved[0] * resolved[0] + resolved[2] * resolved[2]).sqrt() / frame.delta_seconds;
         Ok(CharacterMovementSnapshot {
@@ -649,6 +646,7 @@ mod tests {
             .unwrap();
         assert!(!landing_tick.jump_requested);
         assert!(landing_tick.grounded);
+        input.end_fixed_update();
 
         let catch_up_tick = controller
             .update(
@@ -692,6 +690,7 @@ mod tests {
             .unwrap();
         assert!(launched.jump_requested);
         assert!(launched.vertical_velocity > 0.0);
+        jump.end_fixed_update();
         jump.begin_frame();
         jump.process_event(InputEvent::Key {
             code: KeyCode::Space,
@@ -726,6 +725,7 @@ mod tests {
             )
             .unwrap();
         assert!(first.jump_requested);
+        input.end_fixed_update();
 
         for tick in 1..8 {
             let snapshot = controller

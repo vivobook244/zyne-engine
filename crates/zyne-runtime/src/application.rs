@@ -696,6 +696,7 @@ fn update_runtime<E: Engine>(state: &mut RuntimeState<E>) -> ZyneResult<()> {
             }
         };
         fixed_update_result?;
+        state.input.end_fixed_update();
         state.accumulator -= fixed_delta;
         fixed_updates += 1;
     }
@@ -882,7 +883,7 @@ mod tests {
     }
 
     struct InputRecordingEngine {
-        observations: Rc<RefCell<Vec<(bool, bool, bool)>>>,
+        observations: Rc<RefCell<Vec<(bool, bool, bool, bool)>>>,
     }
 
     impl Engine for InputRecordingEngine {
@@ -900,6 +901,7 @@ mod tests {
                 input.just_key_pressed(KeyCode::Space),
                 input.is_key_pressed(KeyCode::Space),
                 input.just_key_released(KeyCode::Space),
+                input.just_fixed_key_pressed(KeyCode::Space),
             ));
             Ok(())
         }
@@ -963,10 +965,75 @@ mod tests {
         assert!(
             observations
                 .iter()
-                .all(|&(just_pressed, held, just_released)| {
-                    !just_pressed && !held && just_released
+                .all(|&(just_pressed, held, just_released, fixed_just_pressed)| {
+                    !just_pressed && !held && just_released && !fixed_just_pressed
                 })
         );
+    }
+
+    #[test]
+    fn fixed_press_edge_survives_a_render_frame_without_fixed_update() {
+        let observations = Rc::new(RefCell::new(Vec::new()));
+        let context = EngineContext::new(EngineConfig::default())
+            .expect("test engine configuration should be valid");
+        let now = Instant::now();
+        let last_frame = now
+            .checked_sub(Duration::from_millis(1))
+            .expect("1 ms should fit before the current instant");
+        let next_frame = now
+            .checked_sub(Duration::from_millis(1))
+            .expect("1 ms should fit before the current instant");
+        let mut state = RuntimeState {
+            engine: InputRecordingEngine {
+                observations: Rc::clone(&observations),
+            },
+            context,
+            graphics: None,
+            render_hook: None,
+            fixed_update_hook: None,
+            animation_update_hook: None,
+            events: EventQueue::new(),
+            input: InputState::new(),
+            started: true,
+            suspended: false,
+            failure: None,
+            last_frame: Some(last_frame),
+            next_frame: Some(next_frame),
+            accumulator: 0.0,
+            fixed_delta: 0.01,
+            frame_interval: Duration::from_millis(10),
+            max_frame_delta: 0.1,
+        };
+
+        state.events.push(PlatformEvent::Input(InputEvent::Key {
+            code: KeyCode::Space,
+            state: ButtonState::Pressed,
+            repeat: false,
+        }));
+
+        update_runtime(&mut state).expect("render frame without fixed update should succeed");
+        assert!(observations.borrow().is_empty());
+        assert!(!state.input.just_key_pressed(KeyCode::Space));
+        assert!(state.input.just_fixed_key_pressed(KeyCode::Space));
+
+        let next_now = Instant::now();
+        state.last_frame = Some(
+            next_now
+                .checked_sub(Duration::from_millis(25))
+                .expect("25 ms should fit before the current instant"),
+        );
+        state.next_frame = Some(
+            next_now
+                .checked_sub(Duration::from_millis(1))
+                .expect("1 ms should fit before the current instant"),
+        );
+
+        update_runtime(&mut state).expect("fixed updates should consume pending input");
+
+        let observations = observations.borrow();
+        assert_eq!(observations.len(), 2);
+        assert_eq!(observations[0], (false, true, false, true));
+        assert_eq!(observations[1], (false, true, false, false));
     }
 
     #[test]

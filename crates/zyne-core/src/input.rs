@@ -123,18 +123,24 @@ pub enum InputEvent {
     MouseWheel(ScrollDelta),
 }
 
-/// Read-only per-frame keyboard and mouse state exposed to game callbacks.
+/// Read-only keyboard and mouse state exposed to game callbacks.
 ///
 /// The runtime owns and updates this state. Game code receives only a shared
 /// reference, so it can query input but cannot mutate the platform state.
+/// Render-frame edges are cleared by begin_frame. Fixed-update edges persist
+/// until end_fixed_update is called.
 #[derive(Debug, Default)]
 pub struct InputState {
     keys_down: HashSet<KeyCode>,
     keys_pressed: HashSet<KeyCode>,
     keys_released: HashSet<KeyCode>,
+    fixed_keys_pressed: HashSet<KeyCode>,
+    fixed_keys_released: HashSet<KeyCode>,
     mouse_down: HashSet<MouseButton>,
     mouse_pressed: HashSet<MouseButton>,
     mouse_released: HashSet<MouseButton>,
+    fixed_mouse_pressed: HashSet<MouseButton>,
+    fixed_mouse_released: HashSet<MouseButton>,
     cursor_position: Option<(f64, f64)>,
     scroll_delta: (f64, f64),
 }
@@ -155,6 +161,17 @@ impl InputState {
         self.scroll_delta = (0.0, 0.0);
     }
 
+    /// Clears pending input edges after one fixed-update callback.
+    ///
+    /// The runtime calls this after every successful fixed update. Manual
+    /// fixed-step loops should do the same after the callback has observed input.
+    pub fn end_fixed_update(&mut self) {
+        self.fixed_keys_pressed.clear();
+        self.fixed_keys_released.clear();
+        self.fixed_mouse_pressed.clear();
+        self.fixed_mouse_released.clear();
+    }
+
     /// Applies one normalized keyboard or mouse event.
     pub fn process_event(&mut self, event: InputEvent) {
         match event {
@@ -165,6 +182,7 @@ impl InputState {
             } => {
                 if !repeat && self.keys_down.insert(code) {
                     self.keys_pressed.insert(code);
+                    self.fixed_keys_pressed.insert(code);
                 }
             }
             InputEvent::Key {
@@ -174,6 +192,7 @@ impl InputState {
             } => {
                 if self.keys_down.remove(&code) {
                     self.keys_released.insert(code);
+                    self.fixed_keys_released.insert(code);
                 }
             }
             InputEvent::MouseButton {
@@ -182,6 +201,7 @@ impl InputState {
             } => {
                 if self.mouse_down.insert(button) {
                     self.mouse_pressed.insert(button);
+                    self.fixed_mouse_pressed.insert(button);
                 }
             }
             InputEvent::MouseButton {
@@ -190,6 +210,7 @@ impl InputState {
             } => {
                 if self.mouse_down.remove(&button) {
                     self.mouse_released.insert(button);
+                    self.fixed_mouse_released.insert(button);
                 }
             }
             InputEvent::CursorMoved { x, y } => self.cursor_position = Some((x, y)),
@@ -207,9 +228,13 @@ impl InputState {
     pub fn reset(&mut self) {
         self.keys_pressed.clear();
         self.mouse_pressed.clear();
+        self.fixed_keys_pressed.clear();
+        self.fixed_mouse_pressed.clear();
         self.scroll_delta = (0.0, 0.0);
         self.keys_released.extend(self.keys_down.drain());
         self.mouse_released.extend(self.mouse_down.drain());
+        self.fixed_keys_released.extend(self.keys_released.iter().copied());
+        self.fixed_mouse_released.extend(self.mouse_released.iter().copied());
     }
 
     /// Returns whether a key is currently held.
@@ -230,6 +255,18 @@ impl InputState {
         self.keys_released.contains(&key)
     }
 
+    /// Returns whether a key became pressed since the previous fixed update.
+    #[must_use]
+    pub fn just_fixed_key_pressed(&self, key: KeyCode) -> bool {
+        self.fixed_keys_pressed.contains(&key)
+    }
+
+    /// Returns whether a key became released since the previous fixed update.
+    #[must_use]
+    pub fn just_fixed_key_released(&self, key: KeyCode) -> bool {
+        self.fixed_keys_released.contains(&key)
+    }
+
     /// Returns whether a mouse button is currently held.
     #[must_use]
     pub fn is_mouse_pressed(&self, button: MouseButton) -> bool {
@@ -246,6 +283,18 @@ impl InputState {
     #[must_use]
     pub fn just_mouse_released(&self, button: MouseButton) -> bool {
         self.mouse_released.contains(&button)
+    }
+
+    /// Returns whether a mouse button became pressed since the previous fixed update.
+    #[must_use]
+    pub fn just_fixed_mouse_pressed(&self, button: MouseButton) -> bool {
+        self.fixed_mouse_pressed.contains(&button)
+    }
+
+    /// Returns whether a mouse button became released since the previous fixed update.
+    #[must_use]
+    pub fn just_fixed_mouse_released(&self, button: MouseButton) -> bool {
+        self.fixed_mouse_released.contains(&button)
     }
 
     /// Returns the latest cursor position in window coordinates, if received.
@@ -285,6 +334,32 @@ mod tests {
         });
         assert!(!input.is_key_pressed(KeyCode::W));
         assert!(input.just_key_released(KeyCode::W));
+    }
+
+    #[test]
+    fn fixed_press_edges_survive_render_frames_until_consumed() {
+        let mut input = InputState::new();
+        input.process_event(InputEvent::Key {
+            code: KeyCode::Space,
+            state: ButtonState::Pressed,
+            repeat: false,
+        });
+        input.process_event(InputEvent::MouseButton {
+            button: MouseButton::Right,
+            state: ButtonState::Pressed,
+        });
+
+        input.begin_frame();
+
+        assert!(!input.just_key_pressed(KeyCode::Space));
+        assert!(!input.just_mouse_pressed(MouseButton::Right));
+        assert!(input.just_fixed_key_pressed(KeyCode::Space));
+        assert!(input.just_fixed_mouse_pressed(MouseButton::Right));
+
+        input.end_fixed_update();
+
+        assert!(!input.just_fixed_key_pressed(KeyCode::Space));
+        assert!(!input.just_fixed_mouse_pressed(MouseButton::Right));
     }
 
     #[test]
@@ -336,6 +411,8 @@ mod tests {
         });
         assert!(input.just_key_pressed(KeyCode::A));
         assert!(input.just_mouse_pressed(MouseButton::Right));
+        assert!(input.just_fixed_key_pressed(KeyCode::A));
+        assert!(input.just_fixed_mouse_pressed(MouseButton::Right));
 
         input.reset();
 
@@ -343,7 +420,11 @@ mod tests {
         assert!(!input.is_mouse_pressed(MouseButton::Right));
         assert!(!input.just_key_pressed(KeyCode::A));
         assert!(!input.just_mouse_pressed(MouseButton::Right));
+        assert!(!input.just_fixed_key_pressed(KeyCode::A));
+        assert!(!input.just_fixed_mouse_pressed(MouseButton::Right));
         assert!(input.just_key_released(KeyCode::A));
         assert!(input.just_mouse_released(MouseButton::Right));
+        assert!(input.just_fixed_key_released(KeyCode::A));
+        assert!(input.just_fixed_mouse_released(MouseButton::Right));
     }
 }
