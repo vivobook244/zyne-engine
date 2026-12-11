@@ -1,6 +1,6 @@
 # Phase 7.7 — Controllable Character Showcase Polish & Architecture Audit
 
-**Status:** IN PROGRESS — 7.7.1 and 7.7.2 accepted; 7.7.3 ground-contact correction implemented, CI and local validation pending.  
+**Status:** IN PROGRESS — 7.7.1–7.7.3 accepted; 7.7.4 input timing implemented and CI-green; local validation pending.  
 **Branch:** `main`  
 **Started:** 2026-12-10  
 **Prerequisite:** Phase 7.6 accepted at `db591dd50db7ae61ed5f1cb7eacbac6603322275`.
@@ -111,12 +111,42 @@ A newly constructed `CharacterMovementController` starts without grounded histor
 - GitHub Actions #1286: **SUCCESS** on Ubuntu workspace validation, Windows workspace validation, and Mesa lavapipe GPU pixel regressions ([run](https://github.com/vivobook244/zyne-engine/actions/runs/48702833463)).
 - User-local validation and physical-GPU ground-contact review are pending.
 - **Status: IMPLEMENTED; CI GREEN; LOCAL VALIDATION AND VISUAL REVIEW PENDING.**
+## 7.7.4 — Input timing and focus-loss semantics
+
+### Audit finding
+
+Input reset on window focus loss previously released held keys and mouse buttons but retained pending press edges and accumulated scroll delta. A press queued immediately before focus loss could therefore remain visible as a fresh press to a later fixed update. Separately, jump input must remain edge-triggered when the runtime performs multiple fixed updates to catch up within one rendered frame.
+
+### Implementation
+
+- `InputState::reset()` now clears pending key-press edges, mouse-press edges, and scroll delta before converting held keys/buttons into release edges.
+- Held inputs still become released on reset; the change does not alter ordinary press/release processing or the runtime frame lifecycle.
+- Added a runtime regression that queues Space press followed by focus loss before fixed update and verifies the fixed update sees no press/held state and does see release.
+- Added a controller regression proving one Space press launches only once across repeated fixed-update catch-up ticks.
+
+### Regression coverage
+
+- `reset_cancels_pending_press_edges_and_releases_held_inputs`
+- `focus_loss_cancels_pending_press_before_fixed_update`
+- `jump_edge_only_launches_once_across_fixed_update_catch_up`
+
+### Implementation and CI record
+
+- Input reset correction: `e3e200b`.
+- Runtime focus-loss regression: `bf7adf4`.
+- Fixed-update catch-up regression: `5eef21a`.
+- Formatting corrections: `efc9dc7` and final `a5cea62`.
+- GitHub Actions Rust CI #1293: **SUCCESS** on Ubuntu workspace validation, Windows workspace validation, and Mesa lavapipe GPU pixel regressions ([run](https://github.com/vivobook244/zyne-engine/actions/runs/48715022146)).
+- User-local validation of the exact code/docs head is pending.
+
+**Status: IMPLEMENTED; CI GREEN; LOCAL VALIDATION PENDING.**
+
 ## Further audit queue
 
 After 7.7.3 passes CI, local gates, and physical-GPU review, continue with a source-and-test audit before assigning another implementation slice:
 
 1. Ground contact semantics — implemented in 7.7.3; await acceptance.
-2. Input timing: edge-triggered jump behavior across fixed-update catch-up and focus loss.
+2. Input timing — implemented in 7.7.4; await local validation.
 3. Camera/character update ordering: camera-relative movement basis, facing smoothing, and frame/fixed-tick responsibilities.
 4. Animation snapshot consistency: movement facts must reflect collision-resolved motion and the correct grounded/jump state.
 5. Public API ergonomics and error contracts: avoid redundant state ownership, ambiguous defaults, or partial mutation on failure.
@@ -139,4 +169,4 @@ Each finding must include source evidence, an observable failure mode, and a min
 
 ## Current next step
 
-User pulls the CI-green code and documentation commits on `main`, runs the five local gates, and reports the result. Preserve the pre-existing local changes to `Cargo.lock` and the downloaded Vuena Knight asset; do not stage or discard them as part of this phase.
+User pulls the CI-green code and documentation commits on `main`, runs the five local gates, and reports the result. Preserve the pre-existing local changes to `Cargo.lock` and the downloaded Vuena Knight asset; do not stage or discard them as part of this phase. After local validation, perform a focused source-and-test audit of camera/character update ordering, animation snapshot consistency, and public API/error contracts before proposing any further implementation.
