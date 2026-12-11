@@ -72,12 +72,23 @@ pub enum ThirdPersonCameraError {
 impl fmt::Display for ThirdPersonCameraError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NonFiniteConfigParameter => formatter.write_str("third-person camera configuration values must be finite"),
-            Self::InvalidDistanceRange => formatter.write_str("third-person camera distance range must be positive and ordered"),
-            Self::NegativeLookSensitivity => formatter.write_str("third-person camera look sensitivity must not be negative"),
-            Self::NegativeZoomSensitivity => formatter.write_str("third-person camera zoom sensitivity must not be negative"),
-            Self::InvalidPitchRange => formatter.write_str("third-person camera pitch limits must be ordered within (-pi/2, pi/2)"),
-            Self::Camera(error) => write!(formatter, "third-person camera construction failed: {error}"),
+            Self::NonFiniteConfigParameter => {
+                formatter.write_str("third-person camera configuration values must be finite")
+            }
+            Self::InvalidDistanceRange => formatter
+                .write_str("third-person camera distance range must be positive and ordered"),
+            Self::NegativeLookSensitivity => {
+                formatter.write_str("third-person camera look sensitivity must not be negative")
+            }
+            Self::NegativeZoomSensitivity => {
+                formatter.write_str("third-person camera zoom sensitivity must not be negative")
+            }
+            Self::InvalidPitchRange => formatter
+                .write_str("third-person camera pitch limits must be ordered within (-pi/2, pi/2)"),
+            Self::Camera(error) => write!(
+                formatter,
+                "third-person camera construction failed: {error}"
+            ),
         }
     }
 }
@@ -376,9 +387,7 @@ fn validate_config(config: ThirdPersonCameraConfig) -> Result<(), ThirdPersonCam
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        ThirdPersonCameraConfig, ThirdPersonCameraController, ThirdPersonCameraError,
-    };
+    use super::{ThirdPersonCameraConfig, ThirdPersonCameraController, ThirdPersonCameraError};
     use zyne_core::{ButtonState, InputEvent, InputState, MouseButton, ScrollDelta};
 
     #[test]
