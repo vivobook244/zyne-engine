@@ -127,8 +127,8 @@ pub enum InputEvent {
 ///
 /// The runtime owns and updates this state. Game code receives only a shared
 /// reference, so it can query input but cannot mutate the platform state.
-/// Render-frame edges are cleared by begin_frame. Fixed-update edges persist
-/// until end_fixed_update is called.
+/// Render-frame edges are cleared by `begin_frame`. Fixed-update edges persist
+/// until `end_fixed_update` is called.
 #[derive(Debug, Default)]
 pub struct InputState {
     keys_down: HashSet<KeyCode>,
