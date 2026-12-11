@@ -104,12 +104,13 @@ A newly constructed `CharacterMovementController` starts without grounded histor
 
 ### Implementation and CI record
 
-- Ground-contact correction: bcd776c.
-- Platform fixture correction: e63f890.
-- Rustfmt correction: 492bd21.
-- GitHub Actions #1283: pending on final code head 492bd21; require Ubuntu, Windows, and Mesa lavapipe jobs to succeed.
+- Ground-contact correction: `bcd776c`.
+- Platform fixture correction: `e63f890`.
+- Rustfmt correction: `492bd21`.
+- Clippy-driven helper extraction: `35190bb` (final code head).
+- GitHub Actions #1286: **SUCCESS** on Ubuntu workspace validation, Windows workspace validation, and Mesa lavapipe GPU pixel regressions ([run](https://github.com/vivobook244/zyne-engine/actions/runs/48702833463)).
 - User-local validation and physical-GPU ground-contact review are pending.
-- **Status: IMPLEMENTED; CI AND LOCAL VALIDATION PENDING.**
+- **Status: IMPLEMENTED; CI GREEN; LOCAL VALIDATION AND VISUAL REVIEW PENDING.**
 ## Further audit queue
 
 After 7.7.3 passes CI, local gates, and physical-GPU review, continue with a source-and-test audit before assigning another implementation slice:
