@@ -1272,9 +1272,8 @@ mod tests {
         use std::error::Error;
 
         let (_, entity) = setup();
-        let error = CharacterMovementError::Physics(
-            KinematicMoveError::NonFiniteDisplacement(entity),
-        );
+        let error =
+            CharacterMovementError::Physics(KinematicMoveError::NonFiniteDisplacement(entity));
 
         assert!(
             Error::source(&error)
