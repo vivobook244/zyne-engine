@@ -904,11 +904,7 @@ mod tests {
             Ok(())
         }
 
-        fn on_update(
-            &mut self,
-            _context: &EngineContext,
-            _delta_seconds: f32,
-        ) -> ZyneResult<()> {
+        fn on_update(&mut self, _context: &EngineContext, _delta_seconds: f32) -> ZyneResult<()> {
             Ok(())
         }
 
@@ -964,9 +960,13 @@ mod tests {
 
         let observations = observations.borrow();
         assert!(!observations.is_empty(), "fixed update should run");
-        assert!(observations.iter().all(|&(just_pressed, held, just_released)| {
-            !just_pressed && !held && just_released
-        }));
+        assert!(
+            observations
+                .iter()
+                .all(|&(just_pressed, held, just_released)| {
+                    !just_pressed && !held && just_released
+                })
+        );
     }
 
     #[test]
