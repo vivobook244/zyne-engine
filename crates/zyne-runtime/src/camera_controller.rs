@@ -291,8 +291,8 @@ mod tests {
 
     #[test]
     fn invalid_pan_preserves_controller_state() {
-        let mut controller =
-            OrbitCameraController::new([1.0, 2.0, 3.0], 5.0, 1.0).expect("controller should be valid");
+        let mut controller = OrbitCameraController::new([1.0, 2.0, 3.0], 5.0, 1.0)
+            .expect("controller should be valid");
         let initial_target = controller.target();
         let initial_camera = controller.camera().expect("initial camera should be valid");
         let mut input = InputState::new();
@@ -310,7 +310,9 @@ mod tests {
         assert!(controller.update(&input).is_err());
         assert_eq!(controller.target(), initial_target);
         assert_eq!(
-            controller.camera().expect("failed update must preserve valid camera state"),
+            controller
+                .camera()
+                .expect("failed update must preserve valid camera state"),
             initial_camera
         );
     }
