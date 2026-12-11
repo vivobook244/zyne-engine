@@ -154,6 +154,10 @@ pub enum CharacterMovementError {
     InvalidDeltaTime,
     InvalidMovementBasis,
     MissingEntityOrCollider(SceneEntityId),
+    ControllerEntityMismatch {
+        expected: SceneEntityId,
+        actual: SceneEntityId,
+    },
     Physics(KinematicMoveError),
     InvalidTransform,
 }
@@ -170,6 +174,7 @@ impl std::error::Error for CharacterMovementError {}
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CharacterMovementController {
     config: CharacterMovementConfig,
+    entity_id: Option<SceneEntityId>,
     vertical_velocity: f32,
     grounded: bool,
 }
@@ -184,6 +189,7 @@ impl CharacterMovementController {
     pub const fn with_config(config: CharacterMovementConfig) -> Self {
         Self {
             config,
+            entity_id: None,
             vertical_velocity: 0.0,
             grounded: false,
         }
@@ -222,6 +228,14 @@ impl CharacterMovementController {
         frame: CharacterMovementFrame<'_>,
     ) -> Result<CharacterMovementSnapshot, CharacterMovementError> {
         validate_frame(frame)?;
+        if let Some(expected) = self.entity_id {
+            if expected != entity_id {
+                return Err(CharacterMovementError::ControllerEntityMismatch {
+                    expected,
+                    actual: entity_id,
+                });
+            }
+        }
         let previous_transform = scene
             .entity_transform(entity_id)
             .ok_or(CharacterMovementError::MissingEntityOrCollider(entity_id))?;
@@ -295,6 +309,7 @@ impl CharacterMovementController {
             next_velocity = 0.0;
         }
 
+        self.entity_id = Some(entity_id);
         self.vertical_velocity = next_velocity;
         self.grounded = grounded;
         let horizontal_speed =
@@ -892,6 +907,51 @@ mod tests {
         assert!(!first.grounded);
         assert!(second.grounded);
         assert_eq!(second.vertical_velocity, 0.0);
+    }
+
+    #[test]
+    fn controller_rejects_a_different_entity_without_leaking_movement_state() {
+        let (mut scene, first_player) = setup();
+        let second_player = scene
+            .spawn_entity(
+                "Second Player",
+                Transform3d::new([3.0, 0.5, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap(),
+            )
+            .unwrap();
+        scene.set_entity_collider(
+            second_player,
+            Some(Collider3d::new(
+                Aabb3::new([-0.4, -0.5, -0.4], [0.4, 0.5, 0.4]).unwrap(),
+                ColliderKind::Solid,
+            )),
+        );
+
+        let physics = PhysicsWorld::new();
+        let idle = InputState::new();
+        let frame = |input: &InputState| {
+            CharacterMovementFrame::new(input, [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], 0.016)
+        };
+        let mut controller = CharacterMovementController::new();
+        controller
+            .update(&mut scene, &physics, first_player, frame(&idle))
+            .unwrap();
+        let state_before = controller;
+        let second_transform_before = scene.entity_transform(second_player).unwrap();
+
+        let result = controller.update(&mut scene, &physics, second_player, frame(&idle));
+
+        assert_eq!(
+            result,
+            Err(CharacterMovementError::ControllerEntityMismatch {
+                expected: first_player,
+                actual: second_player,
+            })
+        );
+        assert_eq!(controller, state_before);
+        assert_eq!(
+            scene.entity_transform(second_player),
+            Some(second_transform_before)
+        );
     }
 
     #[test]
