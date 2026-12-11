@@ -313,7 +313,8 @@ impl CharacterMovementController {
             // Consume that safe downward displacement so "grounded" never
             // leaves the character hovering within the probe tolerance.
             if probe[1] < 0.0 {
-                let grounded_transform = match moved_transform(next_transform, [0.0, probe[1], 0.0]) {
+                let grounded_transform = match moved_transform(next_transform, [0.0, probe[1], 0.0])
+                {
                     Ok(transform) => transform,
                     Err(error) => {
                         let _ = scene.set_entity_transform(entity_id, previous_transform);
@@ -1098,7 +1099,10 @@ mod tests {
                 CharacterMovementFrame::new(&idle, basis_forward, basis_right, 0.016),
             )
             .unwrap();
-        assert!(initial.grounded, "partial platform overlap should support the player");
+        assert!(
+            initial.grounded,
+            "partial platform overlap should support the player"
+        );
 
         let mut walk_off = InputState::new();
         press(&mut walk_off, KeyCode::D);
