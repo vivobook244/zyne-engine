@@ -639,18 +639,34 @@ mod tests {
         let mut input = InputState::new();
         press(&mut input, KeyCode::Space);
         let mut controller = CharacterMovementController::new();
-        let frame = |input: &InputState| {
-            CharacterMovementFrame::new(input, [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], 0.016)
-        };
-
         let landing_tick = controller
-            .update(&mut scene, &physics, player, frame(&input))
+            .update(
+                &mut scene,
+                &physics,
+                player,
+                CharacterMovementFrame::new(
+                    &input,
+                    [0.0, 0.0, -1.0],
+                    [1.0, 0.0, 0.0],
+                    0.016,
+                ),
+            )
             .unwrap();
         assert!(!landing_tick.jump_requested);
         assert!(landing_tick.grounded);
 
         let catch_up_tick = controller
-            .update(&mut scene, &physics, player, frame(&input))
+            .update(
+                &mut scene,
+                &physics,
+                player,
+                CharacterMovementFrame::new(
+                    &input,
+                    [0.0, 0.0, -1.0],
+                    [1.0, 0.0, 0.0],
+                    0.016,
+                ),
+            )
             .unwrap();
         assert!(
             !catch_up_tick.jump_requested,
