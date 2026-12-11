@@ -213,8 +213,10 @@ impl CharacterMovementController {
     /// Advances one character using input and caller-provided world-space camera basis.
     ///
     /// Forward/right are projected onto XZ; combined input is normalized.
-    /// The entity must have a collider. Controller state and scene transform
-    /// are committed only after movement and ground probing succeed.
+    /// The entity must have a collider. A successful downward ground probe
+    /// snaps a descending or stationary character down to the contact skin.
+    /// Controller state and scene transform are committed only after movement
+    /// and ground probing succeed.
     ///
     /// # Errors
     ///
@@ -307,6 +309,22 @@ impl CharacterMovementController {
             probe[1] > -self.config.ground_probe_distance + 1.0e-6 && next_velocity <= 0.0;
         if grounded {
             next_velocity = 0.0;
+            // A probe may find a floor before the movement sweep reaches it.
+            // Consume that safe downward displacement so "grounded" never
+            // leaves the character hovering within the probe tolerance.
+            if probe[1] < 0.0 {
+                let grounded_transform = match moved_transform(next_transform, [0.0, probe[1], 0.0]) {
+                    Ok(transform) => transform,
+                    Err(error) => {
+                        let _ = scene.set_entity_transform(entity_id, previous_transform);
+                        return Err(error);
+                    }
+                };
+                if !scene.set_entity_transform(entity_id, grounded_transform) {
+                    let _ = scene.set_entity_transform(entity_id, previous_transform);
+                    return Err(CharacterMovementError::MissingEntityOrCollider(entity_id));
+                }
+            }
         }
 
         self.entity_id = Some(entity_id);
@@ -443,7 +461,7 @@ mod tests {
     use zyne_core::{ButtonState, InputEvent, InputState, KeyCode};
     use zyne_math::{Aabb3, Transform3d};
     use zyne_physics::PhysicsWorld;
-    use zyne_scene::{Collider3d, ColliderKind, Scene};
+    use zyne_scene::{Collider3d, ColliderKind, CollisionFilter, Scene};
 
     fn setup() -> (Scene, zyne_scene::SceneEntityId) {
         let mut scene = Scene::new("Character movement").unwrap();
@@ -907,6 +925,203 @@ mod tests {
         assert!(!first.grounded);
         assert!(second.grounded);
         assert_eq!(second.vertical_velocity, 0.0);
+    }
+
+    #[test]
+    fn ground_probe_snaps_a_nearby_character_down_to_contact_skin() {
+        let (mut scene, player) = setup();
+        let near_floor =
+            Transform3d::new([0.0, 0.52, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap();
+        assert!(scene.set_entity_transform(player, near_floor));
+
+        let mut controller = CharacterMovementController::new();
+        let snapshot = controller
+            .update(
+                &mut scene,
+                &PhysicsWorld::new(),
+                player,
+                CharacterMovementFrame::new(
+                    &InputState::new(),
+                    [0.0, 0.0, -1.0],
+                    [1.0, 0.0, 0.0],
+                    0.016,
+                ),
+            )
+            .unwrap();
+
+        let final_y = scene.entity_transform(player).unwrap().translation()[1];
+        assert!(snapshot.grounded);
+        assert!(
+            (final_y - 0.5001).abs() < 2.0e-4,
+            "expected the player to settle at the contact skin, got y={final_y}"
+        );
+    }
+
+    #[test]
+    fn trigger_colliders_do_not_support_the_character() {
+        let mut scene = Scene::new("Trigger is not ground").unwrap();
+        let player = scene
+            .spawn_entity(
+                "Player",
+                Transform3d::new([0.0, 0.5, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap(),
+            )
+            .unwrap();
+        scene.set_entity_collider(
+            player,
+            Some(Collider3d::new(
+                Aabb3::new([-0.4, -0.5, -0.4], [0.4, 0.5, 0.4]).unwrap(),
+                ColliderKind::Solid,
+            )),
+        );
+        let trigger = scene
+            .spawn_entity(
+                "Trigger floor",
+                Transform3d::new([0.0, -0.5, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap(),
+            )
+            .unwrap();
+        scene.set_entity_collider(
+            trigger,
+            Some(Collider3d::new(
+                Aabb3::new([-10.0, -0.5, -10.0], [10.0, 0.5, 10.0]).unwrap(),
+                ColliderKind::Trigger,
+            )),
+        );
+
+        let snapshot = CharacterMovementController::new()
+            .update(
+                &mut scene,
+                &PhysicsWorld::new(),
+                player,
+                CharacterMovementFrame::new(
+                    &InputState::new(),
+                    [0.0, 0.0, -1.0],
+                    [1.0, 0.0, 0.0],
+                    0.016,
+                ),
+            )
+            .unwrap();
+
+        assert!(!snapshot.grounded);
+        assert!(snapshot.vertical_velocity < 0.0);
+    }
+
+    #[test]
+    fn incompatible_collision_filter_does_not_support_the_character() {
+        let mut scene = Scene::new("Filtered floor is not ground").unwrap();
+        let player = scene
+            .spawn_entity(
+                "Player",
+                Transform3d::new([0.0, 0.5, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap(),
+            )
+            .unwrap();
+        scene.set_entity_collider(
+            player,
+            Some(Collider3d::with_filter(
+                Aabb3::new([-0.4, -0.5, -0.4], [0.4, 0.5, 0.4]).unwrap(),
+                ColliderKind::Solid,
+                CollisionFilter::new(0b0001, 0b0001),
+            )),
+        );
+        let floor = scene
+            .spawn_entity(
+                "Incompatible floor",
+                Transform3d::new([0.0, -0.5, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap(),
+            )
+            .unwrap();
+        scene.set_entity_collider(
+            floor,
+            Some(Collider3d::with_filter(
+                Aabb3::new([-10.0, -0.5, -10.0], [10.0, 0.5, 10.0]).unwrap(),
+                ColliderKind::Solid,
+                CollisionFilter::new(0b0010, 0b0010),
+            )),
+        );
+
+        let snapshot = CharacterMovementController::new()
+            .update(
+                &mut scene,
+                &PhysicsWorld::new(),
+                player,
+                CharacterMovementFrame::new(
+                    &InputState::new(),
+                    [0.0, 0.0, -1.0],
+                    [1.0, 0.0, 0.0],
+                    0.016,
+                ),
+            )
+            .unwrap();
+
+        assert!(!snapshot.grounded);
+        assert!(snapshot.vertical_velocity < 0.0);
+    }
+
+    #[test]
+    fn walking_fully_off_a_platform_transitions_to_airborne() {
+        let mut scene = Scene::new("Platform edge").unwrap();
+        let player = scene
+            .spawn_entity(
+                "Player",
+                Transform3d::new([0.9, 0.5, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap(),
+            )
+            .unwrap();
+        scene.set_entity_collider(
+            player,
+            Some(Collider3d::new(
+                Aabb3::new([-0.4, -0.5, -0.4], [0.4, 0.5, 0.4]).unwrap(),
+                ColliderKind::Solid,
+            )),
+        );
+        let platform = scene
+            .spawn_entity(
+                "Platform",
+                Transform3d::identity(),
+            )
+            .unwrap();
+        scene.set_entity_collider(
+            platform,
+            Some(Collider3d::new(
+                Aabb3::new([-1.0, -0.5, -1.0], [1.0, 0.5, 1.0]).unwrap(),
+                ColliderKind::Solid,
+            )),
+        );
+
+        let physics = PhysicsWorld::new();
+        let mut controller = CharacterMovementController::new();
+        let basis_forward = [0.0, 0.0, -1.0];
+        let basis_right = [1.0, 0.0, 0.0];
+        let idle = InputState::new();
+        let initial = controller
+            .update(
+                &mut scene,
+                &physics,
+                player,
+                CharacterMovementFrame::new(&idle, basis_forward, basis_right, 0.016),
+            )
+            .unwrap();
+        assert!(initial.grounded, "partial platform overlap should support the player");
+
+        let mut walk_off = InputState::new();
+        press(&mut walk_off, KeyCode::D);
+        let left_platform = controller
+            .update(
+                &mut scene,
+                &physics,
+                player,
+                CharacterMovementFrame::new(&walk_off, basis_forward, basis_right, 0.5),
+            )
+            .unwrap();
+        assert!(!left_platform.grounded);
+
+        let falling = controller
+            .update(
+                &mut scene,
+                &physics,
+                player,
+                CharacterMovementFrame::new(&idle, basis_forward, basis_right, 0.016),
+            )
+            .unwrap();
+        assert!(!falling.grounded);
+        assert!(falling.vertical_velocity < 0.0);
     }
 
     #[test]
