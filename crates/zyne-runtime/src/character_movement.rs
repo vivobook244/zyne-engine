@@ -177,6 +177,7 @@ pub struct CharacterMovementController {
     entity_id: Option<SceneEntityId>,
     vertical_velocity: f32,
     grounded: bool,
+    jump_press_consumed: bool,
 }
 
 impl CharacterMovementController {
@@ -192,6 +193,7 @@ impl CharacterMovementController {
             entity_id: None,
             vertical_velocity: 0.0,
             grounded: false,
+            jump_press_consumed: false,
         }
     }
 
@@ -269,7 +271,8 @@ impl CharacterMovementController {
         } else {
             false
         };
-        let jump_requested = grounded_for_jump && frame.input.just_key_pressed(KeyCode::Space);
+        let jump_pressed = frame.input.just_key_pressed(KeyCode::Space);
+        let jump_requested = grounded_for_jump && jump_pressed && !self.jump_press_consumed;
         let mut next_velocity = vertical_velocity(
             self.config,
             self.vertical_velocity,
@@ -315,6 +318,7 @@ impl CharacterMovementController {
         self.entity_id = Some(entity_id);
         self.vertical_velocity = next_velocity;
         self.grounded = grounded;
+        self.jump_press_consumed = jump_pressed;
         let horizontal_speed =
             (resolved[0] * resolved[0] + resolved[2] * resolved[2]).sqrt() / frame.delta_seconds;
         Ok(CharacterMovementSnapshot {
@@ -622,6 +626,32 @@ mod tests {
         assert!(!snapshot.jump_requested);
         assert!(!snapshot.grounded);
         assert!(snapshot.vertical_velocity < 0.0);
+    }
+
+    #[test]
+    fn airborne_jump_press_is_consumed_before_landing_during_fixed_update_catch_up() {
+        let (mut scene, player) = setup();
+        let near_floor =
+            Transform3d::new([0.0, 0.53, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap();
+        assert!(scene.set_entity_transform(player, near_floor));
+
+        let physics = PhysicsWorld::new();
+        let mut input = InputState::new();
+        press(&mut input, KeyCode::Space);
+        let mut controller = CharacterMovementController::new();
+        let frame = |input: &InputState| {
+            CharacterMovementFrame::new(input, [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], 0.016)
+        };
+
+        let landing_tick = controller.update(&mut scene, &physics, player, frame(&input)).unwrap();
+        assert!(!landing_tick.jump_requested);
+        assert!(landing_tick.grounded);
+
+        let catch_up_tick = controller.update(&mut scene, &physics, player, frame(&input)).unwrap();
+        assert!(
+            !catch_up_tick.jump_requested,
+            "an airborne press must not be buffered until a later catch-up tick lands"
+        );
     }
 
     #[test]
