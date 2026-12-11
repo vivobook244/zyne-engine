@@ -962,13 +962,11 @@ mod tests {
 
         let observations = observations.borrow();
         assert!(!observations.is_empty(), "fixed update should run");
-        assert!(
-            observations
-                .iter()
-                .all(|&(just_pressed, held, just_released, fixed_just_pressed)| {
-                    !just_pressed && !held && just_released && !fixed_just_pressed
-                })
-        );
+        assert!(observations.iter().all(
+            |&(just_pressed, held, just_released, fixed_just_pressed)| {
+                !just_pressed && !held && just_released && !fixed_just_pressed
+            }
+        ));
     }
 
     #[test]

@@ -233,8 +233,10 @@ impl InputState {
         self.scroll_delta = (0.0, 0.0);
         self.keys_released.extend(self.keys_down.drain());
         self.mouse_released.extend(self.mouse_down.drain());
-        self.fixed_keys_released.extend(self.keys_released.iter().copied());
-        self.fixed_mouse_released.extend(self.mouse_released.iter().copied());
+        self.fixed_keys_released
+            .extend(self.keys_released.iter().copied());
+        self.fixed_mouse_released
+            .extend(self.mouse_released.iter().copied());
     }
 
     /// Returns whether a key is currently held.
