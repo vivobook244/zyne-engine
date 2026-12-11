@@ -1074,7 +1074,7 @@ mod tests {
         let platform = scene
             .spawn_entity(
                 "Platform",
-                Transform3d::identity(),
+                Transform3d::new([0.0, -0.5, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap(),
             )
             .unwrap();
         scene.set_entity_collider(
