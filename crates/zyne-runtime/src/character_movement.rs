@@ -928,12 +928,7 @@ mod tests {
 
         let physics = PhysicsWorld::new();
         let idle = InputState::new();
-        let frame = CharacterMovementFrame::new(
-            &idle,
-            [0.0, 0.0, -1.0],
-            [1.0, 0.0, 0.0],
-            0.016,
-        );
+        let frame = CharacterMovementFrame::new(&idle, [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], 0.016);
         let mut controller = CharacterMovementController::new();
         controller
             .update(&mut scene, &physics, first_player, frame)
