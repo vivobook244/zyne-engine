@@ -142,7 +142,11 @@ impl std::fmt::Display for PhysicsError {
     }
 }
 
-impl std::error::Error for PhysicsError {}
+impl std::error::Error for PhysicsError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.source)
+    }
+}
 
 /// Failure while resolving a requested kinematic movement against solid colliders.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -173,7 +177,14 @@ impl std::fmt::Display for KinematicMoveError {
     }
 }
 
-impl std::error::Error for KinematicMoveError {}
+impl std::error::Error for KinematicMoveError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Physics(error) => Some(error),
+            Self::MissingCollider(_) | Self::NonFiniteDisplacement(_) => None,
+        }
+    }
+}
 
 impl From<PhysicsError> for KinematicMoveError {
     fn from(error: PhysicsError) -> Self {
@@ -1189,5 +1200,43 @@ mod tests {
         physics.clear();
         assert_eq!(physics.active_pair_count(), 0);
         assert_eq!(physics.events(), &[]);
+    }
+}
+
+#[cfg(test)]
+mod error_source_tests {
+    use super::{KinematicMoveError, PhysicsError};
+    use std::error::Error;
+    use zyne_math::Aabb3Error;
+    use zyne_scene::SceneEntityId;
+
+    fn physics_error() -> PhysicsError {
+        PhysicsError {
+            entity_id: SceneEntityId::from_uuid(uuid::Uuid::nil()),
+            source: Aabb3Error::NonFiniteComponent,
+        }
+    }
+
+    #[test]
+    fn physics_error_exposes_its_aabb_cause() {
+        let error = physics_error();
+
+        assert!(
+            Error::source(&error)
+                .and_then(|source| source.downcast_ref::<Aabb3Error>())
+                .is_some()
+        );
+    }
+
+    #[test]
+    fn kinematic_error_exposes_the_nested_physics_error_chain() {
+        let error = KinematicMoveError::Physics(physics_error());
+        let physics = Error::source(&error).expect("physics error should be exposed");
+        assert!(physics.downcast_ref::<PhysicsError>().is_some());
+        assert!(
+            Error::source(physics)
+                .and_then(|source| source.downcast_ref::<Aabb3Error>())
+                .is_some()
+        );
     }
 }

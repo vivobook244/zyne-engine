@@ -168,7 +168,19 @@ impl fmt::Display for CharacterMovementError {
     }
 }
 
-impl std::error::Error for CharacterMovementError {}
+impl std::error::Error for CharacterMovementError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Physics(error) => Some(error),
+            Self::InvalidConfiguration
+            | Self::InvalidDeltaTime
+            | Self::InvalidMovementBasis
+            | Self::MissingEntityOrCollider(_)
+            | Self::ControllerEntityMismatch { .. }
+            | Self::InvalidTransform => None,
+        }
+    }
+}
 
 /// Stateful character locomotion and vertical movement, advanced on fixed ticks.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -471,7 +483,7 @@ mod tests {
     };
     use zyne_core::{ButtonState, InputEvent, InputState, KeyCode};
     use zyne_math::{Aabb3, Transform3d};
-    use zyne_physics::PhysicsWorld;
+    use zyne_physics::{KinematicMoveError, PhysicsWorld};
     use zyne_scene::{Collider3d, ColliderKind, CollisionFilter, Scene};
 
     fn setup() -> (Scene, zyne_scene::SceneEntityId) {
@@ -1252,6 +1264,22 @@ mod tests {
         assert_eq!(
             scene.entity_transform(second_player),
             Some(second_transform_before)
+        );
+    }
+
+    #[test]
+    fn character_movement_error_exposes_nested_physics_cause() {
+        use std::error::Error;
+
+        let (_, entity) = setup();
+        let error = CharacterMovementError::Physics(
+            KinematicMoveError::NonFiniteDisplacement(entity),
+        );
+
+        assert!(
+            Error::source(&error)
+                .and_then(|source| source.downcast_ref::<KinematicMoveError>())
+                .is_some()
         );
     }
 
