@@ -670,6 +670,50 @@ mod tests {
     }
 
     #[test]
+    fn jump_edge_only_launches_once_across_fixed_update_catch_up() {
+        let (mut scene, player) = setup();
+        let physics = PhysicsWorld::new();
+        let mut controller = CharacterMovementController::new();
+        let mut input = InputState::new();
+        press(&mut input, KeyCode::Space);
+
+        let first = controller
+            .update(
+                &mut scene,
+                &physics,
+                player,
+                CharacterMovementFrame::new(
+                    &input,
+                    [0.0, 0.0, -1.0],
+                    [1.0, 0.0, 0.0],
+                    0.01,
+                ),
+            )
+            .unwrap();
+        assert!(first.jump_requested);
+
+        for tick in 1..8 {
+            let snapshot = controller
+                .update(
+                    &mut scene,
+                    &physics,
+                    player,
+                    CharacterMovementFrame::new(
+                        &input,
+                        [0.0, 0.0, -1.0],
+                        [1.0, 0.0, 0.0],
+                        0.01,
+                    ),
+                )
+                .unwrap();
+            assert!(
+                !snapshot.jump_requested,
+                "the same frame edge must not launch another jump on catch-up tick {tick}"
+            );
+        }
+    }
+
+    #[test]
     fn walk_and_run_use_configured_speeds() {
         let (mut scene, player) = setup();
         let physics = PhysicsWorld::new();
