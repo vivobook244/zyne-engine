@@ -655,12 +655,7 @@ mod tests {
                 &mut scene,
                 &physics,
                 player,
-                CharacterMovementFrame::new(
-                    &input,
-                    [0.0, 0.0, -1.0],
-                    [1.0, 0.0, 0.0],
-                    0.016,
-                ),
+                CharacterMovementFrame::new(&input, [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], 0.016),
             )
             .unwrap();
         assert!(
