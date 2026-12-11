@@ -836,7 +836,7 @@ mod tests {
         ButtonState, Engine, EngineConfig, EngineContext, InputEvent, KeyCode, ZyneError,
         ZyneResult,
     };
-    use zyne_platform::{PlatformEvent, WindowConfig, WindowSize};
+    use zyne_platform::{PlatformEvent, WindowConfig, WindowEvent, WindowSize};
 
     struct RecordingEngine {
         callbacks: Rc<RefCell<Vec<&'static str>>>,
@@ -879,6 +879,94 @@ mod tests {
         fn on_shutdown(&mut self, _context: &EngineContext) -> ZyneResult<()> {
             Ok(())
         }
+    }
+
+    struct InputRecordingEngine {
+        observations: Rc<RefCell<Vec<(bool, bool, bool)>>>,
+    }
+
+    impl Engine for InputRecordingEngine {
+        fn on_start(&mut self, _context: &EngineContext) -> ZyneResult<()> {
+            Ok(())
+        }
+
+        fn on_fixed_update_with_input(
+            &mut self,
+            _context: &EngineContext,
+            _fixed_delta_seconds: f32,
+            input: &InputState,
+        ) -> ZyneResult<()> {
+            self.observations.borrow_mut().push((
+                input.just_key_pressed(KeyCode::Space),
+                input.is_key_pressed(KeyCode::Space),
+                input.just_key_released(KeyCode::Space),
+            ));
+            Ok(())
+        }
+
+        fn on_update(
+            &mut self,
+            _context: &EngineContext,
+            _delta_seconds: f32,
+        ) -> ZyneResult<()> {
+            Ok(())
+        }
+
+        fn on_shutdown(&mut self, _context: &EngineContext) -> ZyneResult<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn focus_loss_cancels_pending_press_before_fixed_update() {
+        let observations = Rc::new(RefCell::new(Vec::new()));
+        let context = EngineContext::new(EngineConfig::default())
+            .expect("test engine configuration should be valid");
+        let now = Instant::now();
+        let last_frame = now
+            .checked_sub(Duration::from_millis(20))
+            .expect("20 ms should fit before the current instant");
+        let next_frame = now
+            .checked_sub(Duration::from_millis(1))
+            .expect("1 ms should fit before the current instant");
+        let mut state = RuntimeState {
+            engine: InputRecordingEngine {
+                observations: Rc::clone(&observations),
+            },
+            context,
+            graphics: None,
+            render_hook: None,
+            fixed_update_hook: None,
+            animation_update_hook: None,
+            events: EventQueue::new(),
+            input: InputState::new(),
+            started: true,
+            suspended: false,
+            failure: None,
+            last_frame: Some(last_frame),
+            next_frame: Some(next_frame),
+            accumulator: 0.0,
+            fixed_delta: 0.01,
+            frame_interval: Duration::from_millis(10),
+            max_frame_delta: 0.1,
+        };
+
+        state.events.push(PlatformEvent::Input(InputEvent::Key {
+            code: KeyCode::Space,
+            state: ButtonState::Pressed,
+            repeat: false,
+        }));
+        state
+            .events
+            .push(PlatformEvent::Window(WindowEvent::Focused(false)));
+
+        update_runtime(&mut state).expect("runtime update should succeed");
+
+        let observations = observations.borrow();
+        assert!(!observations.is_empty(), "fixed update should run");
+        assert!(observations.iter().all(|&(just_pressed, held, just_released)| {
+            !just_pressed && !held && just_released
+        }));
     }
 
     #[test]
