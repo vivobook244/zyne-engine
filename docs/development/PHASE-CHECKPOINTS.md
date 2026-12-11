@@ -1,6 +1,6 @@
 # ZYNE Engine — Phase Checkpoints
 
-**Checkpoint date:** 2026-12-10  
+**Checkpoint date:** 2026-12-11  
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
 **Phase 5 closure record:** `32377d75d2def777a9c64882ce354cb4d317b10d` — Phase 5 visual acceptance and lighting/shadow regression closure.  
@@ -28,7 +28,7 @@ This file is the compact historical index for tracing project progress across ev
 | 4 | Asset & Resource Pipeline | **PARTIAL — 4.1–4.4 complete; 4.5 partial** | [Phase 4 tracker](PHASE-4-ASSETS-RESOURCES.md) | 4.4 validation is recorded complete from user-reported local gates and CI #827. 4.5 persistence and most registry/cache resolution exist; explicit missing-mesh-reference reporting remains open. |
 | 5 | Materials, Lighting & Environment | **COMPLETED — 2026-12-01** | [Phase 5.5.1 HDR](PHASE-5-5-1-HDR-FOUNDATION.md), [5.5.2 tone mapping](PHASE-5-5-2-TONE-MAPPING.md), [5.5.3 exposure](PHASE-5-5-3-EXPOSURE-CONTROL.md), [5.5.4 material textures](PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md), [lighting/shadow closure](PHASE-5-LIGHTING-SHADOW-REGRESSION.md) | No remaining Phase 5 acceptance item reported open. User confirmed physical-GPU visual review passed for lighting balance, shadow placement/quality, HDR/ACES highlights, and resize stability. |
 | 6 | Physics & Collision | **COMPLETED — 2026-12-02** | [Phase 6 tracker](PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](PHASE-6-COLLISION-HARDENING-AUDIT.md) | Roadmap acceptance (collision and trigger detection) passed CI #826 and user-reported local validation/showcase review. Rigid-body dynamics and other documented non-goals remain deferred. |
-| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1–7.6 accepted; 7.7 active** | [Phase 7 architecture audit](PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.5 tracker](PHASE-7-5-CHARACTER-ANIMATION-STATE-MACHINE.md); [Phase 7.6 tracker](PHASE-7-6-CONTROLLABLE-CHARACTER-SHOWCASE.md); [Phase 7.7 tracker](PHASE-7-7-CONTROLLABLE-CHARACTER-POLISH.md) | 7.6.1–7.6.5 regression/acceptance is recorded complete at `db591dd` with CI #1267 and user-confirmed local validation. Phase 7.7 audit identified an initial-frame jump edge case; fix and spawn-grounded/airborne regressions are implemented at `fd03054`, with CI #1272 green on Ubuntu, Windows, and Mesa lavapipe. Local validation of the 7.7 code head is the next gate; further showcase/API audit follows. |
+| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1–7.6 accepted; 7.7 active** | [Phase 7 architecture audit](PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.5 tracker](PHASE-7-5-CHARACTER-ANIMATION-STATE-MACHINE.md); [Phase 7.6 tracker](PHASE-7-6-CONTROLLABLE-CHARACTER-SHOWCASE.md); [Phase 7.7 tracker](PHASE-7-7-CONTROLLABLE-CHARACTER-POLISH.md) | 7.6 remains accepted at `db591dd` with CI #1267 and user-confirmed local validation. 7.7.1 first-update grounded jump correction at `fd03054` passed CI #1272 and user-confirmed local gates (441 passed, 0 failed, 3 ignored) at docs/code head `13640db`. 7.7.2 binds each movement controller to its first successfully updated entity; cross-entity reuse is rejected before mutation. Code head `415bb4e`; CI #1278 passed Ubuntu, Windows, and Mesa lavapipe. User-local validation of 7.7.2 is pending. |
 | 8 | Camera & Gameplay Framework | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 9 | Audio & Visual Effects | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 10 | ZYNE Studio | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
@@ -485,12 +485,27 @@ Detailed tracker: [Phase 7.4 — GPU Skeletal Skinning](PHASE-7-4-GPU-SKELETAL-S
 - The user confirmed the showcase was safe/working after the local acceptance checks. Existing CI Mesa GPU pixel regressions also passed.
 - **Phase 7.6 ACCEPTED.** This closes the controllable-character showcase scope; general character-controller features such as slopes, step climbing, moving platforms, root motion, and networking remain explicit non-goals.
 
-## Phase 7.7 — Controllable Character Showcase Polish & Architecture Audit (2026-12-10)
+## Phase 7.7 — Controllable Character Showcase Polish & Architecture Audit (2026-12-11)
 
 - Detailed tracker: [Phase 7.7 — Controllable Character Showcase Polish & Architecture Audit](PHASE-7-7-CONTROLLABLE-CHARACTER-POLISH.md).
-- Audit found that a newly constructed `CharacterMovementController` had no grounded history until its first movement update. A Space edge arriving on that first update could therefore be ignored even when the character spawned on a solid floor.
-- Initial fix at `7c19801`, with Rustfmt corrections at `80e550e` and final `fd03054317d9a91da36b24a98c9f95dfad48531f` (`fd03054`): probe ground contact before consuming the initial jump edge when the controller has no grounded history and zero vertical velocity.
-- Added regressions for jumping on the first update when spawned grounded and rejecting the first-update jump when spawned airborne.
-- CI #1272: **SUCCESS** on Ubuntu workspace validation, Windows workspace validation, and Mesa lavapipe GPU pixel regressions ([run](https://github.com/vivobook244/zyne-engine/actions/runs/48523172390)).
-- User-local validation of `fd03054` is pending. Do not mark 7.7.1 accepted until the user pulls this exact code/docs head and runs all five local gates.
-- **Status: INITIAL FIX IMPLEMENTED; CI GREEN; LOCAL VALIDATION PENDING.** Next: user pulls `main`, validates locally, then continue the showcase/API architecture audit from observed source and test coverage.
+
+### 7.7.1 — First-update grounded-state bootstrap
+
+- Final code commit: `fd03054317d9a91da36b24a98c9f95dfad48531f` (`fd03054`); tracker/checkpoint docs were committed at `13640db`.
+- The controller now probes ground contact before consuming the first jump edge when it has no grounded history and zero vertical velocity.
+- Regressions cover first-update jump while spawned grounded and rejection of first-update jump while spawned airborne.
+- CI #1272: **SUCCESS** on Ubuntu, Windows, and Mesa lavapipe GPU pixel regressions ([run](https://github.com/vivobook244/zyne-engine/actions/runs/48523172390)).
+- User-confirmed local validation at `13640db`: fmt, strict locked Clippy, locked workspace tests (**441 passed, 0 failed, 3 ignored**), locked workspace check, and `git diff --check` all passed. The two manifest metadata warnings (`authors`, `repository`) remain non-failing.
+- **7.7.1 ACCEPTED.**
+
+### 7.7.2 — Controller/entity lifecycle isolation
+
+- Audit found that `CharacterMovementController` held per-character mutable state while accepting an arbitrary entity ID on each update. Reusing one controller with a second live entity could leak vertical velocity and grounded history across characters.
+- Controller now binds to the entity on its first successful update and returns `ControllerEntityMismatch { expected, actual }` for another entity. The mismatch is checked before scene mutation; regression verifies controller state and target transform remain unchanged.
+- Added `controller_rejects_a_different_entity_without_leaking_movement_state`; existing `despawned_character_is_rejected_without_mutating_controller_state` continues to cover despawn behavior.
+- Final code commit: `415bb4e858bc5b0a14da5e32838f1ed121a22747` (`415bb4e`). Earlier implementation/lifetime/formatting attempts: `ce6eb8b`, `288ace7`.
+- CI #1278: **SUCCESS** on Ubuntu workspace validation, Windows workspace validation, and Mesa lavapipe GPU pixel regressions ([run](https://github.com/vivobook244/zyne-engine/actions/runs/48698553739)).
+- User-local validation of the 7.7.2 code/docs head is pending; **do not mark 7.7.2 accepted** until all five local gates pass.
+- **Status: IMPLEMENTED; CI GREEN; LOCAL VALIDATION PENDING.**
+
+Next: user pulls the CI-green code and documentation commits on `main`, runs the five local gates, and reports the result. Preserve the existing local `Cargo.lock` modification and untracked Vuena Knight GLB; do not stage, reset, or discard either. After local validation, continue the remaining 7.7 audit queue (ground contact semantics, input timing, camera/character ordering, animation snapshot consistency, and public API contracts).
