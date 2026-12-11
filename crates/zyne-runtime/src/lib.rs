@@ -82,7 +82,9 @@ pub use scene_renderer::{
     SceneCharacterAnimationEngine, SceneEngine, SceneMaterialEngine, SceneMaterialRenderer,
     SceneMeshRenderer, SceneRenderError, SceneTextureEngine,
 };
-pub use third_person_camera::{ThirdPersonCameraConfig, ThirdPersonCameraController};
+pub use third_person_camera::{
+    ThirdPersonCameraConfig, ThirdPersonCameraController, ThirdPersonCameraError,
+};
 
 pub use zyne_assets::AssetRegistry;
 pub use zyne_core::{

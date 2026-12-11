@@ -1,5 +1,7 @@
 //! Renderer-neutral third-person follow camera control.
 
+use std::fmt;
+
 use zyne_core::{InputState, MouseButton};
 use zyne_math::{Camera3d, CameraError};
 
@@ -12,7 +14,8 @@ const DEFAULT_FAR: f32 = 2_000.0;
 pub struct ThirdPersonCameraConfig {
     /// World-space offset from the followed entity to the look-at target.
     pub target_offset: [f32; 3],
-    /// Initial camera distance from the look-at target.
+    /// Initial camera distance from the look-at target. Positive values outside
+    /// the configured minimum/maximum range are clamped during creation.
     pub initial_distance: f32,
     /// Minimum and maximum scroll-zoom distance.
     pub min_distance: f32,
@@ -49,6 +52,51 @@ impl Default for ThirdPersonCameraConfig {
     }
 }
 
+/// Errors returned by the third-person camera controller.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ThirdPersonCameraError {
+    /// At least one configuration parameter is NaN or infinite.
+    NonFiniteConfigParameter,
+    /// The distance range is invalid, or the initial distance is not positive.
+    InvalidDistanceRange,
+    /// Look sensitivity must not be negative.
+    NegativeLookSensitivity,
+    /// Zoom sensitivity must not be negative.
+    NegativeZoomSensitivity,
+    /// Pitch limits must be ordered and remain strictly inside the vertical poles.
+    InvalidPitchRange,
+    /// Camera construction or validation failed.
+    Camera(CameraError),
+}
+
+impl fmt::Display for ThirdPersonCameraError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NonFiniteConfigParameter => formatter.write_str("third-person camera configuration values must be finite"),
+            Self::InvalidDistanceRange => formatter.write_str("third-person camera distance range must be positive and ordered"),
+            Self::NegativeLookSensitivity => formatter.write_str("third-person camera look sensitivity must not be negative"),
+            Self::NegativeZoomSensitivity => formatter.write_str("third-person camera zoom sensitivity must not be negative"),
+            Self::InvalidPitchRange => formatter.write_str("third-person camera pitch limits must be ordered within (-pi/2, pi/2)"),
+            Self::Camera(error) => write!(formatter, "third-person camera construction failed: {error}"),
+        }
+    }
+}
+
+impl std::error::Error for ThirdPersonCameraError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Camera(error) => Some(error),
+            _ => None,
+        }
+    }
+}
+
+impl From<CameraError> for ThirdPersonCameraError {
+    fn from(error: CameraError) -> Self {
+        Self::Camera(error)
+    }
+}
+
 /// Mouse-driven camera that follows a world-space target.
 ///
 /// Hold the right mouse button and move the cursor to orbit around the target.
@@ -71,23 +119,25 @@ impl ThirdPersonCameraController {
     ///
     /// # Errors
     ///
-    /// Returns a camera validation error when the target or aspect ratio is
-    /// invalid, or when the default camera cannot be constructed.
-    pub fn new(target: [f32; 3], aspect_ratio: f32) -> Result<Self, CameraError> {
+    /// Returns a configuration or camera validation error when construction fails.
+    pub fn new(target: [f32; 3], aspect_ratio: f32) -> Result<Self, ThirdPersonCameraError> {
         Self::with_config(target, aspect_ratio, ThirdPersonCameraConfig::default())
     }
 
     /// Creates a follow camera with explicit settings.
     ///
+    /// The initial distance is clamped to the configured range, and the
+    /// initial pitch is clamped to the configured pitch limits.
+    ///
     /// # Errors
     ///
-    /// Returns a camera validation error when configuration, target, or
-    /// aspect ratio values are invalid.
+    /// Returns a configuration error for invalid settings, or a wrapped camera
+    /// validation error when the target or aspect ratio is invalid.
     pub fn with_config(
         target: [f32; 3],
         aspect_ratio: f32,
         config: ThirdPersonCameraConfig,
-    ) -> Result<Self, CameraError> {
+    ) -> Result<Self, ThirdPersonCameraError> {
         validate_config(config)?;
         let controller = Self {
             config,
@@ -110,14 +160,14 @@ impl ThirdPersonCameraController {
     ///
     /// # Errors
     ///
-    /// Returns a camera validation error if the target or resulting camera
-    /// parameters are invalid. Controller state is unchanged on failure.
+    /// Returns a wrapped camera validation error if the target or resulting
+    /// camera parameters are invalid. Controller state is unchanged on failure.
     #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
     pub fn update(
         &mut self,
         input: &InputState,
         target: [f32; 3],
-    ) -> Result<Camera3d, CameraError> {
+    ) -> Result<Camera3d, ThirdPersonCameraError> {
         let mut next_yaw = self.yaw;
         let mut next_pitch = self.pitch;
         let mut next_distance = self.distance;
@@ -165,9 +215,9 @@ impl ThirdPersonCameraController {
     ///
     /// # Errors
     ///
-    /// Returns a camera validation error when the target or stored settings
-    /// are invalid.
-    pub fn camera(&self, target: [f32; 3]) -> Result<Camera3d, CameraError> {
+    /// Returns a wrapped camera validation error when the target or stored
+    /// settings are invalid.
+    pub fn camera(&self, target: [f32; 3]) -> Result<Camera3d, ThirdPersonCameraError> {
         self.camera_with_aspect_ratio(target, self.aspect_ratio)
     }
 
@@ -179,13 +229,13 @@ impl ThirdPersonCameraController {
     ///
     /// # Errors
     ///
-    /// Returns a camera validation error when the aspect ratio or target is
-    /// invalid.
+    /// Returns a wrapped camera validation error when the aspect ratio or
+    /// target is invalid.
     pub fn camera_with_aspect_ratio(
         &self,
         target: [f32; 3],
         aspect_ratio: f32,
-    ) -> Result<Camera3d, CameraError> {
+    ) -> Result<Camera3d, ThirdPersonCameraError> {
         self.build_camera(target, aspect_ratio, self.yaw, self.pitch, self.distance)
     }
 
@@ -193,13 +243,14 @@ impl ThirdPersonCameraController {
     ///
     /// # Errors
     ///
-    /// Returns a camera validation error for a non-finite or non-positive ratio.
-    pub fn set_aspect_ratio(&mut self, aspect_ratio: f32) -> Result<(), CameraError> {
+    /// Returns a wrapped camera validation error for a non-finite or
+    /// non-positive ratio.
+    pub fn set_aspect_ratio(&mut self, aspect_ratio: f32) -> Result<(), ThirdPersonCameraError> {
         if !aspect_ratio.is_finite() {
-            return Err(CameraError::NonFiniteParameter);
+            return Err(CameraError::NonFiniteParameter.into());
         }
         if aspect_ratio <= 0.0 {
-            return Err(CameraError::InvalidAspectRatio);
+            return Err(CameraError::InvalidAspectRatio.into());
         }
         self.aspect_ratio = aspect_ratio;
         Ok(())
@@ -246,9 +297,9 @@ impl ThirdPersonCameraController {
         yaw: f32,
         pitch: f32,
         distance: f32,
-    ) -> Result<Camera3d, CameraError> {
+    ) -> Result<Camera3d, ThirdPersonCameraError> {
         if !target.iter().all(|value| value.is_finite()) {
-            return Err(CameraError::NonFiniteParameter);
+            return Err(CameraError::NonFiniteParameter.into());
         }
         let look_at = [
             target[0] + self.config.target_offset[0],
@@ -273,7 +324,7 @@ impl ThirdPersonCameraController {
     }
 }
 
-fn validate_config(config: ThirdPersonCameraConfig) -> Result<(), CameraError> {
+fn validate_config(config: ThirdPersonCameraConfig) -> Result<(), ThirdPersonCameraError> {
     if !config
         .target_offset
         .iter()
@@ -294,31 +345,40 @@ fn validate_config(config: ThirdPersonCameraConfig) -> Result<(), CameraError> {
         )
         .all(|value| value.is_finite())
     {
-        return Err(CameraError::NonFiniteParameter);
+        return Err(ThirdPersonCameraError::NonFiniteConfigParameter);
     }
     if config.min_distance <= 0.0
         || config.max_distance < config.min_distance
         || config.initial_distance <= 0.0
-        || config.look_sensitivity < 0.0
-        || config.zoom_sensitivity < 0.0
-        || config.min_pitch >= config.max_pitch
+    {
+        return Err(ThirdPersonCameraError::InvalidDistanceRange);
+    }
+    if config.look_sensitivity < 0.0 {
+        return Err(ThirdPersonCameraError::NegativeLookSensitivity);
+    }
+    if config.zoom_sensitivity < 0.0 {
+        return Err(ThirdPersonCameraError::NegativeZoomSensitivity);
+    }
+    if config.min_pitch >= config.max_pitch
         || config.min_pitch <= -std::f32::consts::FRAC_PI_2
         || config.max_pitch >= std::f32::consts::FRAC_PI_2
     {
-        return Err(CameraError::InvalidCameraDistance);
+        return Err(ThirdPersonCameraError::InvalidPitchRange);
     }
     if config.near <= 0.0 || config.far <= config.near {
-        return Err(CameraError::InvalidClipPlanes);
+        return Err(CameraError::InvalidClipPlanes.into());
     }
     if config.vertical_fov_radians <= 0.0 || config.vertical_fov_radians >= std::f32::consts::PI {
-        return Err(CameraError::InvalidFieldOfView);
+        return Err(CameraError::InvalidFieldOfView.into());
     }
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{ThirdPersonCameraConfig, ThirdPersonCameraController};
+    use super::{
+        ThirdPersonCameraConfig, ThirdPersonCameraController, ThirdPersonCameraError,
+    };
     use zyne_core::{ButtonState, InputEvent, InputState, MouseButton, ScrollDelta};
 
     #[test]
@@ -412,7 +472,7 @@ mod tests {
         assert_eq!(controller.set_aspect_ratio(2.0), Ok(()));
         assert_eq!(
             controller.camera([f32::NAN, 0.0, 0.0]).unwrap_err(),
-            zyne_math::CameraError::NonFiniteParameter
+            ThirdPersonCameraError::Camera(zyne_math::CameraError::NonFiniteParameter)
         );
         assert_eq!(controller.distance(), 5.0);
     }
@@ -423,6 +483,93 @@ mod tests {
             max_distance: 0.5,
             ..ThirdPersonCameraConfig::default()
         };
-        assert!(ThirdPersonCameraController::with_config([0.0; 3], 1.0, config).is_err());
+        assert_eq!(
+            ThirdPersonCameraController::with_config([0.0; 3], 1.0, config).unwrap_err(),
+            ThirdPersonCameraError::InvalidDistanceRange
+        );
+    }
+
+    #[test]
+    fn reports_specific_configuration_errors() {
+        let cases = [
+            (
+                ThirdPersonCameraConfig {
+                    look_sensitivity: -0.1,
+                    ..ThirdPersonCameraConfig::default()
+                },
+                ThirdPersonCameraError::NegativeLookSensitivity,
+            ),
+            (
+                ThirdPersonCameraConfig {
+                    zoom_sensitivity: -0.1,
+                    ..ThirdPersonCameraConfig::default()
+                },
+                ThirdPersonCameraError::NegativeZoomSensitivity,
+            ),
+            (
+                ThirdPersonCameraConfig {
+                    min_pitch: 0.5,
+                    max_pitch: 0.4,
+                    ..ThirdPersonCameraConfig::default()
+                },
+                ThirdPersonCameraError::InvalidPitchRange,
+            ),
+            (
+                ThirdPersonCameraConfig {
+                    target_offset: [f32::NAN, 0.0, 0.0],
+                    ..ThirdPersonCameraConfig::default()
+                },
+                ThirdPersonCameraError::NonFiniteConfigParameter,
+            ),
+        ];
+
+        for (config, expected) in cases {
+            assert_eq!(
+                ThirdPersonCameraController::with_config([0.0; 3], 1.0, config).unwrap_err(),
+                expected
+            );
+        }
+    }
+
+    #[test]
+    fn initial_distance_is_clamped_to_configured_range() {
+        let below_minimum = ThirdPersonCameraConfig {
+            initial_distance: 0.5,
+            ..ThirdPersonCameraConfig::default()
+        };
+        let controller =
+            ThirdPersonCameraController::with_config([0.0; 3], 1.0, below_minimum).unwrap();
+        assert_eq!(controller.distance(), below_minimum.min_distance);
+
+        let above_maximum = ThirdPersonCameraConfig {
+            initial_distance: 20.0,
+            ..ThirdPersonCameraConfig::default()
+        };
+        let controller =
+            ThirdPersonCameraController::with_config([0.0; 3], 1.0, above_maximum).unwrap();
+        assert_eq!(controller.distance(), above_maximum.max_distance);
+    }
+
+    #[test]
+    fn wraps_camera_validation_errors() {
+        assert_eq!(
+            ThirdPersonCameraController::new([f32::NAN, 0.0, 0.0], 1.0).unwrap_err(),
+            ThirdPersonCameraError::Camera(zyne_math::CameraError::NonFiniteParameter)
+        );
+        assert_eq!(
+            ThirdPersonCameraController::new([0.0; 3], 0.0).unwrap_err(),
+            ThirdPersonCameraError::Camera(zyne_math::CameraError::InvalidAspectRatio)
+        );
+
+        let invalid_clip_planes = ThirdPersonCameraConfig {
+            near: 10.0,
+            far: 1.0,
+            ..ThirdPersonCameraConfig::default()
+        };
+        assert_eq!(
+            ThirdPersonCameraController::with_config([0.0; 3], 1.0, invalid_clip_planes)
+                .unwrap_err(),
+            ThirdPersonCameraError::Camera(zyne_math::CameraError::InvalidClipPlanes)
+        );
     }
 }
