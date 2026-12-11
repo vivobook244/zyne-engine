@@ -323,7 +323,7 @@ impl ThirdPersonCameraController {
             look_at[1] + distance * pitch.sin(),
             look_at[2] + horizontal * yaw.cos(),
         ];
-        Camera3d::new(
+        Ok(Camera3d::new(
             position,
             look_at,
             [0.0, 1.0, 0.0],
@@ -331,7 +331,7 @@ impl ThirdPersonCameraController {
             aspect_ratio,
             self.config.near,
             self.config.far,
-        )
+        )?)
     }
 }
 
