@@ -68,28 +68,34 @@ impl OrbitCameraController {
     /// non-finite camera parameters.
     #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
     pub fn update(&mut self, input: &InputState) -> Result<Camera3d, CameraError> {
+        // Stage input-driven changes so invalid cursor deltas cannot poison the
+        // controller before the resulting camera has passed validation.
+        let mut next = self.clone();
         let cursor = input.cursor_position();
         if let Some((x, y)) = cursor.filter(|(x, y)| x.is_finite() && y.is_finite()) {
-            if let Some((delta_x, delta_y)) = self.drag_delta(input, MouseButton::Right, (x, y)) {
-                self.yaw -= delta_x * ORBIT_SENSITIVITY;
-                self.pitch = (self.pitch + delta_y * ORBIT_SENSITIVITY).clamp(MIN_PITCH, MAX_PITCH);
+            if let Some((delta_x, delta_y)) = next.drag_delta(input, MouseButton::Right, (x, y)) {
+                next.yaw -= delta_x * ORBIT_SENSITIVITY;
+                next.pitch =
+                    (next.pitch + delta_y * ORBIT_SENSITIVITY).clamp(MIN_PITCH, MAX_PITCH);
             } else if let Some((delta_x, delta_y)) =
-                self.drag_delta(input, MouseButton::Middle, (x, y))
+                next.drag_delta(input, MouseButton::Middle, (x, y))
             {
-                self.pan(delta_x, delta_y);
+                next.pan(delta_x, delta_y);
             }
-            self.last_cursor_position = Some((x, y));
+            next.last_cursor_position = Some((x, y));
         } else {
-            self.last_cursor_position = None;
+            next.last_cursor_position = None;
         }
 
         let (_, scroll_y) = input.scroll_delta();
         if scroll_y.is_finite() && scroll_y != 0.0 {
-            self.distance = (self.distance * (-(scroll_y as f32) * ZOOM_SENSITIVITY).exp())
+            next.distance = (next.distance * (-(scroll_y as f32) * ZOOM_SENSITIVITY).exp())
                 .clamp(MIN_DISTANCE, MAX_DISTANCE);
         }
 
-        self.camera()
+        let camera = next.camera()?;
+        *self = next;
+        Ok(camera)
     }
 
     /// Builds the current validated perspective camera.
@@ -256,6 +262,52 @@ mod tests {
         }));
         controller.update(&input).expect("zoom out should be valid");
         assert!((controller.distance() - 1_000.0).abs() < 1.0e-3);
+    }
+
+    #[test]
+    fn invalid_orbit_drag_preserves_controller_state() {
+        let mut controller =
+            OrbitCameraController::new([1.0, 2.0, 3.0], 5.0, 1.0).expect("controller should be valid");
+        let initial_camera = controller.camera().expect("initial camera should be valid");
+        let mut input = InputState::new();
+        input.process_event(InputEvent::CursorMoved { x: -1.0e40, y: 0.0 });
+        input.process_event(InputEvent::MouseButton {
+            button: MouseButton::Right,
+            state: ButtonState::Pressed,
+        });
+        controller.update(&input).expect("initial drag should be valid");
+
+        input.begin_frame();
+        input.process_event(InputEvent::CursorMoved { x: 1.0e40, y: 0.0 });
+        assert!(controller.update(&input).is_err());
+        assert_eq!(
+            controller.camera().expect("failed update must preserve valid camera state"),
+            initial_camera
+        );
+    }
+
+    #[test]
+    fn invalid_pan_preserves_controller_state() {
+        let mut controller =
+            OrbitCameraController::new([1.0, 2.0, 3.0], 5.0, 1.0).expect("controller should be valid");
+        let initial_target = controller.target();
+        let initial_camera = controller.camera().expect("initial camera should be valid");
+        let mut input = InputState::new();
+        input.process_event(InputEvent::CursorMoved { x: -1.0e40, y: 0.0 });
+        input.process_event(InputEvent::MouseButton {
+            button: MouseButton::Middle,
+            state: ButtonState::Pressed,
+        });
+        controller.update(&input).expect("initial pan should be valid");
+
+        input.begin_frame();
+        input.process_event(InputEvent::CursorMoved { x: 1.0e40, y: 0.0 });
+        assert!(controller.update(&input).is_err());
+        assert_eq!(controller.target(), initial_target);
+        assert_eq!(
+            controller.camera().expect("failed update must preserve valid camera state"),
+            initial_camera
+        );
     }
 
     #[test]
