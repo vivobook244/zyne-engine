@@ -820,6 +820,7 @@ mod tests {
             )
             .unwrap();
         assert!(launched.jump_requested);
+        input.end_fixed_update();
 
         let mut landed = false;
         for _ in 0..120 {
