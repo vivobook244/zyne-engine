@@ -75,8 +75,7 @@ impl OrbitCameraController {
         if let Some((x, y)) = cursor.filter(|(x, y)| x.is_finite() && y.is_finite()) {
             if let Some((delta_x, delta_y)) = next.drag_delta(input, MouseButton::Right, (x, y)) {
                 next.yaw -= delta_x * ORBIT_SENSITIVITY;
-                next.pitch =
-                    (next.pitch + delta_y * ORBIT_SENSITIVITY).clamp(MIN_PITCH, MAX_PITCH);
+                next.pitch = (next.pitch + delta_y * ORBIT_SENSITIVITY).clamp(MIN_PITCH, MAX_PITCH);
             } else if let Some((delta_x, delta_y)) =
                 next.drag_delta(input, MouseButton::Middle, (x, y))
             {
@@ -266,8 +265,8 @@ mod tests {
 
     #[test]
     fn invalid_orbit_drag_preserves_controller_state() {
-        let mut controller =
-            OrbitCameraController::new([1.0, 2.0, 3.0], 5.0, 1.0).expect("controller should be valid");
+        let mut controller = OrbitCameraController::new([1.0, 2.0, 3.0], 5.0, 1.0)
+            .expect("controller should be valid");
         let initial_camera = controller.camera().expect("initial camera should be valid");
         let mut input = InputState::new();
         input.process_event(InputEvent::CursorMoved { x: -1.0e40, y: 0.0 });
@@ -275,13 +274,17 @@ mod tests {
             button: MouseButton::Right,
             state: ButtonState::Pressed,
         });
-        controller.update(&input).expect("initial drag should be valid");
+        controller
+            .update(&input)
+            .expect("initial drag should be valid");
 
         input.begin_frame();
         input.process_event(InputEvent::CursorMoved { x: 1.0e40, y: 0.0 });
         assert!(controller.update(&input).is_err());
         assert_eq!(
-            controller.camera().expect("failed update must preserve valid camera state"),
+            controller
+                .camera()
+                .expect("failed update must preserve valid camera state"),
             initial_camera
         );
     }
@@ -298,7 +301,9 @@ mod tests {
             button: MouseButton::Middle,
             state: ButtonState::Pressed,
         });
-        controller.update(&input).expect("initial pan should be valid");
+        controller
+            .update(&input)
+            .expect("initial pan should be valid");
 
         input.begin_frame();
         input.process_event(InputEvent::CursorMoved { x: 1.0e40, y: 0.0 });
