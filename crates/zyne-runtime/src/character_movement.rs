@@ -643,11 +643,15 @@ mod tests {
             CharacterMovementFrame::new(input, [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], 0.016)
         };
 
-        let landing_tick = controller.update(&mut scene, &physics, player, frame(&input)).unwrap();
+        let landing_tick = controller
+            .update(&mut scene, &physics, player, frame(&input))
+            .unwrap();
         assert!(!landing_tick.jump_requested);
         assert!(landing_tick.grounded);
 
-        let catch_up_tick = controller.update(&mut scene, &physics, player, frame(&input)).unwrap();
+        let catch_up_tick = controller
+            .update(&mut scene, &physics, player, frame(&input))
+            .unwrap();
         assert!(
             !catch_up_tick.jump_requested,
             "an airborne press must not be buffered until a later catch-up tick lands"
