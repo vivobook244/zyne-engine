@@ -682,12 +682,7 @@ mod tests {
                 &mut scene,
                 &physics,
                 player,
-                CharacterMovementFrame::new(
-                    &input,
-                    [0.0, 0.0, -1.0],
-                    [1.0, 0.0, 0.0],
-                    0.01,
-                ),
+                CharacterMovementFrame::new(&input, [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], 0.01),
             )
             .unwrap();
         assert!(first.jump_requested);
@@ -698,12 +693,7 @@ mod tests {
                     &mut scene,
                     &physics,
                     player,
-                    CharacterMovementFrame::new(
-                        &input,
-                        [0.0, 0.0, -1.0],
-                        [1.0, 0.0, 0.0],
-                        0.01,
-                    ),
+                    CharacterMovementFrame::new(&input, [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], 0.01),
                 )
                 .unwrap();
             assert!(
