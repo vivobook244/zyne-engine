@@ -1,6 +1,6 @@
 # Phase 7.7 — Controllable Character Showcase Polish & Architecture Audit
 
-**Status:** IN PROGRESS — initial first-frame jump correction implemented; CI green; user-local validation pending.  
+**Status:** IN PROGRESS — 7.7.1 locally validated; 7.7.2 implementation and CI green; user-local validation of 7.7.2 pending.  
 **Branch:** `main`  
 **Started:** 2026-12-10  
 **Prerequisite:** Phase 7.6 accepted at `db591dd50db7ae61ed5f1cb7eacbac6603322275`.
@@ -53,16 +53,43 @@ A newly constructed `CharacterMovementController` starts without grounded histor
 - **Current gate:** user-local validation of the exact code/docs head is pending.
 - **7.7.1 is not accepted** until local validation is confirmed.
 
+## 7.7.2 — Controller/entity lifecycle isolation
+
+### Audit finding
+
+`CharacterMovementController` owns mutable per-character movement state (including vertical velocity and grounded history), while `update()` receives the target `SceneEntityId` on every call. Without an identity binding, accidentally reusing one controller for another live entity could carry the first character's movement state into the second character.
+
+### Implementation
+
+- Bind the controller to the entity on its first successful update.
+- Reject subsequent updates targeting a different entity with `CharacterMovementError::ControllerEntityMismatch`, reporting the expected and actual entity IDs.
+- Check the binding before scene mutation. A rejected cross-entity update leaves both controller state and the target entity transform unchanged.
+- Keep controller ownership explicit: the controller remains a caller-owned per-character value; this change does not add a global registry or automatic entity-despawn subscription.
+- Existing despawn handling remains covered by `despawned_character_is_rejected_without_mutating_controller_state`.
+
+### Regression coverage
+
+- `controller_rejects_a_different_entity_without_leaking_movement_state`
+- Existing despawn regression: `despawned_character_is_rejected_without_mutating_controller_state`
+
+### Implementation and CI record
+
+- Initial implementation: `ce6eb8bf971548bf1941aeac8d333875ffdbd051` (CI caught a borrowed-frame lifetime issue).
+- Borrowed-frame lifetime correction: `288ace7599d76913d484f2d4edc07cdfd0b4ad3d` (CI caught a Rustfmt layout difference).
+- Final formatting correction: `415bb4e858bc5b0a14da5e32838f1ed121a22747` (`415bb4e`).
+- GitHub Actions Rust CI #1278: **SUCCESS** on Ubuntu workspace validation, Windows workspace validation, and Mesa lavapipe GPU pixel regressions ([run](https://github.com/vivobook244/zyne-engine/actions/runs/48698553739)).
+- User-local validation of the exact code/docs head is pending.
+- **7.7.2 is implemented and CI-green, but is not accepted** until user-local validation passes.
+
 ## Further audit queue
 
-After 7.7.1 passes the local gate, continue with a source-and-test audit before assigning another implementation slice:
+After 7.7.2 passes the local gate, continue with a source-and-test audit before assigning another implementation slice:
 
-1. Controller lifecycle: initialization, repeated updates, entity despawn, and state cleanup.
-2. Ground contact semantics: probe distance, edge/platform behavior, and consistency between first-update and subsequent-update grounding.
-3. Input timing: edge-triggered jump behavior across fixed-update catch-up and focus loss.
-4. Camera/character update ordering: camera-relative movement basis, facing smoothing, and frame/fixed-tick responsibilities.
-5. Animation snapshot consistency: movement facts must reflect collision-resolved motion and the correct grounded/jump state.
-6. Public API ergonomics and error contracts: avoid redundant state ownership, ambiguous defaults, or partial mutation on failure.
+1. Ground contact semantics: probe distance, edge/platform behavior, and consistency between first-update and subsequent-update grounding.
+2. Input timing: edge-triggered jump behavior across fixed-update catch-up and focus loss.
+3. Camera/character update ordering: camera-relative movement basis, facing smoothing, and frame/fixed-tick responsibilities.
+4. Animation snapshot consistency: movement facts must reflect collision-resolved motion and the correct grounded/jump state.
+5. Public API ergonomics and error contracts: avoid redundant state ownership, ambiguous defaults, or partial mutation on failure.
 
 Each finding must include source evidence, an observable failure mode, and a minimal regression proposal. Do not implement speculative abstractions.
 
@@ -82,4 +109,4 @@ Each finding must include source evidence, an observable failure mode, and a min
 
 ## Current next step
 
-User pulls the CI-green code and documentation commits on `main`, runs the five local gates, and reports the result. Preserve any pre-existing local changes to `Cargo.lock` or the downloaded Vuena Knight asset; do not stage or discard them as part of this phase.
+User pulls the CI-green code and documentation commits on `main`, runs the five local gates, and reports the result. Preserve the pre-existing local changes to `Cargo.lock` and the downloaded Vuena Knight asset; do not stage or discard them as part of this phase.
