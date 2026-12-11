@@ -205,6 +205,9 @@ impl InputState {
 
     /// Releases every held key and mouse button, for example after focus loss.
     pub fn reset(&mut self) {
+        self.keys_pressed.clear();
+        self.mouse_pressed.clear();
+        self.scroll_delta = (0.0, 0.0);
         self.keys_released.extend(self.keys_down.drain());
         self.mouse_released.extend(self.mouse_down.drain());
     }
@@ -320,7 +323,7 @@ mod tests {
     }
 
     #[test]
-    fn reset_releases_held_keyboard_and_mouse_inputs() {
+    fn reset_cancels_pending_press_edges_and_releases_held_inputs() {
         let mut input = InputState::new();
         input.process_event(InputEvent::Key {
             code: KeyCode::A,
@@ -331,9 +334,15 @@ mod tests {
             button: MouseButton::Right,
             state: ButtonState::Pressed,
         });
+        assert!(input.just_key_pressed(KeyCode::A));
+        assert!(input.just_mouse_pressed(MouseButton::Right));
+
         input.reset();
+
         assert!(!input.is_key_pressed(KeyCode::A));
         assert!(!input.is_mouse_pressed(MouseButton::Right));
+        assert!(!input.just_key_pressed(KeyCode::A));
+        assert!(!input.just_mouse_pressed(MouseButton::Right));
         assert!(input.just_key_released(KeyCode::A));
         assert!(input.just_mouse_released(MouseButton::Right));
     }
