@@ -95,7 +95,7 @@ impl ThirdPersonCameraController {
                 .initial_distance
                 .clamp(config.min_distance, config.max_distance),
             yaw: 0.0,
-            pitch: 0.2,
+            pitch: 0.2_f32.clamp(config.min_pitch, config.max_pitch),
             aspect_ratio,
             last_cursor_position: None,
         };
@@ -329,6 +329,27 @@ mod tests {
             .camera([4.0, 5.0, 6.0])
             .expect("camera should be valid");
         assert_eq!(camera.target(), [4.0, 6.4, 6.0]);
+    }
+
+    #[test]
+    fn initial_pitch_is_clamped_to_custom_configuration_limits() {
+        let lower_limited = ThirdPersonCameraConfig {
+            min_pitch: 0.5,
+            max_pitch: 1.0,
+            ..ThirdPersonCameraConfig::default()
+        };
+        let lower_controller =
+            ThirdPersonCameraController::with_config([0.0; 3], 1.0, lower_limited).unwrap();
+        assert_eq!(lower_controller.pitch(), 0.5);
+
+        let upper_limited = ThirdPersonCameraConfig {
+            min_pitch: -1.0,
+            max_pitch: 0.1,
+            ..ThirdPersonCameraConfig::default()
+        };
+        let upper_controller =
+            ThirdPersonCameraController::with_config([0.0; 3], 1.0, upper_limited).unwrap();
+        assert_eq!(upper_controller.pitch(), 0.1);
     }
 
     #[test]
