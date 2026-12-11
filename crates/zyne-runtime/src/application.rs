@@ -882,8 +882,16 @@ mod tests {
         }
     }
 
+    #[derive(Debug, PartialEq, Eq)]
+    struct InputObservation {
+        just_pressed: bool,
+        held: bool,
+        just_released: bool,
+        fixed_just_pressed: bool,
+    }
+
     struct InputRecordingEngine {
-        observations: Rc<RefCell<Vec<(bool, bool, bool, bool)>>>,
+        observations: Rc<RefCell<Vec<InputObservation>>>,
     }
 
     impl Engine for InputRecordingEngine {
@@ -897,12 +905,12 @@ mod tests {
             _fixed_delta_seconds: f32,
             input: &InputState,
         ) -> ZyneResult<()> {
-            self.observations.borrow_mut().push((
-                input.just_key_pressed(KeyCode::Space),
-                input.is_key_pressed(KeyCode::Space),
-                input.just_key_released(KeyCode::Space),
-                input.just_fixed_key_pressed(KeyCode::Space),
-            ));
+            self.observations.borrow_mut().push(InputObservation {
+                just_pressed: input.just_key_pressed(KeyCode::Space),
+                held: input.is_key_pressed(KeyCode::Space),
+                just_released: input.just_key_released(KeyCode::Space),
+                fixed_just_pressed: input.just_fixed_key_pressed(KeyCode::Space),
+            });
             Ok(())
         }
 
@@ -962,11 +970,12 @@ mod tests {
 
         let observations = observations.borrow();
         assert!(!observations.is_empty(), "fixed update should run");
-        assert!(observations.iter().all(
-            |&(just_pressed, held, just_released, fixed_just_pressed)| {
-                !just_pressed && !held && just_released && !fixed_just_pressed
-            }
-        ));
+        assert!(observations.iter().all(|observation| {
+            !observation.just_pressed
+                && !observation.held
+                && observation.just_released
+                && !observation.fixed_just_pressed
+        }));
     }
 
     #[test]
@@ -1030,8 +1039,24 @@ mod tests {
 
         let observations = observations.borrow();
         assert_eq!(observations.len(), 2);
-        assert_eq!(observations[0], (false, true, false, true));
-        assert_eq!(observations[1], (false, true, false, false));
+        assert_eq!(
+            observations[0],
+            InputObservation {
+                just_pressed: false,
+                held: true,
+                just_released: false,
+                fixed_just_pressed: true,
+            }
+        );
+        assert_eq!(
+            observations[1],
+            InputObservation {
+                just_pressed: false,
+                held: true,
+                just_released: false,
+                fixed_just_pressed: false,
+            }
+        );
     }
 
     #[test]
