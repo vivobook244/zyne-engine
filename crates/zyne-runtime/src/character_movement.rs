@@ -928,17 +928,20 @@ mod tests {
 
         let physics = PhysicsWorld::new();
         let idle = InputState::new();
-        let frame = |input: &InputState| {
-            CharacterMovementFrame::new(input, [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], 0.016)
-        };
+        let frame = CharacterMovementFrame::new(
+            &idle,
+            [0.0, 0.0, -1.0],
+            [1.0, 0.0, 0.0],
+            0.016,
+        );
         let mut controller = CharacterMovementController::new();
         controller
-            .update(&mut scene, &physics, first_player, frame(&idle))
+            .update(&mut scene, &physics, first_player, frame)
             .unwrap();
         let state_before = controller;
         let second_transform_before = scene.entity_transform(second_player).unwrap();
 
-        let result = controller.update(&mut scene, &physics, second_player, frame(&idle));
+        let result = controller.update(&mut scene, &physics, second_player, frame);
 
         assert_eq!(
             result,
