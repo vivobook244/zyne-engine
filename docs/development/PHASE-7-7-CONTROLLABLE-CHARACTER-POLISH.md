@@ -1,6 +1,6 @@
 # Phase 7.7 — Controllable Character Showcase Polish & Architecture Audit
 
-**Status:** IN PROGRESS — 7.7.1–7.7.4 accepted; 7.7.5 transactional orbit-camera correction implemented and CI-green; local validation pending.  
+**Status:** COMPLETED — 7.7.1–7.7.5 accepted (2026-12-14).  
 **Branch:** `main`  
 **Started:** 2026-12-10  
 **Prerequisite:** Phase 7.6 accepted at `db591dd50db7ae61ed5f1cb7eacbac6603322275`.
@@ -167,9 +167,39 @@ Each finding must include source evidence, an observable failure mode, and a min
 - No external physics dependency or rigid-body solver.
 - No changes to the existing collision semantics merely to simplify showcase behavior.
 
-## Current next step
+## 7.7.5 — Runtime consistency audit: ACCEPTED (2026-12-14)
 
-User pulls the CI-green code and documentation commits on `main`, runs the five local gates, and reports the result. Preserve the pre-existing local changes to `Cargo.lock` and the downloaded Vuena Knight asset; do not stage or discard them as part of this phase. After local validation, perform a focused source-and-test audit of camera/character update ordering, animation snapshot consistency, and public API/error contracts before proposing any further implementation.
+### Final implementation scope
+
+- Orbit-camera updates stage input-driven state and commit only after the candidate camera validates, preserving controller state on invalid input.
+- Added `Engine::on_pre_fixed_update_with_input`, a default no-op callback invoked once before the fixed-update catch-up loop. The controllable-character showcase synchronizes its camera input and camera-relative movement basis through this callback, removing the stale camera-yaw timing observed when rotating and moving simultaneously.
+- The callback runs once even when a rendered frame has no fixed tick, and runs before multiple fixed ticks when catch-up is required. Camera mouse delta and scroll are therefore consumed once per rendered frame, not once per fixed tick.
+- No fixed timestep, physics algorithm, input edge semantics, facing interpolation, or transform interpolation behavior was changed by this synchronization slice.
+
+### Regression coverage
+
+- `invalid_orbit_drag_preserves_controller_state`
+- `invalid_pan_preserves_controller_state`
+- `pre_fixed_update_runs_once_when_frame_has_no_fixed_ticks`
+- `pre_fixed_update_runs_once_before_multiple_fixed_ticks`
+
+### Final evidence
+
+- Camera transaction correction: `2d5634adc9c6b30c950c81cdf9c17cd18a3514c4`.
+- Camera/movement pre-fixed synchronization and regressions: final code head `c7caf7364110508789e799e0efa704b1aa4d2a7b`; formatting-only follow-up `d768bc747339d93c3c3e4d05601f3fc6816eb46e`.
+- GitHub Actions Rust CI #1326: **SUCCESS** on Ubuntu workspace validation, Windows workspace validation, and Mesa lavapipe GPU regressions ([run](https://github.com/vivobook244/zyne-engine/actions/runs/49213079382)).
+- User-confirmed local validation at `d768bc7`: formatting, strict locked Clippy, locked workspace tests, locked workspace check, and `git diff --check` passed. Test summary: **462 passed, 0 failed, 3 ignored**. The three ignored tests are GPU-dependent and were covered by the Mesa CI job.
+- User-confirmed physical-GPU showcase checks all passed: walking while rotating the camera; running while rotating; jumping while changing camera direction; and landing then immediately walking in a new direction.
+
+**7.7.5 ACCEPTED. Phase 7.7 COMPLETED.**
+
+## Deferred scope
+
+The Phase 7.7 audit did not introduce a general-purpose character controller, slopes/step climbing, moving-platform carry, root motion, networking, IK, retargeting, cross-fade, or editor tooling. These remain separate future design decisions.
+
+## Next phase
+
+Proceed to Phase 8 — Camera & Gameplay Framework with an architecture audit first. Inspect existing camera controllers, camera state ownership, input timing, character integration, and interaction/runtime extension points before defining implementation subphases. Do not duplicate the existing orbit and third-person camera APIs or introduce speculative abstractions.
 
 ## 7.7.5 — Runtime consistency audit (initial slice)
 
