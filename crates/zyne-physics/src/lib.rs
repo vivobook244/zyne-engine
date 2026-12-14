@@ -10,6 +10,9 @@ use std::collections::BTreeMap;
 use zyne_math::{Aabb3, Aabb3Error};
 use zyne_scene::{ColliderKind, Scene, SceneEntityId};
 
+mod sweep;
+pub use sweep::{SweptAabbError, SweptAabbHit, SweptAabbQuery, sweep_aabb};
+
 /// Keeps repeated kinematic updates from accumulating tiny contact overlaps.
 const KINEMATIC_CONTACT_SKIN: f32 = 1.0e-4;
 
