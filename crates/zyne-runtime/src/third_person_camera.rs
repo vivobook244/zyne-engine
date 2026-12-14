@@ -386,6 +386,7 @@ impl ThirdPersonCameraController {
     /// Returns an error for invalid delta/target values, invalid sweep geometry,
     /// an obstruction closer than the configured minimum camera distance, or
     /// invalid camera construction.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
     pub fn update_follow_with_obstruction(
         &mut self,
         target: [f32; 3],
@@ -435,14 +436,13 @@ impl ThirdPersonCameraController {
         .ignoring(followed_entity);
         let hit = sweep_aabb(scene, query)?;
 
-        let next_was_obstructed = hit.is_some();
-        let next_resolved_distance = if let Some(hit) = hit {
+        let (next_resolved_distance, next_was_obstructed) = if let Some(hit) = hit {
             let safe_distance =
                 self.distance * hit.fraction() - self.obstruction_options.safety_margin;
             if !safe_distance.is_finite() || safe_distance < self.config.min_distance {
                 return Err(ThirdPersonCameraError::NoValidCameraPlacement);
             }
-            if safe_distance < self.resolved_distance {
+            let resolved = if safe_distance < self.resolved_distance {
                 safe_distance
             } else {
                 damp_distance(
@@ -451,9 +451,10 @@ impl ThirdPersonCameraController {
                     self.obstruction_options.recovery_response,
                     delta_seconds,
                 )
-            }
+            };
+            (resolved, true)
         } else if self.was_obstructed && self.distance < self.resolved_distance {
-            self.distance
+            (self.distance, false)
         } else if self.was_obstructed {
             let recovered = damp_distance(
                 self.resolved_distance,
@@ -462,12 +463,12 @@ impl ThirdPersonCameraController {
                 delta_seconds,
             );
             if (self.distance - recovered).abs() <= 1.0e-4 {
-                self.distance
+                (self.distance, false)
             } else {
-                recovered
+                (recovered, true)
             }
         } else {
-            self.distance
+            (self.distance, false)
         };
 
         let camera = self.build_camera(
@@ -704,6 +705,7 @@ fn validate_obstruction_options(
     Ok(())
 }
 
+#[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
 fn damp_distance(current: f32, target: f32, response: f32, delta_seconds: f32) -> f32 {
     let alpha = (1.0 - (-f64::from(response) * f64::from(delta_seconds)).exp()) as f32;
     current + (target - current) * alpha
@@ -844,6 +846,11 @@ mod tests {
 
         assert!(recovering_distance > obstructed_distance);
         assert!(recovering_distance < controller.distance());
+        controller
+            .update_follow_with_obstruction([0.0; 3], 0.016, &scene, followed)
+            .unwrap();
+        assert!(controller.resolved_distance() > recovering_distance);
+        assert!(controller.resolved_distance() < controller.distance());
         for _ in 0..120 {
             controller
                 .update_follow_with_obstruction([0.0; 3], 0.016, &scene, followed)
