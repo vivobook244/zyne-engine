@@ -133,9 +133,9 @@ fn initial_overlap_normal(point: [f32; 3], bounds: Aabb3) -> [f32; 3] {
     let mut selected_distance = f32::INFINITY;
     let mut selected_sign = 1.0;
 
-    for axis in 0..3 {
-        let to_min = point[axis] - bounds.min()[axis];
-        let to_max = bounds.max()[axis] - point[axis];
+    for (axis, coordinate) in point.iter().enumerate() {
+        let to_min = *coordinate - bounds.min()[axis];
+        let to_max = bounds.max()[axis] - *coordinate;
         if to_min < selected_distance {
             selected_axis = axis;
             selected_distance = to_min;
