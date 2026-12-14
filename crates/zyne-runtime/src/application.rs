@@ -1071,11 +1071,17 @@ mod tests {
         assert_eq!(callbacks.first(), Some(&"pre-fixed"));
         assert_eq!(callbacks.last(), Some(&"variable"));
         assert_eq!(
-            callbacks.iter().filter(|&&name| name == "pre-fixed").count(),
+            callbacks
+                .iter()
+                .filter(|&&name| name == "pre-fixed")
+                .count(),
             1
         );
         let fixed_updates = callbacks.iter().filter(|&&name| name == "fixed").count();
-        assert!(fixed_updates >= 4, "expected multiple fixed ticks, got {fixed_updates}");
+        assert!(
+            fixed_updates >= 4,
+            "expected multiple fixed ticks, got {fixed_updates}"
+        );
         assert!(
             callbacks[1..callbacks.len() - 1]
                 .iter()
