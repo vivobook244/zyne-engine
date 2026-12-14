@@ -630,16 +630,6 @@ impl<E: Engine> WindowEventHandler for ApplicationRunner<E> {
     }
 }
 
-fn run_pre_fixed_update<E: Engine>(state: &mut RuntimeState<E>) -> ZyneResult<()> {
-    let RuntimeState {
-        engine,
-        context,
-        input,
-        ..
-    } = state;
-    engine.on_pre_fixed_update_with_input(context, input)
-}
-
 fn update_runtime<E: Engine>(state: &mut RuntimeState<E>) -> ZyneResult<()> {
     for event in state.events.drain() {
         match event {
@@ -690,7 +680,15 @@ fn update_runtime<E: Engine>(state: &mut RuntimeState<E>) -> ZyneResult<()> {
     let mut fixed_updates = 0;
     let fixed_update_started = Instant::now();
 
-    run_pre_fixed_update(state)?;
+    {
+        let RuntimeState {
+            engine,
+            context,
+            input,
+            ..
+        } = state;
+        engine.on_pre_fixed_update_with_input(context, input)?;
+    }
 
     while state.accumulator >= fixed_delta && fixed_updates < MAX_FIXED_UPDATES_PER_FRAME {
         let fixed_update_result = {

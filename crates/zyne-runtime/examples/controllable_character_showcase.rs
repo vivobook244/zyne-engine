@@ -140,7 +140,8 @@ impl Engine for ControllableCharacterShowcase {
         input: &InputState,
     ) -> ZyneResult<()> {
         let target = self.character_target()?;
-        self.camera.update(input, target).map_err(subsystem_error)
+        self.camera.update(input, target).map_err(subsystem_error)?;
+        Ok(())
     }
 
     fn on_update_with_input(
