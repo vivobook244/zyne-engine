@@ -588,5 +588,6 @@ Phase 8 scope is agreed, but **implementation has not started**. The immediate n
 - Confirmed gaps: third-person target following is immediate; the physics crate has no ray/shape cast; scene collider snapshots already provide deterministic IDs, transforms, collider kinds, and filters.
 - Proposed additive path: delta-time exponential follow smoothing, a stateless swept-AABB query against compatible solid world-space AABBs, immediate camera pull-in before an obstruction, and damped recovery after the path clears.
 - Existing public ThirdPersonCameraConfig field layout and Engine callback ordering are to remain compatible. Camera input stays synchronized in the pre-fixed callback; frame-delta follow/obstruction work occurs in the variable update.
-- **Status: DESIGN PROPOSED — IMPLEMENTATION NOT STARTED.** No source-code or runtime acceptance is claimed.
-- Next implementation slice: add deterministic swept-AABB query + tests in zyne-physics; wait for the current documentation CI before starting.
+- **Status: PARTIAL IMPLEMENTATION IN CODE — CI AND USER-LOCAL VALIDATION PENDING.** Swept-AABB query and follow smoothing are implemented; obstruction integration/recovery and physical-GPU acceptance remain.
+- Follow smoothing adds `ThirdPersonFollowOptions`, `update_input`, `update_follow`, and `camera_at_follow_target` while preserving `ThirdPersonCameraConfig` layout and the legacy `update(input, target)` API. The showcase now updates camera input before fixed ticks and follow target with frame delta during variable update.
+- Next slice: finish CI/local validation, then integrate immediate obstruction pull-in and damped distance recovery using the swept-AABB query.
