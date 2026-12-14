@@ -29,7 +29,7 @@ This file is the compact historical index for tracing project progress across ev
 | 5 | Materials, Lighting & Environment | **COMPLETED — 2026-12-01** | [Phase 5.5.1 HDR](PHASE-5-5-1-HDR-FOUNDATION.md), [5.5.2 tone mapping](PHASE-5-5-2-TONE-MAPPING.md), [5.5.3 exposure](PHASE-5-5-3-EXPOSURE-CONTROL.md), [5.5.4 material textures](PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md), [lighting/shadow closure](PHASE-5-LIGHTING-SHADOW-REGRESSION.md) | No remaining Phase 5 acceptance item reported open. User confirmed physical-GPU visual review passed for lighting balance, shadow placement/quality, HDR/ACES highlights, and resize stability. |
 | 6 | Physics & Collision | **COMPLETED — 2026-12-02** | [Phase 6 tracker](PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](PHASE-6-COLLISION-HARDENING-AUDIT.md) | Roadmap acceptance (collision and trigger detection) passed CI #826 and user-reported local validation/showcase review. Rigid-body dynamics and other documented non-goals remain deferred. |
 | 7 | Character & Animation | **COMPLETED — 2026-12-14** | [Phase 7 architecture audit](PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.5 tracker](PHASE-7-5-CHARACTER-ANIMATION-STATE-MACHINE.md); [Phase 7.6 tracker](PHASE-7-6-CONTROLLABLE-CHARACTER-SHOWCASE.md); [Phase 7.7 tracker](PHASE-7-7-CONTROLLABLE-CHARACTER-POLISH.md) | 7.1–7.6 accepted. 7.7.1–7.7.4 accepted; 7.7.5 runtime consistency audit accepted at `d768bc7`. CI #1326 passed Ubuntu, Windows, and Mesa lavapipe. User-confirmed local gates passed (462 passed, 0 failed, 3 ignored), and four physical-GPU movement/camera scenarios passed. Phase 7 is closed; future character-controller extensions remain separate scope. |
-| 8 | Camera & Gameplay Framework | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
+| 8 | Camera & Gameplay Framework | **AUDIT COMPLETE — IMPLEMENTATION PLANNED** | [Phase 8 architecture audit](PHASE-8-CAMERA-GAMEPLAY-AUDIT.md); [Roadmap](../ROADMAP.md) | Architecture and scope agreed 2026-12-14. 8.1–8.5 are planned; no implementation or acceptance claimed. |
 | 9 | Audio & Visual Effects | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 10 | ZYNE Studio | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 11 | Build, Optimization & Release | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
@@ -550,6 +550,21 @@ Next: user pulls the CI-green code and documentation commits on `main`, runs the
 - The new pre-fixed-update callback synchronizes camera-relative movement once per rendered frame and is covered by zero-fixed-tick and multi-fixed-tick regressions.
 - **Phase 7.7.5 ACCEPTED; Phase 7 COMPLETED.**
 
-## Phase 8 kickoff — Camera & Gameplay Framework
+## Phase 8 architecture audit — Camera & Gameplay Framework (2026-12-14)
 
-Phase 8 is the next active planning target. Begin with a source-and-test architecture audit of existing camera controllers, camera state/configuration ownership, input timing, character/camera integration, and runtime interaction extension points. Reuse the existing orbit and third-person camera contracts where appropriate. Define numbered implementation slices only after the audit identifies concrete gaps and regression/acceptance criteria. No Phase 8 implementation is claimed yet.
+The source-and-test audit is recorded in [Phase 8 — Camera & Gameplay Framework Architecture Audit](PHASE-8-CAMERA-GAMEPLAY-AUDIT.md), audited at `01e006b`.
+
+- Existing `Camera3d`, `OrbitCameraController`, and `ThirdPersonCameraController` provide validated renderer-neutral camera math and input-driven controls. Existing game-owned controller state plus `Engine::camera` is a viable ownership baseline; a new camera registry/entity is not justified yet.
+- `Engine::on_pre_fixed_update_with_input` provides a frame-sampled input synchronization point before zero or more fixed updates. Phase 7.7.5 already covers the critical camera-relative movement ordering.
+- Third-person follow is immediate and has no temporal smoothing or obstruction correction.
+- Physics exposes AABB overlap and bounded kinematic movement but no audited public ray/shape query suitable for camera obstruction or general target picking.
+- Overlap events are available, but there is no reusable target-selection and interaction-dispatch contract.
+
+Agreed planning sequence:
+1. **8.1 Camera Framework Contracts** — confirm ownership/update semantics and preserve current API compatibility; add no abstraction unless a concrete requirement proves it necessary.
+2. **8.2 Third-Person Follow & Obstruction** — deterministic smoothing and a properly tested spatial query/camera obstruction path.
+3. **8.3 Camera Modes & Aim** — explicit follow/aim transition semantics while retaining the orbit controller.
+4. **8.4 Gameplay Interaction** — renderer-neutral target eligibility, deterministic selection, and interaction dispatch.
+5. **8.5 Camera & Gameplay Integration Acceptance** — regression matrix and physical-GPU showcase.
+
+Phase 8 scope is agreed, but **implementation has not started**. The immediate next task is the narrow 8.1 source/test design pass. The detailed audit defines test cases, visual acceptance, and non-goals. Do not create camera registries, generic gameplay frameworks, or physics features without demonstrated need.
