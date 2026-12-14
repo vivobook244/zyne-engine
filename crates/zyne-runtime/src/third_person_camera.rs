@@ -52,6 +52,19 @@ impl Default for ThirdPersonCameraConfig {
     }
 }
 
+/// Temporal follow behavior kept separate from the legacy camera configuration.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ThirdPersonFollowOptions {
+    /// Exponential convergence rate in inverse seconds. Zero disables smoothing.
+    pub response: f32,
+}
+
+impl Default for ThirdPersonFollowOptions {
+    fn default() -> Self {
+        Self { response: 12.0 }
+    }
+}
+
 /// Errors returned by the third-person camera controller.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ThirdPersonCameraError {
@@ -65,6 +78,12 @@ pub enum ThirdPersonCameraError {
     NegativeZoomSensitivity,
     /// Pitch limits must be ordered and remain strictly inside the vertical poles.
     InvalidPitchRange,
+    /// Follow delta time must be finite and non-negative.
+    InvalidDeltaSeconds,
+    /// Follow response must be finite.
+    NonFiniteFollowResponse,
+    /// Follow response must not be negative.
+    NegativeFollowResponse,
     /// Camera construction or validation failed.
     Camera(CameraError),
 }
@@ -85,6 +104,15 @@ impl fmt::Display for ThirdPersonCameraError {
             }
             Self::InvalidPitchRange => formatter
                 .write_str("third-person camera pitch limits must be ordered within (-pi/2, pi/2)"),
+            Self::InvalidDeltaSeconds => {
+                formatter.write_str("third-person camera delta time must be finite and non-negative")
+            }
+            Self::NonFiniteFollowResponse => {
+                formatter.write_str("third-person follow response must be finite")
+            }
+            Self::NegativeFollowResponse => {
+                formatter.write_str("third-person follow response must not be negative")
+            }
             Self::Camera(error) => write!(
                 formatter,
                 "third-person camera construction failed: {error}"
@@ -122,6 +150,8 @@ pub struct ThirdPersonCameraController {
     yaw: f32,
     pitch: f32,
     aspect_ratio: f32,
+    follow_target: [f32; 3],
+    follow_options: ThirdPersonFollowOptions,
     last_cursor_position: Option<(f64, f64)>,
 }
 
@@ -149,7 +179,26 @@ impl ThirdPersonCameraController {
         aspect_ratio: f32,
         config: ThirdPersonCameraConfig,
     ) -> Result<Self, ThirdPersonCameraError> {
+        Self::with_follow_options(
+            target,
+            aspect_ratio,
+            config,
+            ThirdPersonFollowOptions::default(),
+        )
+    }
+
+    /// Creates a follow camera with explicit orbit and temporal-follow settings.
+    ///
+    /// The follow target starts at the supplied world-space position. New
+    /// targets are approached by `update_follow` using frame delta time.
+    pub fn with_follow_options(
+        target: [f32; 3],
+        aspect_ratio: f32,
+        config: ThirdPersonCameraConfig,
+        follow_options: ThirdPersonFollowOptions,
+    ) -> Result<Self, ThirdPersonCameraError> {
         validate_config(config)?;
+        validate_follow_options(follow_options)?;
         let controller = Self {
             config,
             distance: config
@@ -158,6 +207,8 @@ impl ThirdPersonCameraController {
             yaw: 0.0,
             pitch: 0.2_f32.clamp(config.min_pitch, config.max_pitch),
             aspect_ratio,
+            follow_target: target,
+            follow_options,
             last_cursor_position: None,
         };
         controller.camera(target)?;
@@ -175,6 +226,86 @@ impl ThirdPersonCameraController {
     /// camera parameters are invalid. Controller state is unchanged on failure.
     #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
     pub fn update(
+        &mut self,
+        input: &InputState,
+        target: [f32; 3],
+    ) -> Result<Camera3d, ThirdPersonCameraError> {
+        let camera = self.apply_input(input, target)?;
+        self.follow_target = target;
+        Ok(camera)
+    }
+
+    /// Applies orbit and zoom input without changing the followed target.
+    ///
+    /// Intended for the pre-fixed-update callback so camera-relative movement
+    /// observes the latest yaw before fixed simulation runs.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+    pub fn update_input(
+        &mut self,
+        input: &InputState,
+    ) -> Result<Camera3d, ThirdPersonCameraError> {
+        self.apply_input(input, self.follow_target)
+    }
+
+    /// Advances the smoothed follow target using frame delta time.
+    ///
+    /// Exponential damping is frame-rate independent for a stationary
+    /// destination. A zero delta leaves the target unchanged; a large delta
+    /// converges without overshooting. Invalid input never mutates controller
+    /// state.
+    pub fn update_follow(
+        &mut self,
+        target: [f32; 3],
+        delta_seconds: f32,
+    ) -> Result<Camera3d, ThirdPersonCameraError> {
+        if !delta_seconds.is_finite() || delta_seconds < 0.0 {
+            return Err(ThirdPersonCameraError::InvalidDeltaSeconds);
+        }
+        if !target.iter().all(|value| value.is_finite()) {
+            return Err(CameraError::NonFiniteParameter.into());
+        }
+
+        let response = f64::from(self.follow_options.response);
+        let elapsed = f64::from(delta_seconds);
+        let alpha = (1.0 - (-response * elapsed).exp()) as f32;
+        let mut next_target = self.follow_target;
+        for axis in 0..3 {
+            let current = f64::from(self.follow_target[axis]);
+            let destination = f64::from(target[axis]);
+            let value = current + (destination - current) * f64::from(alpha);
+            if !value.is_finite() || value.abs() > f64::from(f32::MAX) {
+                return Err(CameraError::NonFiniteParameter.into());
+            }
+            next_target[axis] = value as f32;
+        }
+
+        let camera = self.build_camera(
+            next_target,
+            self.aspect_ratio,
+            self.yaw,
+            self.pitch,
+            self.distance,
+        )?;
+        self.follow_target = next_target;
+        Ok(camera)
+    }
+
+    /// Returns the currently smoothed world-space follow target.
+    #[must_use]
+    pub const fn follow_target(&self) -> [f32; 3] {
+        self.follow_target
+    }
+
+    /// Builds the camera at the current smoothed target for a viewport.
+    pub fn camera_at_follow_target(
+        &self,
+        aspect_ratio: f32,
+    ) -> Result<Camera3d, ThirdPersonCameraError> {
+        self.camera_with_aspect_ratio(self.follow_target, aspect_ratio)
+    }
+
+    #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+    fn apply_input(
         &mut self,
         input: &InputState,
         target: [f32; 3],
@@ -335,6 +466,18 @@ impl ThirdPersonCameraController {
     }
 }
 
+fn validate_follow_options(
+    options: ThirdPersonFollowOptions,
+) -> Result<(), ThirdPersonCameraError> {
+    if !options.response.is_finite() {
+        return Err(ThirdPersonCameraError::NonFiniteFollowResponse);
+    }
+    if options.response < 0.0 {
+        return Err(ThirdPersonCameraError::NegativeFollowResponse);
+    }
+    Ok(())
+}
+
 fn validate_config(config: ThirdPersonCameraConfig) -> Result<(), ThirdPersonCameraError> {
     if !config
         .target_offset
@@ -389,6 +532,80 @@ fn validate_config(config: ThirdPersonCameraConfig) -> Result<(), ThirdPersonCam
 mod tests {
     use super::{ThirdPersonCameraConfig, ThirdPersonCameraController, ThirdPersonCameraError};
     use zyne_core::{ButtonState, InputEvent, InputState, MouseButton, ScrollDelta};
+
+    #[test]
+    fn follow_smoothing_converges_monotonically_without_overshoot() {
+        let mut controller = ThirdPersonCameraController::with_follow_options(
+            [0.0; 3],
+            1.0,
+            ThirdPersonCameraConfig::default(),
+            super::ThirdPersonFollowOptions { response: 4.0 },
+        )
+        .unwrap();
+
+        let first = controller.update_follow([10.0, 0.0, 0.0], 0.1).unwrap();
+        let first_x = controller.follow_target()[0];
+        let second = controller.update_follow([10.0, 0.0, 0.0], 0.1).unwrap();
+        let second_x = controller.follow_target()[0];
+
+        assert!(first_x > 0.0 && first_x < 10.0);
+        assert!(second_x > first_x && second_x < 10.0);
+        assert!(first.position()[0].is_finite());
+        assert!(second.position()[0].is_finite());
+    }
+
+    #[test]
+    fn follow_smoothing_is_independent_of_frame_partition_for_fixed_destination() {
+        let mut single = ThirdPersonCameraController::new([0.0; 3], 1.0).unwrap();
+        let mut partitioned = ThirdPersonCameraController::new([0.0; 3], 1.0).unwrap();
+
+        single.update_follow([10.0, 0.0, 0.0], 0.5).unwrap();
+        for _ in 0..5 {
+            partitioned.update_follow([10.0, 0.0, 0.0], 0.1).unwrap();
+        }
+
+        assert!((single.follow_target()[0] - partitioned.follow_target()[0]).abs() < 1.0e-5);
+    }
+
+    #[test]
+    fn zero_and_large_follow_deltas_are_stable() {
+        let mut controller = ThirdPersonCameraController::new([1.0, 2.0, 3.0], 1.0).unwrap();
+        controller.update_follow([9.0, 8.0, 7.0], 0.0).unwrap();
+        assert_eq!(controller.follow_target(), [1.0, 2.0, 3.0]);
+
+        controller.update_follow([9.0, 8.0, 7.0], 1000.0).unwrap();
+        let target = controller.follow_target();
+        assert!((target[0] - 9.0).abs() < 1.0e-4);
+        assert!((target[1] - 8.0).abs() < 1.0e-4);
+        assert!((target[2] - 7.0).abs() < 1.0e-4);
+    }
+
+    #[test]
+    fn invalid_follow_updates_preserve_controller_state() {
+        let mut controller = ThirdPersonCameraController::new([1.0, 2.0, 3.0], 1.0).unwrap();
+        let before = controller.follow_target();
+
+        assert_eq!(
+            controller.update_follow([4.0, 5.0, 6.0], f32::NAN).unwrap_err(),
+            ThirdPersonCameraError::InvalidDeltaSeconds
+        );
+        assert_eq!(
+            controller.update_follow([4.0, 5.0, 6.0], -0.1).unwrap_err(),
+            ThirdPersonCameraError::InvalidDeltaSeconds
+        );
+        assert!(controller.update_follow([f32::INFINITY, 0.0, 0.0], 0.1).is_err());
+        assert_eq!(controller.follow_target(), before);
+    }
+
+    #[test]
+    fn input_only_update_keeps_the_smoothed_follow_target() {
+        let mut controller = ThirdPersonCameraController::new([1.0, 2.0, 3.0], 1.0).unwrap();
+        let mut input = InputState::new();
+        input.process_event(InputEvent::CursorMoved { x: 10.0, y: 10.0 });
+
+        controller.update_input(&input).unwrap();
+        assert_eq!(controller.follow_target(), [1.0, 2.0, 3.0]);
+    }
 
     #[test]
     fn follows_a_moving_target_and_applies_target_offset() {
