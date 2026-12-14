@@ -588,6 +588,17 @@ Phase 8 scope is agreed, but **implementation has not started**. The immediate n
 - Confirmed gaps: third-person target following is immediate; the physics crate has no ray/shape cast; scene collider snapshots already provide deterministic IDs, transforms, collider kinds, and filters.
 - Proposed additive path: delta-time exponential follow smoothing, a stateless swept-AABB query against compatible solid world-space AABBs, immediate camera pull-in before an obstruction, and damped recovery after the path clears.
 - Existing public ThirdPersonCameraConfig field layout and Engine callback ordering are to remain compatible. Camera input stays synchronized in the pre-fixed callback; frame-delta follow/obstruction work occurs in the variable update.
-- **Status: PARTIAL IMPLEMENTATION IN CODE — CI AND USER-LOCAL VALIDATION PENDING.** Swept-AABB query and follow smoothing are implemented; obstruction integration/recovery and physical-GPU acceptance remain.
-- Follow smoothing adds `ThirdPersonFollowOptions`, `update_input`, `update_follow`, and `camera_at_follow_target` while preserving `ThirdPersonCameraConfig` layout and the legacy `update(input, target)` API. The showcase now updates camera input before fixed ticks and follow target with frame delta during variable update.
-- Next slice: finish CI/local validation, then integrate immediate obstruction pull-in and damped distance recovery using the swept-AABB query.
+- **Status: IMPLEMENTED IN CODE — CI AND USER-LOCAL VALIDATION PENDING.** Swept-AABB query, follow smoothing, immediate obstruction pull-in, and damped distance recovery are implemented; physical-GPU acceptance remains open.
+- Follow smoothing adds `ThirdPersonFollowOptions`, `update_input`, and `update_follow`; obstruction adds `ThirdPersonObstructionOptions`, `set_obstruction_options`, `update_follow_with_obstruction`, and `resolved_distance`. The legacy `ThirdPersonCameraConfig` field layout and existing `update(input, target)` / `camera(target)` APIs remain compatible.
+- Obstruction uses a configurable camera AABB sweep against compatible solid colliders, excludes the followed entity, ignores triggers, applies a safety margin, and preserves requested zoom independently from resolved camera distance. Recovery remains damped across frames after a hit clears or moves farther away.
+- Added controller regressions for pull-in, multi-frame recovery, followed-entity/trigger exclusion, zoom preservation, invalid options, and no-valid-placement transactional failure. The showcase now uses the scene-aware obstruction update.
+- **Next:** CI green, then user-local gates, then physical-GPU wall/corner/recovery/zoom review. Do not mark 8.2 accepted until those gates pass.
+
+
+## Phase 8.2 — Obstruction integration checkpoint (2026-12-14)
+
+- Implementation head: `ca1b8aac4851168f3034077075184749cb35dafd`.
+- Added configurable swept-AABB obstruction resolution to `ThirdPersonCameraController`; the camera pulls inward immediately on collision and recovers exponentially without overwriting requested zoom.
+- The controllable-character showcase now supplies its scene and followed entity to the obstruction-aware update.
+- Regression tests cover pull-in, smooth multi-frame recovery, trigger/followed-entity exclusion, zoom preservation, invalid options, and transactional rejection when no valid minimum-distance placement exists.
+- **Status: IMPLEMENTED; CI, user-local validation, and physical-GPU acceptance PENDING.**
