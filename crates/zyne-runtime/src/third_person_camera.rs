@@ -564,10 +564,7 @@ mod tests {
     #[test]
     fn rejects_invalid_follow_response_options() {
         for (response, expected) in [
-            (
-                f32::NAN,
-                ThirdPersonCameraError::NonFiniteFollowResponse,
-            ),
+            (f32::NAN, ThirdPersonCameraError::NonFiniteFollowResponse),
             (-1.0, ThirdPersonCameraError::NegativeFollowResponse),
         ] {
             assert_eq!(
