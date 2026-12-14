@@ -961,6 +961,129 @@ mod tests {
         }
     }
 
+    struct PreFixedRecordingEngine {
+        callbacks: Rc<RefCell<Vec<&'static str>>>,
+    }
+
+    impl Engine for PreFixedRecordingEngine {
+        fn on_start(&mut self, _context: &EngineContext) -> ZyneResult<()> {
+            Ok(())
+        }
+
+        fn on_pre_fixed_update_with_input(
+            &mut self,
+            _context: &EngineContext,
+            _input: &InputState,
+        ) -> ZyneResult<()> {
+            self.callbacks.borrow_mut().push("pre-fixed");
+            Ok(())
+        }
+
+        fn on_fixed_update(
+            &mut self,
+            _context: &EngineContext,
+            _fixed_delta_seconds: f32,
+        ) -> ZyneResult<()> {
+            self.callbacks.borrow_mut().push("fixed");
+            Ok(())
+        }
+
+        fn on_update(&mut self, _context: &EngineContext, _delta_seconds: f32) -> ZyneResult<()> {
+            self.callbacks.borrow_mut().push("variable");
+            Ok(())
+        }
+
+        fn on_shutdown(&mut self, _context: &EngineContext) -> ZyneResult<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn pre_fixed_update_runs_once_when_frame_has_no_fixed_ticks() {
+        let callbacks = Rc::new(RefCell::new(Vec::new()));
+        let context = EngineContext::new(EngineConfig::default())
+            .expect("test engine configuration should be valid");
+        let now = Instant::now();
+        let last_frame = now
+            .checked_sub(Duration::from_millis(1))
+            .expect("1 ms should fit before the current instant");
+        let mut state = RuntimeState {
+            engine: PreFixedRecordingEngine {
+                callbacks: Rc::clone(&callbacks),
+            },
+            context,
+            graphics: None,
+            render_hook: None,
+            fixed_update_hook: None,
+            animation_update_hook: None,
+            events: EventQueue::new(),
+            input: InputState::new(),
+            started: true,
+            suspended: false,
+            failure: None,
+            last_frame: Some(last_frame),
+            next_frame: Some(now),
+            accumulator: 0.0,
+            fixed_delta: 0.01,
+            frame_interval: Duration::from_millis(10),
+            max_frame_delta: 0.1,
+        };
+
+        update_runtime(&mut state).expect("runtime update should succeed");
+
+        assert_eq!(*callbacks.borrow(), ["pre-fixed", "variable"]);
+    }
+
+    #[test]
+    fn pre_fixed_update_runs_once_before_multiple_fixed_ticks() {
+        let callbacks = Rc::new(RefCell::new(Vec::new()));
+        let context = EngineContext::new(EngineConfig::default())
+            .expect("test engine configuration should be valid");
+        let now = Instant::now();
+        let last_frame = now
+            .checked_sub(Duration::from_millis(45))
+            .expect("45 ms should fit before the current instant");
+        let mut state = RuntimeState {
+            engine: PreFixedRecordingEngine {
+                callbacks: Rc::clone(&callbacks),
+            },
+            context,
+            graphics: None,
+            render_hook: None,
+            fixed_update_hook: None,
+            animation_update_hook: None,
+            events: EventQueue::new(),
+            input: InputState::new(),
+            started: true,
+            suspended: false,
+            failure: None,
+            last_frame: Some(last_frame),
+            next_frame: Some(now),
+            accumulator: 0.0,
+            fixed_delta: 0.01,
+            frame_interval: Duration::from_millis(10),
+            max_frame_delta: 0.1,
+        };
+
+        update_runtime(&mut state).expect("runtime update should succeed");
+
+        let callbacks = callbacks.borrow();
+        assert_eq!(callbacks.first(), Some(&"pre-fixed"));
+        assert_eq!(callbacks.last(), Some(&"variable"));
+        assert_eq!(
+            callbacks.iter().filter(|&&name| name == "pre-fixed").count(),
+            1
+        );
+        let fixed_updates = callbacks.iter().filter(|&&name| name == "fixed").count();
+        assert!(fixed_updates >= 4, "expected multiple fixed ticks, got {fixed_updates}");
+        assert!(
+            callbacks[1..callbacks.len() - 1]
+                .iter()
+                .all(|&name| name == "fixed"),
+            "all fixed ticks must run between pre-fixed and variable callbacks"
+        );
+    }
+
     #[test]
     fn focus_loss_cancels_pending_press_before_fixed_update() {
         let observations = Rc::new(RefCell::new(Vec::new()));
