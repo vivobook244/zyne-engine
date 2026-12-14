@@ -4,6 +4,8 @@ use std::fmt;
 
 use zyne_core::{InputState, MouseButton};
 use zyne_math::{Camera3d, CameraError};
+use zyne_physics::{SweptAabbError, SweptAabbQuery, sweep_aabb};
+use zyne_scene::{CollisionFilter, Scene, SceneEntityId};
 
 const DEFAULT_FOV: f32 = 55.0_f32.to_radians();
 const DEFAULT_NEAR: f32 = 0.1;
@@ -65,8 +67,31 @@ impl Default for ThirdPersonFollowOptions {
     }
 }
 
+/// Collision-volume and recovery settings for third-person camera obstruction.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ThirdPersonObstructionOptions {
+    /// Half extents of the axis-aligned camera clearance volume in world units.
+    pub half_extents: [f32; 3],
+    /// Additional distance kept between the camera volume and the hit surface.
+    pub safety_margin: f32,
+    /// Exponential recovery rate in inverse seconds after an obstruction clears.
+    pub recovery_response: f32,
+    /// Collision layers used by the camera sweep.
+    pub collision_filter: CollisionFilter,
+}
+
+impl Default for ThirdPersonObstructionOptions {
+    fn default() -> Self {
+        Self {
+            half_extents: [0.2, 0.2, 0.2],
+            safety_margin: 0.15,
+            recovery_response: 8.0,
+            collision_filter: CollisionFilter::default(),
+        }
+    }
+}
 /// Errors returned by the third-person camera controller.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum ThirdPersonCameraError {
     /// At least one configuration parameter is NaN or infinite.
     NonFiniteConfigParameter,
@@ -84,6 +109,12 @@ pub enum ThirdPersonCameraError {
     NonFiniteFollowResponse,
     /// Follow response must not be negative.
     NegativeFollowResponse,
+    /// Obstruction settings contain non-finite or negative values.
+    InvalidObstructionOptions,
+    /// The obstruction leaves no valid camera distance above the configured minimum.
+    NoValidCameraPlacement,
+    /// A swept-AABB query failed.
+    Sweep(SweptAabbError),
     /// Camera construction or validation failed.
     Camera(CameraError),
 }
@@ -112,6 +143,13 @@ impl fmt::Display for ThirdPersonCameraError {
             Self::NegativeFollowResponse => {
                 formatter.write_str("third-person follow response must not be negative")
             }
+            Self::InvalidObstructionOptions => {
+                formatter.write_str("third-person obstruction options must be finite and non-negative")
+            }
+            Self::NoValidCameraPlacement => {
+                formatter.write_str("camera obstruction leaves no valid placement above the minimum distance")
+            }
+            Self::Sweep(error) => write!(formatter, "third-person camera sweep failed: {error}"),
             Self::Camera(error) => write!(
                 formatter,
                 "third-person camera construction failed: {error}"
@@ -124,8 +162,15 @@ impl std::error::Error for ThirdPersonCameraError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Camera(error) => Some(error),
+            Self::Sweep(error) => Some(error),
             _ => None,
         }
+    }
+}
+
+impl From<SweptAabbError> for ThirdPersonCameraError {
+    fn from(error: SweptAabbError) -> Self {
+        Self::Sweep(error)
     }
 }
 
@@ -151,6 +196,9 @@ pub struct ThirdPersonCameraController {
     aspect_ratio: f32,
     follow_target: [f32; 3],
     follow_options: ThirdPersonFollowOptions,
+    obstruction_options: ThirdPersonObstructionOptions,
+    resolved_distance: f32,
+    was_obstructed: bool,
     last_cursor_position: Option<(f64, f64)>,
 }
 
@@ -212,6 +260,9 @@ impl ThirdPersonCameraController {
             aspect_ratio,
             follow_target: target,
             follow_options,
+            obstruction_options: ThirdPersonObstructionOptions::default(),
+            resolved_distance: config.initial_distance.clamp(config.min_distance, config.max_distance),
+            was_obstructed: false,
             last_cursor_position: None,
         };
         controller.camera(target)?;
@@ -235,6 +286,8 @@ impl ThirdPersonCameraController {
     ) -> Result<Camera3d, ThirdPersonCameraError> {
         let camera = self.apply_input(input, target)?;
         self.follow_target = target;
+        self.resolved_distance = self.distance;
+        self.was_obstructed = false;
         Ok(camera)
     }
 
@@ -297,9 +350,141 @@ impl ThirdPersonCameraController {
             self.distance,
         )?;
         self.follow_target = next_target;
+        self.resolved_distance = self.distance;
+        self.was_obstructed = false;
         Ok(camera)
     }
 
+    /// Replaces the camera obstruction settings after validating them.
+    ///
+    /// # Errors
+    ///
+    /// Returns InvalidObstructionOptions without changing the current settings
+    /// when any extent, margin, or response is invalid.
+    pub fn set_obstruction_options(
+        &mut self,
+        options: ThirdPersonObstructionOptions,
+    ) -> Result<(), ThirdPersonCameraError> {
+        validate_obstruction_options(options)?;
+        self.obstruction_options = options;
+        Ok(())
+    }
+
+    /// Advances follow smoothing and resolves the camera boom against scene solids.
+    ///
+    /// A hit pulls the camera inward immediately. When a hit moves farther away,
+    /// or the boom becomes clear, the resolved distance recovers exponentially.
+    /// The requested zoom distance remains independent from the resolved distance.
+    /// The followed entity is excluded from the sweep.
+    ///
+    /// All calculations and the final camera are validated before controller state
+    /// is committed, so errors preserve the previous follow and obstruction state.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for invalid delta/target values, invalid sweep geometry,
+    /// an obstruction closer than the configured minimum camera distance, or
+    /// invalid camera construction.
+    pub fn update_follow_with_obstruction(
+        &mut self,
+        target: [f32; 3],
+        delta_seconds: f32,
+        scene: &Scene,
+        followed_entity: SceneEntityId,
+    ) -> Result<Camera3d, ThirdPersonCameraError> {
+        if !delta_seconds.is_finite() || delta_seconds < 0.0 {
+            return Err(ThirdPersonCameraError::InvalidDeltaSeconds);
+        }
+        if !target.iter().all(|value| value.is_finite()) {
+            return Err(CameraError::NonFiniteParameter.into());
+        }
+        validate_obstruction_options(self.obstruction_options)?;
+
+        let elapsed = f64::from(delta_seconds);
+        let follow_alpha =
+            (1.0 - (-f64::from(self.follow_options.response) * elapsed).exp()) as f32;
+        let mut next_target = self.follow_target;
+        for axis in 0..3 {
+            let value = f64::from(self.follow_target[axis])
+                + (f64::from(target[axis]) - f64::from(self.follow_target[axis]))
+                    * f64::from(follow_alpha);
+            if !value.is_finite() || value.abs() > f64::from(f32::MAX) {
+                return Err(CameraError::NonFiniteParameter.into());
+            }
+            next_target[axis] = value as f32;
+        }
+
+        let look_at = [
+            next_target[0] + self.config.target_offset[0],
+            next_target[1] + self.config.target_offset[1],
+            next_target[2] + self.config.target_offset[2],
+        ];
+        let horizontal = self.distance * self.pitch.cos();
+        let displacement = [
+            horizontal * self.yaw.sin(),
+            self.distance * self.pitch.sin(),
+            horizontal * self.yaw.cos(),
+        ];
+        let query = SweptAabbQuery::new(
+            look_at,
+            self.obstruction_options.half_extents,
+            displacement,
+            self.obstruction_options.collision_filter,
+        )
+        .ignoring(followed_entity);
+        let hit = sweep_aabb(scene, query)?;
+
+        let next_was_obstructed = hit.is_some();
+        let next_resolved_distance = if let Some(hit) = hit {
+            let safe_distance =
+                self.distance * hit.fraction() - self.obstruction_options.safety_margin;
+            if !safe_distance.is_finite() || safe_distance < self.config.min_distance {
+                return Err(ThirdPersonCameraError::NoValidCameraPlacement);
+            }
+            if safe_distance < self.resolved_distance {
+                safe_distance
+            } else {
+                damp_distance(
+                    self.resolved_distance,
+                    safe_distance,
+                    self.obstruction_options.recovery_response,
+                    delta_seconds,
+                )
+            }
+        } else if self.was_obstructed {
+            let recovered = damp_distance(
+                self.resolved_distance,
+                self.distance,
+                self.obstruction_options.recovery_response,
+                delta_seconds,
+            );
+            if (self.distance - recovered).abs() <= 1.0e-4 {
+                self.distance
+            } else {
+                recovered
+            }
+        } else {
+            self.distance
+        };
+
+        let camera = self.build_camera(
+            next_target,
+            self.aspect_ratio,
+            self.yaw,
+            self.pitch,
+            next_resolved_distance,
+        )?;
+        self.follow_target = next_target;
+        self.resolved_distance = next_resolved_distance;
+        self.was_obstructed = next_was_obstructed;
+        Ok(camera)
+    }
+
+    /// Returns the current collision-resolved camera distance.
+    #[must_use]
+    pub const fn resolved_distance(&self) -> f32 {
+        self.resolved_distance
+    }
     /// Returns the currently smoothed world-space follow target.
     #[must_use]
     pub const fn follow_target(&self) -> [f32; 3] {
@@ -315,7 +500,13 @@ impl ThirdPersonCameraController {
         &self,
         aspect_ratio: f32,
     ) -> Result<Camera3d, ThirdPersonCameraError> {
-        self.camera_with_aspect_ratio(self.follow_target, aspect_ratio)
+        self.build_camera(
+            self.follow_target,
+            aspect_ratio,
+            self.yaw,
+            self.pitch,
+            self.resolved_distance,
+        )
     }
 
     #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
@@ -492,6 +683,28 @@ fn validate_follow_options(
     Ok(())
 }
 
+fn validate_obstruction_options(
+    options: ThirdPersonObstructionOptions,
+) -> Result<(), ThirdPersonCameraError> {
+    if !options
+        .half_extents
+        .iter()
+        .all(|value| value.is_finite() && *value >= 0.0)
+        || !options.safety_margin.is_finite()
+        || options.safety_margin < 0.0
+        || !options.recovery_response.is_finite()
+        || options.recovery_response < 0.0
+    {
+        return Err(ThirdPersonCameraError::InvalidObstructionOptions);
+    }
+    Ok(())
+}
+
+fn damp_distance(current: f32, target: f32, response: f32, delta_seconds: f32) -> f32 {
+    let alpha = (1.0 - (-f64::from(response) * f64::from(delta_seconds)).exp()) as f32;
+    current + (target - current) * alpha
+}
+
 fn validate_config(config: ThirdPersonCameraConfig) -> Result<(), ThirdPersonCameraError> {
     if !config
         .target_offset
@@ -546,6 +759,131 @@ fn validate_config(config: ThirdPersonCameraConfig) -> Result<(), ThirdPersonCam
 mod tests {
     use super::{ThirdPersonCameraConfig, ThirdPersonCameraController, ThirdPersonCameraError};
     use zyne_core::{ButtonState, InputEvent, InputState, MouseButton, ScrollDelta};
+    use zyne_math::{Aabb3, Transform3d};
+    use zyne_scene::{Collider3d, ColliderKind, Scene};
+
+    fn obstruction_scene() -> (Scene, zyne_scene::SceneEntityId) {
+        let mut scene = Scene::new("Camera obstruction").unwrap();
+        let wall = scene
+            .spawn_entity(
+                "Wall",
+                Transform3d::new([0.0, 1.4, 2.5], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap(),
+            )
+            .unwrap();
+        scene.set_entity_collider(
+            wall,
+            Some(Collider3d::new(
+                Aabb3::new([-2.0, -2.0, -0.1], [2.0, 2.0, 0.1]).unwrap(),
+                ColliderKind::Solid,
+            )),
+        );
+        (scene, wall)
+    }
+
+    #[test]
+    fn obstruction_pulls_camera_in_and_preserves_requested_zoom() {
+        let mut controller = ThirdPersonCameraController::new([0.0; 3], 1.0).unwrap();
+        let (scene, followed) = obstruction_scene();
+        let camera = controller
+            .update_follow_with_obstruction([0.0; 3], 0.016, &scene, followed)
+            .unwrap();
+
+        assert!(controller.resolved_distance() < controller.distance());
+        assert_eq!(controller.distance(), 5.0);
+        assert!((camera.position()[2] - controller.resolved_distance()).abs() < 1.0e-5);
+    }
+
+    #[test]
+    fn obstruction_recovery_is_smooth_after_path_clears() {
+        let mut controller = ThirdPersonCameraController::new([0.0; 3], 1.0).unwrap();
+        let (mut scene, followed) = obstruction_scene();
+        controller
+            .update_follow_with_obstruction([0.0; 3], 0.016, &scene, followed)
+            .unwrap();
+        let obstructed_distance = controller.resolved_distance();
+
+        let wall = scene.collider_snapshots()[0].entity_id;
+        scene.set_entity_collider(wall, None);
+        controller
+            .update_follow_with_obstruction([0.0; 3], 0.016, &scene, followed)
+            .unwrap();
+        let recovering_distance = controller.resolved_distance();
+
+        assert!(recovering_distance > obstructed_distance);
+        assert!(recovering_distance < controller.distance());
+        for _ in 0..120 {
+            controller
+                .update_follow_with_obstruction([0.0; 3], 0.016, &scene, followed)
+                .unwrap();
+        }
+        assert!((controller.resolved_distance() - controller.distance()).abs() < 1.0e-3);
+    }
+
+    #[test]
+    fn obstruction_ignores_followed_entity_and_triggers() {
+        let mut controller = ThirdPersonCameraController::new([0.0; 3], 1.0).unwrap();
+        let mut scene = Scene::new("Ignored character").unwrap();
+        let followed = scene
+            .spawn_entity("Character", Transform3d::identity())
+            .unwrap();
+        scene.set_entity_collider(
+            followed,
+            Some(Collider3d::new(
+                Aabb3::new([-2.0, -2.0, -2.0], [2.0, 2.0, 2.0]).unwrap(),
+                ColliderKind::Solid,
+            )),
+        );
+        controller
+            .update_follow_with_obstruction([0.0; 3], 0.016, &scene, followed)
+            .unwrap();
+        assert_eq!(controller.resolved_distance(), controller.distance());
+    }
+
+    #[test]
+    fn obstruction_too_close_returns_error_without_mutating_state() {
+        let mut controller = ThirdPersonCameraController::new([0.0; 3], 1.0).unwrap();
+        let mut scene = Scene::new("Too close").unwrap();
+        let followed = scene
+            .spawn_entity("Character", Transform3d::identity())
+            .unwrap();
+        let wall = scene
+            .spawn_entity(
+                "Near wall",
+                Transform3d::new([0.0, 1.4, 0.55], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap(),
+            )
+            .unwrap();
+        scene.set_entity_collider(
+            wall,
+            Some(Collider3d::new(
+                Aabb3::new([-2.0, -2.0, -0.1], [2.0, 2.0, 0.1]).unwrap(),
+                ColliderKind::Solid,
+            )),
+        );
+        let before_target = controller.follow_target();
+        let before_distance = controller.resolved_distance();
+
+        assert_eq!(
+            controller
+                .update_follow_with_obstruction([1.0, 0.0, 0.0], 0.1, &scene, followed)
+                .unwrap_err(),
+            ThirdPersonCameraError::NoValidCameraPlacement
+        );
+        assert_eq!(controller.follow_target(), before_target);
+        assert_eq!(controller.resolved_distance(), before_distance);
+    }
+
+    #[test]
+    fn rejects_invalid_obstruction_options_without_replacing_current_options() {
+        let mut controller = ThirdPersonCameraController::new([0.0; 3], 1.0).unwrap();
+        assert_eq!(
+            controller.set_obstruction_options(super::ThirdPersonObstructionOptions {
+                half_extents: [-0.1, 0.2, 0.2],
+                ..super::ThirdPersonObstructionOptions::default()
+            }),
+            Err(ThirdPersonCameraError::InvalidObstructionOptions)
+        );
+        assert_eq!(controller.resolved_distance(), controller.distance());
+    }
 
     #[test]
     fn zero_follow_response_disables_smoothing() {
