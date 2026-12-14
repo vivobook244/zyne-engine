@@ -1,6 +1,6 @@
 # ZYNE Engine — Phase Checkpoints
 
-**Checkpoint date:** 2026-12-11  
+**Checkpoint date:** 2026-12-14  
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
 **Phase 5 closure record:** `32377d75d2def777a9c64882ce354cb4d317b10d` — Phase 5 visual acceptance and lighting/shadow regression closure.  
@@ -28,7 +28,7 @@ This file is the compact historical index for tracing project progress across ev
 | 4 | Asset & Resource Pipeline | **PARTIAL — 4.1–4.4 complete; 4.5 partial** | [Phase 4 tracker](PHASE-4-ASSETS-RESOURCES.md) | 4.4 validation is recorded complete from user-reported local gates and CI #827. 4.5 persistence and most registry/cache resolution exist; explicit missing-mesh-reference reporting remains open. |
 | 5 | Materials, Lighting & Environment | **COMPLETED — 2026-12-01** | [Phase 5.5.1 HDR](PHASE-5-5-1-HDR-FOUNDATION.md), [5.5.2 tone mapping](PHASE-5-5-2-TONE-MAPPING.md), [5.5.3 exposure](PHASE-5-5-3-EXPOSURE-CONTROL.md), [5.5.4 material textures](PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md), [lighting/shadow closure](PHASE-5-LIGHTING-SHADOW-REGRESSION.md) | No remaining Phase 5 acceptance item reported open. User confirmed physical-GPU visual review passed for lighting balance, shadow placement/quality, HDR/ACES highlights, and resize stability. |
 | 6 | Physics & Collision | **COMPLETED — 2026-12-02** | [Phase 6 tracker](PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](PHASE-6-COLLISION-HARDENING-AUDIT.md) | Roadmap acceptance (collision and trigger detection) passed CI #826 and user-reported local validation/showcase review. Rigid-body dynamics and other documented non-goals remain deferred. |
-| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1–7.6 accepted; 7.7 active** | [Phase 7 architecture audit](PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.5 tracker](PHASE-7-5-CHARACTER-ANIMATION-STATE-MACHINE.md); [Phase 7.6 tracker](PHASE-7-6-CONTROLLABLE-CHARACTER-SHOWCASE.md); [Phase 7.7 tracker](PHASE-7-7-CONTROLLABLE-CHARACTER-POLISH.md) | 7.6 remains accepted at `db591dd` with CI #1267 and user-confirmed local validation. 7.7.1 first-update grounded jump correction at `fd03054` passed CI #1272 and user-confirmed local gates (441 passed, 0 failed, 3 ignored) at docs/code head `13640db`. 7.7.2 controller/entity lifecycle isolation at `415bb4e` passed CI #1278 and user-confirmed local gates at `cb36b1e` (440 passed, 0 failed, 3 ignored); accepted. 7.7.3 ground-contact snap-down at `35190bb` passed CI #1286; user confirmed local gates (446 passed, 0 failed, 3 ignored) and physical-GPU review; accepted. 7.7.4 input timing/focus-loss correction at `a5cea62` passed CI #1293 and user-confirmed local gates at `d806420` (447 passed, 0 failed, 3 ignored); accepted. 7.7.5 transactional orbit-camera error handling at `2d5634a` passed CI #1298 on Ubuntu, Windows, and Mesa lavapipe; local validation pending. Broader camera-ordering/API audit remains open. |
+| 7 | Character & Animation | **COMPLETED — 2026-12-14** | [Phase 7 architecture audit](PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.5 tracker](PHASE-7-5-CHARACTER-ANIMATION-STATE-MACHINE.md); [Phase 7.6 tracker](PHASE-7-6-CONTROLLABLE-CHARACTER-SHOWCASE.md); [Phase 7.7 tracker](PHASE-7-7-CONTROLLABLE-CHARACTER-POLISH.md) | 7.1–7.6 accepted. 7.7.1–7.7.4 accepted; 7.7.5 runtime consistency audit accepted at `d768bc7`. CI #1326 passed Ubuntu, Windows, and Mesa lavapipe. User-confirmed local gates passed (462 passed, 0 failed, 3 ignored), and four physical-GPU movement/camera scenarios passed. Phase 7 is closed; future character-controller extensions remain separate scope. |
 | 8 | Camera & Gameplay Framework | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 9 | Audio & Visual Effects | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 10 | ZYNE Studio | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
@@ -539,3 +539,17 @@ Next: user pulls the CI-green code and documentation commits on `main`, runs the
 - Camera/character ordering audit notes a one-variable-frame camera-yaw sampling delay for fixed movement; this is documented as a timing trade-off, not changed without a broader callback-contract decision. Animation snapshot audit found current movement facts are based on collision-resolved displacement and final grounded/jump state. Broader API/error-contract review remains open.
 - User-local validation of the new code/docs head is pending.
 - **Status: IMPLEMENTED; CI GREEN; LOCAL VALIDATION PENDING.**
+
+
+## Phase 7.7.5 final acceptance — 2026-12-14
+
+- Final code head: `d768bc747339d93c3c3e4d05601f3fc6816eb46e` (formatting-only follow-up to `c7caf7364110508789e799e0efa704b1aa4d2a7b`).
+- CI #1326 succeeded on Ubuntu, Windows, and Mesa lavapipe ([run](https://github.com/vivobook244/zyne-engine/actions/runs/49213079382)).
+- User-confirmed local validation passed formatting, strict locked Clippy, locked workspace tests, locked workspace check, and `git diff --check`: **462 passed, 0 failed, 3 ignored**.
+- User confirmed all four physical-GPU checks passed: walk + camera orbit, run + camera orbit, jump + camera direction change, and land + immediate movement in a new direction.
+- The new pre-fixed-update callback synchronizes camera-relative movement once per rendered frame and is covered by zero-fixed-tick and multi-fixed-tick regressions.
+- **Phase 7.7.5 ACCEPTED; Phase 7 COMPLETED.**
+
+## Phase 8 kickoff — Camera & Gameplay Framework
+
+Phase 8 is the next active planning target. Begin with a source-and-test architecture audit of existing camera controllers, camera state/configuration ownership, input timing, character/camera integration, and runtime interaction extension points. Reuse the existing orbit and third-person camera contracts where appropriate. Define numbered implementation slices only after the audit identifies concrete gaps and regression/acceptance criteria. No Phase 8 implementation is claimed yet.
