@@ -104,9 +104,8 @@ impl fmt::Display for ThirdPersonCameraError {
             }
             Self::InvalidPitchRange => formatter
                 .write_str("third-person camera pitch limits must be ordered within (-pi/2, pi/2)"),
-            Self::InvalidDeltaSeconds => {
-                formatter.write_str("third-person camera delta time must be finite and non-negative")
-            }
+            Self::InvalidDeltaSeconds => formatter
+                .write_str("third-person camera delta time must be finite and non-negative"),
             Self::NonFiniteFollowResponse => {
                 formatter.write_str("third-person follow response must be finite")
             }
@@ -240,10 +239,7 @@ impl ThirdPersonCameraController {
     /// Intended for the pre-fixed-update callback so camera-relative movement
     /// observes the latest yaw before fixed simulation runs.
     #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
-    pub fn update_input(
-        &mut self,
-        input: &InputState,
-    ) -> Result<Camera3d, ThirdPersonCameraError> {
+    pub fn update_input(&mut self, input: &InputState) -> Result<Camera3d, ThirdPersonCameraError> {
         self.apply_input(input, self.follow_target)
     }
 
@@ -585,14 +581,20 @@ mod tests {
         let before = controller.follow_target();
 
         assert_eq!(
-            controller.update_follow([4.0, 5.0, 6.0], f32::NAN).unwrap_err(),
+            controller
+                .update_follow([4.0, 5.0, 6.0], f32::NAN)
+                .unwrap_err(),
             ThirdPersonCameraError::InvalidDeltaSeconds
         );
         assert_eq!(
             controller.update_follow([4.0, 5.0, 6.0], -0.1).unwrap_err(),
             ThirdPersonCameraError::InvalidDeltaSeconds
         );
-        assert!(controller.update_follow([f32::INFINITY, 0.0, 0.0], 0.1).is_err());
+        assert!(
+            controller
+                .update_follow([f32::INFINITY, 0.0, 0.0], 0.1)
+                .is_err()
+        );
         assert_eq!(controller.follow_target(), before);
     }
 
