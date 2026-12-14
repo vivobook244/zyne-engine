@@ -161,9 +161,7 @@ impl Engine for ControllableCharacterShowcase {
         _context: &EngineContext,
         aspect_ratio: f32,
     ) -> Option<zyne_runtime::Camera3d> {
-        self.camera
-            .camera_at_follow_target(aspect_ratio)
-            .ok()
+        self.camera.camera_at_follow_target(aspect_ratio).ok()
     }
 
     fn on_shutdown(&mut self, _context: &EngineContext) -> ZyneResult<()> {
