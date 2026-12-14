@@ -131,6 +131,6 @@ The following is the agreed planning scope. Subphases remain planned until their
 
 **8.1 — Camera Framework Contracts: DESIGN COMPLETE (2026-12-14).** The existing game-owned controller state, validated `Camera3d`, and `Engine::camera(context, aspect_ratio)` contract are retained. No new camera entity, registry, rig, handle, or generic controller abstraction is justified. See [Phase 8.1 contract decision](PHASE-8-1-CAMERA-FRAMEWORK-CONTRACTS.md).
 
-**8.2 — Third-Person Follow & Obstruction: PARTIAL IMPLEMENTATION IN CODE; CI/USER VALIDATION PENDING.** The stateless swept-AABB query and delta-time follow smoothing are implemented, with additive controller APIs and the showcase lifecycle updated. Obstruction pull-in/recovery and physical-GPU acceptance remain. See [Phase 8.2 design/checkpoint](PHASE-8-2-THIRD-PERSON-FOLLOW-OBSTRUCTION-DESIGN.md).
+**8.2 — Third-Person Follow & Obstruction: IMPLEMENTED IN CODE; CI/USER VALIDATION PENDING.** The stateless swept-AABB query, delta-time follow smoothing, configurable camera-volume obstruction sweep, immediate pull-in, and damped distance recovery are implemented. The showcase now uses the scene-aware camera update. CI, user-local validation, and physical-GPU acceptance remain. See [Phase 8.2 design/checkpoint](PHASE-8-2-THIRD-PERSON-FOLLOW-OBSTRUCTION-DESIGN.md).
 
-**Next:** complete CI and user-local validation, then integrate camera obstruction and damped distance recovery. Phase 8 remains in progress.
+**Next:** obtain CI success, run the user's full local validation suite, then perform physical-GPU wall/corner/recovery/zoom review. Phase 8 remains in progress.
