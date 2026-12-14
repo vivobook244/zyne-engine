@@ -90,6 +90,7 @@ impl Default for ThirdPersonObstructionOptions {
         }
     }
 }
+
 /// Errors returned by the third-person camera controller.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum ThirdPersonCameraError {
@@ -487,6 +488,7 @@ impl ThirdPersonCameraController {
     pub const fn resolved_distance(&self) -> f32 {
         self.resolved_distance
     }
+
     /// Returns the currently smoothed world-space follow target.
     #[must_use]
     pub const fn follow_target(&self) -> [f32; 3] {
@@ -766,6 +768,9 @@ mod tests {
 
     fn obstruction_scene() -> (Scene, zyne_scene::SceneEntityId) {
         let mut scene = Scene::new("Camera obstruction").unwrap();
+        let followed = scene
+            .spawn_entity("Followed character", Transform3d::identity())
+            .unwrap();
         let wall = scene
             .spawn_entity(
                 "Wall",
@@ -779,7 +784,7 @@ mod tests {
                 ColliderKind::Solid,
             )),
         );
-        (scene, wall)
+        (scene, followed)
     }
 
     #[test]
@@ -792,7 +797,7 @@ mod tests {
 
         assert!(controller.resolved_distance() < controller.distance());
         assert_eq!(controller.distance(), 5.0);
-        assert!((camera.position()[2] - controller.resolved_distance()).abs() < 1.0e-5);
+        assert!((camera.position()[2] - controller.resolved_distance() * controller.pitch().cos()).abs() < 1.0e-5);
     }
 
     #[test]
