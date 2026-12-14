@@ -151,11 +151,7 @@ fn initial_overlap_normal(point: [f32; 3], bounds: Aabb3) -> [f32; 3] {
     normal
 }
 
-fn segment_aabb(
-    start: [f32; 3],
-    displacement: [f32; 3],
-    bounds: Aabb3,
-) -> Option<(f32, [f32; 3])> {
+fn segment_aabb(start: [f32; 3], displacement: [f32; 3], bounds: Aabb3) -> Option<(f32, [f32; 3])> {
     if point_inside_strict(start, bounds) {
         return Some((0.0, initial_overlap_normal(start, bounds)));
     }
@@ -270,18 +266,16 @@ pub fn sweep_aabb(
             expanded_min[axis] = obstacle.min()[axis] - query.half_extents[axis];
             expanded_max[axis] = obstacle.max()[axis] + query.half_extents[axis];
         }
-        let expanded = Aabb3::new(expanded_min, expanded_max)
-            .map_err(|_| SweptAabbError::InvalidBounds)?;
+        let expanded =
+            Aabb3::new(expanded_min, expanded_max).map_err(|_| SweptAabbError::InvalidBounds)?;
 
-        let Some((fraction, normal)) =
-            segment_aabb(query.center, query.displacement, expanded)
+        let Some((fraction, normal)) = segment_aabb(query.center, query.displacement, expanded)
         else {
             continue;
         };
 
-        let position = std::array::from_fn(|axis| {
-            query.center[axis] + query.displacement[axis] * fraction
-        });
+        let position =
+            std::array::from_fn(|axis| query.center[axis] + query.displacement[axis] * fraction);
         let candidate = SweptAabbHit {
             entity_id: snapshot.entity_id,
             fraction,
@@ -293,9 +287,7 @@ pub fn sweep_aabb(
             None => true,
             Some(current) => match candidate.fraction.total_cmp(&current.fraction) {
                 Ordering::Less => true,
-                Ordering::Equal => {
-                    candidate.entity_id.as_uuid() < current.entity_id.as_uuid()
-                }
+                Ordering::Equal => candidate.entity_id.as_uuid() < current.entity_id.as_uuid(),
                 Ordering::Greater => false,
             },
         };
@@ -323,7 +315,9 @@ mod tests {
     ) -> SceneEntityId {
         let entity_id = SceneEntityId::from_uuid(uuid::Uuid::from_u128(id));
         let transform = Transform3d::new(position, [0.0, 0.0, 0.0, 1.0], scale).unwrap();
-        scene.spawn_entity_with_id(entity_id, "Collider", transform).unwrap();
+        scene
+            .spawn_entity_with_id(entity_id, "Collider", transform)
+            .unwrap();
         scene.set_entity_collider(
             entity_id,
             Some(Collider3d::with_filter(
@@ -361,7 +355,9 @@ mod tests {
             ColliderKind::Solid,
             CollisionFilter::default(),
         );
-        let hit = sweep_aabb(&scene, query([10.0, 0.0, 0.0])).unwrap().unwrap();
+        let hit = sweep_aabb(&scene, query([10.0, 0.0, 0.0]))
+            .unwrap()
+            .unwrap();
         assert_eq!(hit.entity_id(), wall);
         assert!((hit.fraction() - 0.425).abs() < 1.0e-5);
         assert_eq!(hit.normal(), [-1.0, 0.0, 0.0]);
@@ -413,10 +409,7 @@ mod tests {
             ColliderKind::Solid,
             CollisionFilter::new(0b0010, 0b0010),
         );
-        assert_eq!(
-            sweep_aabb(&scene, query([6.0, 0.0, 0.0])).unwrap(),
-            None
-        );
+        assert_eq!(sweep_aabb(&scene, query([6.0, 0.0, 0.0])).unwrap(), None);
     }
 
     #[test]
