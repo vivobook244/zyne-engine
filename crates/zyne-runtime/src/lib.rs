@@ -84,6 +84,7 @@ pub use scene_renderer::{
 };
 pub use third_person_camera::{
     ThirdPersonCameraConfig, ThirdPersonCameraController, ThirdPersonCameraError,
+    ThirdPersonFollowOptions,
 };
 
 pub use zyne_assets::AssetRegistry;
