@@ -631,7 +631,12 @@ impl<E: Engine> WindowEventHandler for ApplicationRunner<E> {
 }
 
 fn run_pre_fixed_update<E: Engine>(state: &mut RuntimeState<E>) -> ZyneResult<()> {
-    let RuntimeState { engine, context, input, .. } = state;
+    let RuntimeState {
+        engine,
+        context,
+        input,
+        ..
+    } = state;
     engine.on_pre_fixed_update_with_input(context, input)
 }
 
