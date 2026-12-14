@@ -144,12 +144,11 @@ impl fmt::Display for ThirdPersonCameraError {
             Self::NegativeFollowResponse => {
                 formatter.write_str("third-person follow response must not be negative")
             }
-            Self::InvalidObstructionOptions => {
-                formatter.write_str("third-person obstruction options must be finite and non-negative")
-            }
-            Self::NoValidCameraPlacement => {
-                formatter.write_str("camera obstruction leaves no valid placement above the minimum distance")
-            }
+            Self::InvalidObstructionOptions => formatter
+                .write_str("third-person obstruction options must be finite and non-negative"),
+            Self::NoValidCameraPlacement => formatter.write_str(
+                "camera obstruction leaves no valid placement above the minimum distance",
+            ),
             Self::Sweep(error) => write!(formatter, "third-person camera sweep failed: {error}"),
             Self::Camera(error) => write!(
                 formatter,
@@ -262,7 +261,9 @@ impl ThirdPersonCameraController {
             follow_target: target,
             follow_options,
             obstruction_options: ThirdPersonObstructionOptions::default(),
-            resolved_distance: config.initial_distance.clamp(config.min_distance, config.max_distance),
+            resolved_distance: config
+                .initial_distance
+                .clamp(config.min_distance, config.max_distance),
             was_obstructed: false,
             last_cursor_position: None,
         };
@@ -799,7 +800,11 @@ mod tests {
 
         assert!(controller.resolved_distance() < controller.distance());
         assert_eq!(controller.distance(), 5.0);
-        assert!((camera.position()[2] - controller.resolved_distance() * controller.pitch().cos()).abs() < 1.0e-5);
+        assert!(
+            (camera.position()[2] - controller.resolved_distance() * controller.pitch().cos())
+                .abs()
+                < 1.0e-5
+        );
     }
 
     #[test]
