@@ -151,7 +151,12 @@ impl Engine for ControllableCharacterShowcase {
     ) -> ZyneResult<()> {
         let target = self.character_target()?;
         self.camera
-            .update_follow(target, delta_seconds)
+            .update_follow_with_obstruction(
+                target,
+                delta_seconds,
+                &self.scene,
+                self.character_entity,
+            )
             .map_err(subsystem_error)?;
         self.update_facing(delta_seconds, input)
     }
