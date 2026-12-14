@@ -4,7 +4,15 @@
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
 **Source baseline:** `38760d021ff01dd7541790d48d4be72db5ef9df0`  
-**Status:** DESIGN PROPOSED — IMPLEMENTATION NOT STARTED.
+**Status:** PARTIAL IMPLEMENTATION IN CODE — CI AND USER-LOCAL VALIDATION PENDING.
+
+## Implementation checkpoint (2026-12-14)
+
+- Stateless swept-AABB query implemented in `zyne-physics` with deterministic nearest-hit selection, solid/filter semantics, ignored-entity support, and focused regression tests. See `crates/zyne-physics/src/sweep.rs`.
+- Third-person follow smoothing implemented in `ThirdPersonCameraController` through separate `ThirdPersonFollowOptions`, `update_input`, `update_follow`, and `camera_at_follow_target` APIs. Existing `ThirdPersonCameraConfig` fields and legacy `update(input, target)` behavior remain intact.
+- Follow smoothing uses exponential delta-time convergence, preserves state on invalid inputs, and has tests for monotonic convergence, frame-partition equivalence, zero/large delta, invalid input, and input-only update.
+- The controllable-character showcase now processes orbit/zoom input in the pre-fixed callback and advances follow smoothing in the variable update.
+- CI is still pending; no local user validation or physical-GPU acceptance is claimed. Obstruction integration and recovery are not implemented yet.
 
 ## 1. Confirmed source baseline
 
@@ -106,12 +114,11 @@ Run the showcase on the user's physical GPU. Verify no camera clipping through s
 - Swept-AABB is intentionally conservative; rotated obstacles continue to use their enclosing world AABBs.
 - The query is stateless and does not replace fixed-step overlap detection.
 - 8.2 does not introduce aim/shoulder modes; those remain 8.3.
-- No code implementation or acceptance is claimed by this design record.
+- The swept-AABB query and follow-smoothing slice are implemented in code. Full 8.2 implementation and runtime acceptance are not claimed.
 
 ## 6. Next implementation order
 
-1. Implement and test the stateless swept-AABB query in `zyne-physics`.
-2. Add follow target state, delta-time smoothing, and input-only update methods to `ThirdPersonCameraController`, retaining existing API behavior.
-3. Add obstruction options and integrate the swept query with immediate pull-in / damped recovery.
-4. Update the controllable-character showcase to use the new frame-delta follow path.
-5. Run CI and require the user's full local validation suite before physical-GPU acceptance.
+1. Complete CI and user-local validation for the swept-AABB + follow-smoothing implementation.
+2. Add obstruction options and integrate the swept query with immediate pull-in / damped recovery.
+3. Extend the showcase with wall, corner, recovery, and zoom-while-obstructed scenarios.
+4. Run CI and require the user's full local validation suite before physical-GPU acceptance.
