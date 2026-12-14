@@ -361,7 +361,7 @@ impl ThirdPersonCameraController {
     ///
     /// # Errors
     ///
-    /// Returns InvalidObstructionOptions without changing the current settings
+    /// Returns `InvalidObstructionOptions` without changing the current settings
     /// when any extent, margin, or response is invalid.
     pub fn set_obstruction_options(
         &mut self,
