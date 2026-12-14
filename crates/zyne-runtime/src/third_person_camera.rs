@@ -190,6 +190,10 @@ impl ThirdPersonCameraController {
     ///
     /// The follow target starts at the supplied world-space position. New
     /// targets are approached by `update_follow` using frame delta time.
+    ///
+    /// # Errors
+    ///
+    /// Returns a configuration, follow-options, or camera validation error.
     pub fn with_follow_options(
         target: [f32; 3],
         aspect_ratio: f32,
@@ -238,6 +242,10 @@ impl ThirdPersonCameraController {
     ///
     /// Intended for the pre-fixed-update callback so camera-relative movement
     /// observes the latest yaw before fixed simulation runs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a camera validation error if the current camera cannot be built.
     #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
     pub fn update_input(&mut self, input: &InputState) -> Result<Camera3d, ThirdPersonCameraError> {
         self.apply_input(input, self.follow_target)
@@ -249,6 +257,11 @@ impl ThirdPersonCameraController {
     /// destination. A zero delta leaves the target unchanged; a large delta
     /// converges without overshooting. Invalid input never mutates controller
     /// state.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for invalid delta time or target values, or if camera
+    /// construction fails. The previous follow target is preserved on failure.
     #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
     pub fn update_follow(
         &mut self,
@@ -294,6 +307,10 @@ impl ThirdPersonCameraController {
     }
 
     /// Builds the camera at the current smoothed target for a viewport.
+    ///
+    /// # Errors
+    ///
+    /// Returns a camera validation error for an invalid aspect ratio or target.
     pub fn camera_at_follow_target(
         &self,
         aspect_ratio: f32,
