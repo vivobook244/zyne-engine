@@ -13,6 +13,23 @@ pub trait Engine {
     /// Returns an error if game or subsystem initialization fails.
     fn on_start(&mut self, context: &EngineContext) -> ZyneResult<()>;
 
+    /// Called once per runtime frame before any fixed simulation updates.
+    ///
+    /// This callback runs even when the frame produces no fixed tick, allowing
+    /// frame-sampled input (such as camera orbit controls) to be synchronized
+    /// before simulation reads the resulting state. The default is a no-op.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if pre-fixed frame preparation cannot complete.
+    fn on_pre_fixed_update_with_input(
+        &mut self,
+        _context: &EngineContext,
+        _input: &crate::InputState,
+    ) -> ZyneResult<()> {
+        Ok(())
+    }
+
     /// Called at the configured fixed simulation frequency.
     ///
     /// The runtime may call this zero or more times per rendered frame to

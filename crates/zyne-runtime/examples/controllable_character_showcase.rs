@@ -134,14 +134,21 @@ impl Engine for ControllableCharacterShowcase {
         Ok(())
     }
 
+    fn on_pre_fixed_update_with_input(
+        &mut self,
+        _context: &EngineContext,
+        input: &InputState,
+    ) -> ZyneResult<()> {
+        let target = self.character_target()?;
+        self.camera.update(input, target).map_err(subsystem_error)
+    }
+
     fn on_update_with_input(
         &mut self,
         _context: &EngineContext,
         delta_seconds: f32,
         input: &InputState,
     ) -> ZyneResult<()> {
-        let target = self.character_target()?;
-        self.camera.update(input, target).map_err(subsystem_error)?;
         self.update_facing(delta_seconds, input)
     }
 

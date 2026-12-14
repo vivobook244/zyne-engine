@@ -680,6 +680,16 @@ fn update_runtime<E: Engine>(state: &mut RuntimeState<E>) -> ZyneResult<()> {
     let mut fixed_updates = 0;
     let fixed_update_started = Instant::now();
 
+    {
+        let RuntimeState {
+            engine,
+            context,
+            input,
+            ..
+        } = state;
+        engine.on_pre_fixed_update_with_input(context, input)?;
+    }
+
     while state.accumulator >= fixed_delta && fixed_updates < MAX_FIXED_UPDATES_PER_FRAME {
         let fixed_update_result = {
             let RuntimeState {
