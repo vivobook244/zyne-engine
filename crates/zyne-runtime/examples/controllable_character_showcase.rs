@@ -139,8 +139,7 @@ impl Engine for ControllableCharacterShowcase {
         _context: &EngineContext,
         input: &InputState,
     ) -> ZyneResult<()> {
-        let target = self.character_target()?;
-        self.camera.update(input, target).map_err(subsystem_error)?;
+        self.camera.update_input(input).map_err(subsystem_error)?;
         Ok(())
     }
 
@@ -150,6 +149,10 @@ impl Engine for ControllableCharacterShowcase {
         delta_seconds: f32,
         input: &InputState,
     ) -> ZyneResult<()> {
+        let target = self.character_target()?;
+        self.camera
+            .update_follow(target, delta_seconds)
+            .map_err(subsystem_error)?;
         self.update_facing(delta_seconds, input)
     }
 
@@ -158,11 +161,9 @@ impl Engine for ControllableCharacterShowcase {
         _context: &EngineContext,
         aspect_ratio: f32,
     ) -> Option<zyne_runtime::Camera3d> {
-        self.character_target().ok().and_then(|target| {
-            self.camera
-                .camera_with_aspect_ratio(target, aspect_ratio)
-                .ok()
-        })
+        self.camera
+            .camera_at_follow_target(aspect_ratio)
+            .ok()
     }
 
     fn on_shutdown(&mut self, _context: &EngineContext) -> ZyneResult<()> {
