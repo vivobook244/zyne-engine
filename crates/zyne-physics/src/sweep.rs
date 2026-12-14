@@ -182,10 +182,7 @@ fn segment_aabb(start: [f32; 3], displacement: [f32; 3], bounds: Aabb3) -> Optio
         if axis_enter > enter {
             enter = axis_enter;
             normal_axis = Some((axis, sign));
-        } else if axis_enter.total_cmp(&enter).is_eq()
-            && normal_axis.is_none()
-            && axis_enter >= 0.0
-        {
+        } else if axis_enter.total_cmp(&enter).is_eq() && normal_axis.is_none() && axis_enter >= 0.0 {
             // Stable X/Y/Z tie-breaking for simultaneous boundary contact.
             normal_axis = Some((axis, sign));
         }
