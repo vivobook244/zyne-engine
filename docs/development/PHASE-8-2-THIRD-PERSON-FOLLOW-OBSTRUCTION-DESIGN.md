@@ -3,8 +3,9 @@
 **Date:** 2026-12-14  
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
-**Source baseline:** `38760d021ff01dd7541790d48d4be72db5ef9df0`  
-**Status:** PARTIAL IMPLEMENTATION IN CODE — CI AND USER-LOCAL VALIDATION PENDING.
+**Source baseline:** `6a005c5560d4344bf2b12d4f334a268717fa3be1`  
+**Implementation head:** `ca1b8aac4851168f3034077075184749cb35dafd`  
+**Status:** IMPLEMENTED IN CODE — CI AND USER-LOCAL VALIDATION PENDING.
 
 ## Implementation checkpoint (2026-12-14)
 
@@ -12,7 +13,11 @@
 - Third-person follow smoothing implemented in `ThirdPersonCameraController` through separate `ThirdPersonFollowOptions`, `update_input`, `update_follow`, and `camera_at_follow_target` APIs. Existing `ThirdPersonCameraConfig` fields and legacy `update(input, target)` behavior remain intact.
 - Follow smoothing uses exponential delta-time convergence, preserves state on invalid inputs, and has tests for monotonic convergence, frame-partition equivalence, zero/large delta, invalid input, and input-only update.
 - The controllable-character showcase now processes orbit/zoom input in the pre-fixed callback and advances follow smoothing in the variable update.
-- CI is still pending; no local user validation or physical-GPU acceptance is claimed. Obstruction integration and recovery are not implemented yet.
+- Camera obstruction integration is now implemented through `ThirdPersonObstructionOptions` and `update_follow_with_obstruction`: the controller sweeps a configurable AABB from look-at to requested boom, ignores the followed entity, and uses the existing solid/filter semantics.
+- Obstruction hits pull the resolved camera distance inward immediately with a safety margin. When the obstacle moves farther away or clears, distance recovery is exponentially damped across frames; the requested zoom distance remains separate and is not overwritten.
+- Invalid options, sweep failures, and obstructions inside the configured minimum distance return typed errors before follow/obstruction state is committed. The legacy `ThirdPersonCameraConfig` field layout and existing controller APIs remain unchanged.
+- Regression coverage now includes immediate pull-in, multi-frame smooth recovery, followed-entity and trigger exclusion, zoom preservation, invalid options, and transactional failure for an obstruction too close.
+- The controllable-character showcase now uses the scene-aware obstruction update. CI, user-local validation, and physical-GPU acceptance are still pending; no acceptance is claimed.
 
 ## 1. Confirmed source baseline
 
@@ -114,11 +119,11 @@ Run the showcase on the user's physical GPU. Verify no camera clipping through s
 - Swept-AABB is intentionally conservative; rotated obstacles continue to use their enclosing world AABBs.
 - The query is stateless and does not replace fixed-step overlap detection.
 - 8.2 does not introduce aim/shoulder modes; those remain 8.3.
-- The swept-AABB query and follow-smoothing slice are implemented in code. Full 8.2 implementation and runtime acceptance are not claimed.
+- The swept-AABB query, follow smoothing, and scene-aware obstruction/recovery path are implemented in code. Full 8.2 runtime acceptance remains pending CI, user-local validation, and physical-GPU review.
 
 ## 6. Next implementation order
 
-1. Complete CI and user-local validation for the swept-AABB + follow-smoothing implementation.
-2. Add obstruction options and integrate the swept query with immediate pull-in / damped recovery.
-3. Extend the showcase with wall, corner, recovery, and zoom-while-obstructed scenarios.
-4. Run CI and require the user's full local validation suite before physical-GPU acceptance.
+1. Run CI for the complete swept-AABB, follow, and obstruction implementation; fix any red checks before further scope.
+2. Require the user's full local validation suite on the CI-green head.
+3. Run the controllable-character showcase on the physical GPU and review wall/obstacle approach, corner movement, smooth recovery, zoom while obstructed, resize, and focus loss.
+4. Record visual acceptance before closing 8.2; then proceed to 8.3.
