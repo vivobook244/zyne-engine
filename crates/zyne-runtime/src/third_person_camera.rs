@@ -451,6 +451,8 @@ impl ThirdPersonCameraController {
                     delta_seconds,
                 )
             }
+        } else if self.was_obstructed && self.distance < self.resolved_distance {
+            self.distance
         } else if self.was_obstructed {
             let recovered = damp_distance(
                 self.resolved_distance,
@@ -794,6 +796,32 @@ mod tests {
     }
 
     #[test]
+    fn zoom_request_remains_independent_while_obstructed() {
+        let mut controller = ThirdPersonCameraController::new([0.0; 3], 1.0).unwrap();
+        let (scene, followed) = obstruction_scene();
+        controller
+            .update_follow_with_obstruction([0.0; 3], 0.016, &scene, followed)
+            .unwrap();
+        let obstructed_distance = controller.resolved_distance();
+
+        let mut input = InputState::new();
+        input.process_event(InputEvent::MouseWheel(ScrollDelta::Lines {
+            x: 0.0,
+            y: 1.0,
+        }));
+        controller.update_input(&input).unwrap();
+        let requested_distance = controller.distance();
+        controller
+            .update_follow_with_obstruction([0.0; 3], 0.016, &scene, followed)
+            .unwrap();
+
+        assert!(requested_distance < 5.0);
+        assert_eq!(controller.distance(), requested_distance);
+        assert!(controller.resolved_distance() < requested_distance);
+        assert!(controller.resolved_distance() <= obstructed_distance + 1.0e-4);
+    }
+
+    #[test]
     fn obstruction_recovery_is_smooth_after_path_clears() {
         let mut controller = ThirdPersonCameraController::new([0.0; 3], 1.0).unwrap();
         let (mut scene, followed) = obstruction_scene();
@@ -831,6 +859,19 @@ mod tests {
             Some(Collider3d::new(
                 Aabb3::new([-2.0, -2.0, -2.0], [2.0, 2.0, 2.0]).unwrap(),
                 ColliderKind::Solid,
+            )),
+        );
+        let trigger = scene
+            .spawn_entity(
+                "Trigger volume",
+                Transform3d::new([0.0, 1.4, 2.5], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap(),
+            )
+            .unwrap();
+        scene.set_entity_collider(
+            trigger,
+            Some(Collider3d::new(
+                Aabb3::new([-2.0, -2.0, -0.1], [2.0, 2.0, 0.1]).unwrap(),
+                ColliderKind::Trigger,
             )),
         );
         controller
