@@ -1,9 +1,9 @@
 # ZYNE Development Roadmap
 
-**Last reconciled:** 2026-12-09  
+**Last reconciled:** 2026-12-14  
 **Repository:** `vivobook244/zyne-engine`  
 **Active branch:** `main`  
-**Documentation update:** Phase 5 and Phase 6 remain closed. Phase 7.1–7.5 are accepted, including physical-GPU Fox visual acceptance. Phase 7.6.1–7.6.3 are accepted; 7.6.4 controllable showcase implementation is in progress, with CI/local/visual acceptance still pending.
+**Documentation update:** Phases 5, 6, and 7 are accepted. Phase 7.7.5 runtime consistency audit passed CI #1326, user-local validation, and four physical-GPU camera/movement scenarios. Phase 8 — Camera & Gameplay Framework is the next planning target; its architecture audit must precede implementation.
 
 This is the master roadmap and status index for Phases 0–11. Whenever a phase or subphase is passed, record the transition in its tracker or the latest active-work Markdown file, including date, commit, validation evidence, and remaining limitations. The consolidated historical index is [docs/development/PHASE-CHECKPOINTS.md](development/PHASE-CHECKPOINTS.md); update it alongside the detailed tracker so phase history can be traced from one place.
 
@@ -36,7 +36,7 @@ The initial architecture audit and first collision/trigger slice are recorded in
 | 4 | Asset & Resource Pipeline | PARTIAL — 4.1–4.4 complete; 4.5 partial | [Phase 4 tracker](development/PHASE-4-ASSETS-RESOURCES.md); explicit missing-mesh-reference reporting remains open |
 | 5 | Materials, Lighting & Environment | **COMPLETED — 2026-12-01** | [Phase 5.5.4 tracker](development/PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md); [Phase 5 lighting/shadow closure](development/PHASE-5-LIGHTING-SHADOW-REGRESSION.md) |
 | 6 | Physics & Collision | **COMPLETED — 2026-12-02** | [Phase 6 tracker](development/PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](development/PHASE-6-COLLISION-HARDENING-AUDIT.md); CI #826 and user-reported Kali validation/showcase acceptance |
-| 7 | Character & Animation | **PARTIAL / IN PROGRESS — 7.1–7.5 accepted; 7.6 active** | [Phase 7 architecture audit](development/PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](development/PHASE-7-2-SKELETAL-ASSET-IMPORT.md); [Phase 7.3 tracker](development/PHASE-7-3-ANIMATION-RUNTIME.md); [Phase 7.4 tracker](development/PHASE-7-4-GPU-SKELETAL-SKINNING.md); [Phase 7.5 tracker](development/PHASE-7-5-CHARACTER-ANIMATION-STATE-MACHINE.md); [Phase 7.6 tracker](development/PHASE-7-6-CONTROLLABLE-CHARACTER-SHOWCASE.md) | 7.6 architecture is recorded. 7.6.1 movement, 7.6.2 follow camera, and 7.6.3 combined runtime integration are accepted. 7.6.4 has a runnable example draft, CC0 asset setup script, and five-clip validation; CI, user-local validation, and physical-GPU visual acceptance remain pending. 7.6.5 regression/acceptance follows. |
+| 7 | Character & Animation | **COMPLETED — 2026-12-14** | [Phase 7 architecture audit](development/PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](development/PHASE-7-2-SKELETAL-ASSET-IMPORT.md); [Phase 7.3 tracker](development/PHASE-7-3-ANIMATION-RUNTIME.md); [Phase 7.4 tracker](development/PHASE-7-4-GPU-SKELETAL-SKINNING.md); [Phase 7.5 tracker](development/PHASE-7-5-CHARACTER-ANIMATION-STATE-MACHINE.md); [Phase 7.6 tracker](development/PHASE-7-6-CONTROLLABLE-CHARACTER-SHOWCASE.md); [Phase 7.7 tracker](development/PHASE-7-7-CONTROLLABLE-CHARACTER-POLISH.md) | 7.1–7.7 accepted. Final 7.7.5 head `d768bc7`; CI #1326 green on Ubuntu, Windows, and Mesa. User-local gates passed (462 passed, 0 failed, 3 ignored), and four physical-GPU camera/movement scenarios passed. |
 | 8 | Camera & Gameplay Framework | PLANNED | Not started |
 | 9 | Audio & Visual Effects | PLANNED | Not started |
 | 10 | ZYNE Studio | PLANNED | Not started |
@@ -264,3 +264,10 @@ The combined runtime now exposes its own `PhysicsWorld` to the fixed-update scen
 A new `controllable_character_showcase` example composes the existing movement, camera, physics, animation-state, imported-model, and rendering APIs. Its arena and solid obstacle meshes are generated in code. The example uses the Vuena Knight CC0 GLB with explicit `idle`, `walk`, `run`, `jump`, and `fall` clip mapping and fails fast if a required clip is absent or ambiguous. The repository contains a setup script and asset-source/license note; the binary itself is not committed.
 
 Implementation code head: `fbc200b`. The setup script downloads the verified Vuena Knight GLB from `Vuena/free-low-poly-characters-cc0` and checks its signature. The user-reported run found one rustfmt issue, one Clippy issue, and a 404 from the initial EvonX URL; Rust fixes are committed at `8dbfc4a` and the asset URL correction at `fbc200b`. CI #1232 is running. Latest-head local validation and physical-GPU review remain pending. Phase 7.6.4 remains open.
+
+
+## Phase 7 closure and Phase 8 transition — 2026-12-14
+
+**Phase 7 — Character & Animation is COMPLETED.** The final Phase 7.7.5 code head is `d768bc747339d93c3c3e4d05601f3fc6816eb46e`; CI #1326 passed on Ubuntu, Windows, and Mesa lavapipe. The user confirmed local formatting, strict locked Clippy, locked workspace tests, locked workspace check, and `git diff --check` passed with 462 tests passed, 0 failed, and 3 ignored. Four physical-GPU scenarios also passed: walking while orbiting the camera, running while orbiting, jumping while changing camera direction, and landing followed by immediate movement in a new direction. The checkpoint index contains the detailed acceptance record.
+
+**Next: Phase 8 — Camera & Gameplay Framework.** Start with an architecture audit, not feature implementation. Inspect existing orbit/third-person camera APIs, configuration and state ownership, input sampling/timing, camera-relative character movement, runtime callbacks, and current interaction extension points. Identify concrete missing capabilities and their observable failure modes; then propose a minimal ordered implementation plan with focused tests and physical-GPU acceptance where visible behavior changes. Reuse existing contracts where possible and avoid speculative abstractions. Phase 8 remains PLANNED until that audit and its scope are agreed.
