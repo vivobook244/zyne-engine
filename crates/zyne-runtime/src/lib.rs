@@ -99,6 +99,6 @@ pub use zyne_physics::{
 };
 pub use zyne_platform::PlatformEvent;
 pub use zyne_scene::{
-    CollisionFilter, Scene, SceneDocument, SceneEntityDocument, SceneEntityId, SceneError, SceneId, SceneLoadError,
-    SceneSaveError,
+    CollisionFilter, Scene, SceneDocument, SceneEntityDocument, SceneEntityId, SceneError, SceneId,
+    SceneLoadError, SceneSaveError,
 };
