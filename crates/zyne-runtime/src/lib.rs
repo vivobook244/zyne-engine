@@ -84,7 +84,7 @@ pub use scene_renderer::{
 };
 pub use third_person_camera::{
     ThirdPersonCameraConfig, ThirdPersonCameraController, ThirdPersonCameraError,
-    ThirdPersonFollowOptions,
+    ThirdPersonFollowOptions, ThirdPersonObstructionOptions,
 };
 
 pub use zyne_assets::AssetRegistry;
@@ -99,6 +99,6 @@ pub use zyne_physics::{
 };
 pub use zyne_platform::PlatformEvent;
 pub use zyne_scene::{
-    Scene, SceneDocument, SceneEntityDocument, SceneEntityId, SceneError, SceneId, SceneLoadError,
+    CollisionFilter, Scene, SceneDocument, SceneEntityDocument, SceneEntityId, SceneError, SceneId, SceneLoadError,
     SceneSaveError,
 };
