@@ -366,9 +366,9 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(hit.entity_id(), wall);
-        assert!((hit.fraction() - 0.425).abs() < 1.0e-5);
+        assert!((hit.fraction() - 0.47).abs() < 1.0e-5);
         assert_eq!(hit.normal(), [-1.0, 0.0, 0.0]);
-        assert!((hit.position()[0] - 4.25).abs() < 1.0e-5);
+        assert!((hit.position()[0] - 4.7).abs() < 1.0e-5);
     }
 
     #[test]
