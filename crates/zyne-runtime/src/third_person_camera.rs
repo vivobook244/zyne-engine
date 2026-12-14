@@ -548,6 +548,42 @@ mod tests {
     use zyne_core::{ButtonState, InputEvent, InputState, MouseButton, ScrollDelta};
 
     #[test]
+    fn zero_follow_response_disables_smoothing() {
+        let mut controller = ThirdPersonCameraController::with_follow_options(
+            [1.0, 2.0, 3.0],
+            1.0,
+            ThirdPersonCameraConfig::default(),
+            super::ThirdPersonFollowOptions { response: 0.0 },
+        )
+        .unwrap();
+
+        controller.update_follow([9.0, 8.0, 7.0], 1.0).unwrap();
+        assert_eq!(controller.follow_target(), [1.0, 2.0, 3.0]);
+    }
+
+    #[test]
+    fn rejects_invalid_follow_response_options() {
+        for (response, expected) in [
+            (
+                f32::NAN,
+                ThirdPersonCameraError::NonFiniteFollowResponse,
+            ),
+            (-1.0, ThirdPersonCameraError::NegativeFollowResponse),
+        ] {
+            assert_eq!(
+                ThirdPersonCameraController::with_follow_options(
+                    [0.0; 3],
+                    1.0,
+                    ThirdPersonCameraConfig::default(),
+                    super::ThirdPersonFollowOptions { response },
+                )
+                .unwrap_err(),
+                expected
+            );
+        }
+    }
+
+    #[test]
     fn follow_smoothing_converges_monotonically_without_overshoot() {
         let mut controller = ThirdPersonCameraController::with_follow_options(
             [0.0; 3],
