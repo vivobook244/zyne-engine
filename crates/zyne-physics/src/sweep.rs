@@ -123,7 +123,9 @@ impl SweptAabbHit {
 }
 
 fn point_inside_strict(point: [f32; 3], bounds: Aabb3) -> bool {
-    (0..3).all(|axis| point[axis] > bounds.min()[axis] && point[axis] < bounds.max()[axis])
+    point.iter().enumerate().all(|(axis, coordinate)| {
+        *coordinate > bounds.min()[axis] && *coordinate < bounds.max()[axis]
+    })
 }
 
 fn initial_overlap_normal(point: [f32; 3], bounds: Aabb3) -> [f32; 3] {
@@ -158,7 +160,7 @@ fn segment_aabb(start: [f32; 3], displacement: [f32; 3], bounds: Aabb3) -> Optio
 
     let mut enter = 0.0_f32;
     let mut exit = 1.0_f32;
-    let mut normal = [0.0; 3];
+    let mut normal_axis = None;
 
     for axis in 0..3 {
         let delta = displacement[axis];
@@ -179,11 +181,13 @@ fn segment_aabb(start: [f32; 3], displacement: [f32; 3], bounds: Aabb3) -> Optio
 
         if axis_enter > enter {
             enter = axis_enter;
-            normal = [0.0; 3];
-            normal[axis] = sign;
-        } else if axis_enter == enter && normal == [0.0; 3] && axis_enter >= 0.0 {
+            normal_axis = Some((axis, sign));
+        } else if axis_enter.total_cmp(&enter).is_eq()
+            && normal_axis.is_none()
+            && axis_enter >= 0.0
+        {
             // Stable X/Y/Z tie-breaking for simultaneous boundary contact.
-            normal[axis] = sign;
+            normal_axis = Some((axis, sign));
         }
         exit = exit.min(axis_exit);
         if enter > exit {
@@ -191,9 +195,12 @@ fn segment_aabb(start: [f32; 3], displacement: [f32; 3], bounds: Aabb3) -> Optio
         }
     }
 
-    if enter > 1.0 || exit < 0.0 || normal == [0.0; 3] {
+    if enter > 1.0 || exit < 0.0 {
         return None;
     }
+    let (axis, sign) = normal_axis?;
+    let mut normal = [0.0; 3];
+    normal[axis] = sign;
     Some((enter.max(0.0), normal))
 }
 
