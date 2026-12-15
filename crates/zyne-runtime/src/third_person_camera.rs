@@ -932,7 +932,6 @@ mod tests {
         controller
             .update_follow_with_obstruction([0.0; 3], 0.016, &scene, followed)
             .unwrap();
-        let obstructed_distance = controller.resolved_distance();
 
         let mut input = InputState::new();
         input.process_event(InputEvent::MouseWheel(ScrollDelta::Lines {
