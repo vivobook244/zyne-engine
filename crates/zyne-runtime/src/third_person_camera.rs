@@ -1032,7 +1032,7 @@ mod tests {
         assert!(first_target[0] > before_target[0]);
         assert!(first_target[1] > before_target[1]);
         assert!((controller.resolved_yaw - controller.yaw).abs() > 0.3);
-        assert!(first_camera.position()[2] < 0.0);
+        assert!(first_camera.position()[0].abs() > 3.0);
 
         let camera = controller
             .update_follow_with_obstruction([1.0, 4.0, 0.0], 0.1, &scene, followed)
