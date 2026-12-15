@@ -544,8 +544,8 @@ impl ThirdPersonCameraController {
             // immediately if that candidate is also partially obstructed.
             safe_distance
         };
-        let next_was_obstructed = safe_distance < self.distance - 1.0e-4
-            || (selected_yaw - self.yaw).abs() > 1.0e-4;
+        let next_was_obstructed =
+            safe_distance < self.distance - 1.0e-4 || (selected_yaw - self.yaw).abs() > 1.0e-4;
         let camera = self.build_camera(
             next_target,
             self.aspect_ratio,
@@ -789,11 +789,9 @@ fn damp_distance(current: f32, target: f32, response: f32, delta_seconds: f32) -
 
 
 fn damp_angle(current: f32, target: f32, response: f32, delta_seconds: f32) -> f32 {
-    let delta = (target - current + std::f32::consts::PI)
-        .rem_euclid(std::f32::consts::TAU)
+    let delta = (target - current + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
         - std::f32::consts::PI;
-    (current + delta * (1.0 - (-response * delta_seconds).exp()))
-        .rem_euclid(std::f32::consts::TAU)
+    (current + delta * (1.0 - (-response * delta_seconds).exp())).rem_euclid(std::f32::consts::TAU)
 }
 
 fn swept_camera_safe_distance(
@@ -959,7 +957,9 @@ mod tests {
             .unwrap();
         let first_recovery_yaw = controller.resolved_yaw;
 
-        assert!((first_recovery_yaw - controller.yaw).abs() < (obstructed_yaw - controller.yaw).abs());
+        assert!(
+            (first_recovery_yaw - controller.yaw).abs() < (obstructed_yaw - controller.yaw).abs()
+        );
         assert!((first_recovery_yaw - controller.yaw).abs() > 1.0e-4);
         for _ in 0..120 {
             controller
