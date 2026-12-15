@@ -885,7 +885,10 @@ fn validate_config(config: ThirdPersonCameraConfig) -> Result<(), ThirdPersonCam
 
 #[cfg(test)]
 mod tests {
-    use super::{ThirdPersonCameraConfig, ThirdPersonCameraController, ThirdPersonCameraError};
+    use super::{
+        ThirdPersonCameraConfig, ThirdPersonCameraController, ThirdPersonCameraError,
+        angle_difference,
+    };
     use zyne_core::{ButtonState, InputEvent, InputState, MouseButton, ScrollDelta};
     use zyne_math::{Aabb3, Transform3d};
     use zyne_scene::{Collider3d, ColliderKind, Scene};
