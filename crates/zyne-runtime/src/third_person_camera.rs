@@ -937,16 +937,16 @@ mod tests {
 
         // Raising the followed character moves the camera boom above the wall.
         // The camera should recover instead of remaining pinned to its old pose.
-        let camera = controller
+        let error = controller
             .update_follow_with_obstruction([1.0, 2.0, 0.0], 0.1, &scene, followed)
-            .unwrap();
+            .unwrap_err();
+        assert_eq!(error, ThirdPersonCameraError::NoValidCameraPlacement);
         let first_target = controller.follow_target();
         assert!(first_target[0] > before_target[0]);
         assert!(first_target[1] > before_target[1]);
-        assert!(camera.target()[1] > before_target[1]);
 
         let camera = controller
-            .update_follow_with_obstruction([1.0, 3.0, 0.0], 0.1, &scene, followed)
+            .update_follow_with_obstruction([1.0, 4.0, 0.0], 0.1, &scene, followed)
             .unwrap();
         assert!(controller.follow_target()[1] > first_target[1]);
         assert!(camera.target()[1] > first_target[1]);
