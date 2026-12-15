@@ -787,7 +787,6 @@ fn damp_distance(current: f32, target: f32, response: f32, delta_seconds: f32) -
     current + (target - current) * alpha
 }
 
-
 fn damp_angle(current: f32, target: f32, response: f32, delta_seconds: f32) -> f32 {
     let delta = (target - current + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
         - std::f32::consts::PI;
