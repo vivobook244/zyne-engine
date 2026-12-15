@@ -447,6 +447,8 @@ impl ThirdPersonCameraController {
             -1.05,
             1.4,
             -1.4,
+            1.55,
+            -1.55,
             std::f32::consts::PI,
         ];
         let mut best: Option<(f32, f32, f32)> = None;
