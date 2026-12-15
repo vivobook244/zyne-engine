@@ -548,9 +548,8 @@ impl ThirdPersonCameraController {
             // immediately if that candidate is also partially obstructed.
             safe_distance
         };
-        let next_was_obstructed =
-            safe_distance < self.distance - 1.0e-4
-                || angle_difference(selected_yaw, self.yaw) > 1.0e-4;
+        let next_was_obstructed = safe_distance < self.distance - 1.0e-4
+            || angle_difference(selected_yaw, self.yaw) > 1.0e-4;
         let camera = self.build_camera(
             next_target,
             self.aspect_ratio,
