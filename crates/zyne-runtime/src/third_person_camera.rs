@@ -507,12 +507,10 @@ impl ThirdPersonCameraController {
             return Err(ThirdPersonCameraError::NoValidCameraPlacement);
         };
 
-        // Ease back toward the requested orbit only when the intermediate boom
-        // remains clear. This prevents the recovery animation itself from
-        // deliberately moving the camera through an obstacle.
-        if angle_difference(selected_yaw, self.yaw) <= 1.0e-4
-            && angle_difference(self.resolved_yaw, selected_yaw) > 1.0e-4
-        {
+        // Ease orbit transitions only when the intermediate boom remains
+        // clear. This prevents the camera transition itself from moving through
+        // an obstacle while allowing smooth movement whenever the arc is safe.
+        if angle_difference(self.resolved_yaw, selected_yaw) > 1.0e-4 {
             let recovering_yaw = damp_angle(
                 self.resolved_yaw,
                 selected_yaw,
