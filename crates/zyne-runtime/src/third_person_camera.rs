@@ -534,21 +534,19 @@ impl ThirdPersonCameraController {
             }
         }
 
-        let next_resolved_distance = if angle_difference(selected_yaw, self.yaw) <= 1.0e-4 {
-            if safe_distance < self.resolved_distance {
-                safe_distance
-            } else {
-                damp_distance(
-                    self.resolved_distance,
-                    safe_distance,
-                    self.obstruction_options.recovery_response,
-                    delta_seconds,
-                )
-            }
-        } else {
-            // A different orbit was selected to clear the obstacle. Pull in
-            // immediately if that candidate is also partially obstructed.
+        let next_resolved_distance = if safe_distance < self.resolved_distance {
+            // Pull inward immediately whenever the currently interpolated boom
+            // becomes less clear, regardless of whether its yaw is requested or
+            // collision-resolved.
             safe_distance
+        } else {
+            // Both distance and orbit recover smoothly as clearance improves.
+            damp_distance(
+                self.resolved_distance,
+                safe_distance,
+                self.obstruction_options.recovery_response,
+                delta_seconds,
+            )
         };
         let next_was_obstructed = safe_distance < self.distance - 1.0e-4
             || angle_difference(selected_yaw, self.yaw) > 1.0e-4;
@@ -922,9 +920,9 @@ mod tests {
             .unwrap();
 
         assert_eq!(controller.distance(), 5.0);
-        assert_eq!(controller.resolved_distance(), controller.distance());
-        assert!((controller.resolved_yaw - controller.yaw).abs() > 0.3);
-        assert!(camera.position()[0].abs() > 1.0);
+        assert!(controller.resolved_distance() < controller.distance());
+        assert!(controller.resolved_yaw > controller.yaw + 1.0e-4);
+        assert!(camera.position()[0].abs() > 0.1);
     }
 
     #[test]
@@ -949,7 +947,7 @@ mod tests {
 
         assert!(requested_distance < 5.0);
         assert_eq!(controller.distance(), requested_distance);
-        assert_eq!(controller.resolved_distance(), requested_distance);
+        assert!(controller.resolved_distance() < requested_distance);
         assert!(controller.resolved_distance() <= obstructed_distance + 1.0e-4);
     }
 
@@ -961,7 +959,9 @@ mod tests {
             .update_follow_with_obstruction([0.0; 3], 0.016, &scene, followed)
             .unwrap();
         let obstructed_yaw = controller.resolved_yaw;
-        assert!((obstructed_yaw - controller.yaw).abs() > 0.3);
+        let obstructed_distance = controller.resolved_distance();
+        assert!(angle_difference(obstructed_yaw, controller.yaw) > 1.0e-4);
+        assert!(obstructed_distance < controller.distance());
 
         let wall = scene.collider_snapshots()[0].entity_id;
         scene.set_entity_collider(wall, None);
@@ -969,17 +969,21 @@ mod tests {
             .update_follow_with_obstruction([0.0; 3], 0.016, &scene, followed)
             .unwrap();
         let first_recovery_yaw = controller.resolved_yaw;
+        let first_recovery_distance = controller.resolved_distance();
 
         assert!(
-            (first_recovery_yaw - controller.yaw).abs() < (obstructed_yaw - controller.yaw).abs()
+            angle_difference(first_recovery_yaw, controller.yaw)
+                < angle_difference(obstructed_yaw, controller.yaw)
         );
-        assert!((first_recovery_yaw - controller.yaw).abs() > 1.0e-4);
+        assert!(first_recovery_distance > obstructed_distance);
+        assert!(first_recovery_distance < controller.distance());
         for _ in 0..120 {
             controller
                 .update_follow_with_obstruction([0.0; 3], 0.016, &scene, followed)
                 .unwrap();
         }
-        assert!((controller.resolved_yaw - controller.yaw).abs() < 1.0e-3);
+        assert!(angle_difference(controller.resolved_yaw, controller.yaw) < 1.0e-3);
+        assert!((controller.resolved_distance() - controller.distance()).abs() < 1.0e-3);
     }
 
     #[test]
