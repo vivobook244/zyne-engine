@@ -36,7 +36,8 @@ use zyne_runtime::{
     ImportedModelPoseRegistry, InputState, KeyCode, Scene, SceneAnimatedModelEngine,
     SceneAnimationData, SceneAnimationEngine, SceneCharacterAnimationData,
     SceneCharacterAnimationEngine, SceneEngine, SceneMaterialEngine, ScenePhysicsEngine,
-    SceneTextureEngine, ThirdPersonCameraController, Transform3d, ZyneError, ZyneResult,
+    SceneTextureEngine, ThirdPersonCameraController, ThirdPersonCameraError, Transform3d, ZyneError,
+    ZyneResult,
     imported_primitive_to_mesh_data,
 };
 use zyne_scene::{Collider3d, ColliderKind, DirectionalLight, SceneEntityId};
@@ -57,6 +58,7 @@ struct ControllableCharacterShowcase {
     movement: CharacterMovementController,
     facing_yaw: f32,
     camera: ThirdPersonCameraController,
+    camera_placement_blocked: bool,
     character_entity: SceneEntityId,
 }
 
@@ -150,14 +152,26 @@ impl Engine for ControllableCharacterShowcase {
         input: &InputState,
     ) -> ZyneResult<()> {
         let target = self.character_target()?;
-        self.camera
-            .update_follow_with_obstruction(
-                target,
-                delta_seconds,
-                &self.scene,
-                self.character_entity,
-            )
-            .map_err(subsystem_error)?;
+        match self.camera.update_follow_with_obstruction(
+            target,
+            delta_seconds,
+            &self.scene,
+            self.character_entity,
+        ) {
+            Ok(_) => self.camera_placement_blocked = false,
+            Err(ThirdPersonCameraError::NoValidCameraPlacement) => {
+                // A character can approach an obstacle so closely that no safe
+                // camera boom remains. Keep the last valid camera and let gameplay
+                // continue; the controller commits no partial camera state.
+                if !self.camera_placement_blocked {
+                    tracing::warn!(
+                        "camera has no safe placement near the obstacle; retaining last valid camera"
+                    );
+                }
+                self.camera_placement_blocked = true;
+            }
+            Err(error) => return Err(subsystem_error(error)),
+        }
         self.update_facing(delta_seconds, input)
     }
 
@@ -574,6 +588,7 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
         movement: CharacterMovementController::new(),
         facing_yaw: std::f32::consts::PI,
         camera,
+        camera_placement_blocked: false,
         character_entity,
     })
 }
