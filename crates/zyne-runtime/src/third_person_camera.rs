@@ -395,7 +395,11 @@ impl ThirdPersonCameraController {
     /// Returns an error for invalid delta/target values, invalid sweep geometry,
     /// an obstruction closer than the configured minimum camera distance, or
     /// invalid camera construction.
-    #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_precision_loss,
+        clippy::too_many_lines,
+    )]
     pub fn update_follow_with_obstruction(
         &mut self,
         target: [f32; 3],
@@ -506,7 +510,9 @@ impl ThirdPersonCameraController {
         // Ease back toward the requested orbit only when the intermediate boom
         // remains clear. This prevents the recovery animation itself from
         // deliberately moving the camera through an obstacle.
-        if selected_yaw == self.yaw && (self.resolved_yaw - selected_yaw).abs() > 1.0e-4 {
+        if angle_difference(selected_yaw, self.yaw) <= 1.0e-4
+            && angle_difference(self.resolved_yaw, selected_yaw) > 1.0e-4
+        {
             let recovering_yaw = damp_angle(
                 self.resolved_yaw,
                 selected_yaw,
@@ -528,7 +534,7 @@ impl ThirdPersonCameraController {
             }
         }
 
-        let next_resolved_distance = if selected_yaw == self.yaw {
+        let next_resolved_distance = if angle_difference(selected_yaw, self.yaw) <= 1.0e-4 {
             if safe_distance < self.resolved_distance {
                 safe_distance
             } else {
@@ -545,7 +551,8 @@ impl ThirdPersonCameraController {
             safe_distance
         };
         let next_was_obstructed =
-            safe_distance < self.distance - 1.0e-4 || (selected_yaw - self.yaw).abs() > 1.0e-4;
+            safe_distance < self.distance - 1.0e-4
+                || angle_difference(selected_yaw, self.yaw) > 1.0e-4;
         let camera = self.build_camera(
             next_target,
             self.aspect_ratio,
@@ -787,9 +794,17 @@ fn damp_distance(current: f32, target: f32, response: f32, delta_seconds: f32) -
     current + (target - current) * alpha
 }
 
+fn shortest_angle_delta(current: f32, target: f32) -> f32 {
+    (target - current + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
+        - std::f32::consts::PI
+}
+
+fn angle_difference(current: f32, target: f32) -> f32 {
+    shortest_angle_delta(current, target).abs()
+}
+
 fn damp_angle(current: f32, target: f32, response: f32, delta_seconds: f32) -> f32 {
-    let delta = (target - current + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
-        - std::f32::consts::PI;
+    let delta = shortest_angle_delta(current, target);
     (current + delta * (1.0 - (-response * delta_seconds).exp())).rem_euclid(std::f32::consts::TAU)
 }
 
