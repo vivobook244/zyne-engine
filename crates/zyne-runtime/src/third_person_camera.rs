@@ -483,7 +483,7 @@ impl ThirdPersonCameraController {
             }
         }
 
-        let Some((safe_distance, _, selected_yaw)) = best else {
+        let Some((mut safe_distance, _, mut selected_yaw)) = best else {
             // No tested orbit has a valid clearance. Keep the last committed
             // camera pose, but continue following the target so vertical motion
             // remains visible to the next recovery attempt.
@@ -498,6 +498,31 @@ impl ThirdPersonCameraController {
             self.was_obstructed = true;
             return Err(ThirdPersonCameraError::NoValidCameraPlacement);
         };
+
+        // Ease back toward the requested orbit only when the intermediate boom
+        // remains clear. This prevents the recovery animation itself from
+        // deliberately moving the camera through an obstacle.
+        if selected_yaw == self.yaw && (self.resolved_yaw - selected_yaw).abs() > 1.0e-4 {
+            let recovering_yaw = damp_angle(
+                self.resolved_yaw,
+                selected_yaw,
+                self.obstruction_options.recovery_response,
+                delta_seconds,
+            );
+            let recovering_distance = swept_camera_safe_distance(
+                scene,
+                look_at,
+                recovering_yaw,
+                self.pitch,
+                self.distance,
+                self.obstruction_options,
+                followed_entity,
+            )?;
+            if recovering_distance >= self.config.min_distance {
+                selected_yaw = recovering_yaw;
+                safe_distance = recovering_distance;
+            }
+        }
 
         let next_resolved_distance = if selected_yaw == self.yaw {
             if safe_distance < self.resolved_distance {
@@ -635,7 +660,7 @@ impl ThirdPersonCameraController {
         target: [f32; 3],
         aspect_ratio: f32,
     ) -> Result<Camera3d, ThirdPersonCameraError> {
-        self.build_camera(target, aspect_ratio, self.resolved_yaw, self.pitch, self.resolved_distance)
+        self.build_camera(target, aspect_ratio, self.yaw, self.pitch, self.distance)
     }
 
     /// Changes the stored viewport aspect ratio after validation.
@@ -756,6 +781,43 @@ fn validate_obstruction_options(
 fn damp_distance(current: f32, target: f32, response: f32, delta_seconds: f32) -> f32 {
     let alpha = (1.0 - (-f64::from(response) * f64::from(delta_seconds)).exp()) as f32;
     current + (target - current) * alpha
+}
+
+
+fn damp_angle(current: f32, target: f32, response: f32, delta_seconds: f32) -> f32 {
+    let delta = (target - current + std::f32::consts::PI)
+        .rem_euclid(std::f32::consts::TAU)
+        - std::f32::consts::PI;
+    (current + delta * (1.0 - (-response * delta_seconds).exp()))
+        .rem_euclid(std::f32::consts::TAU)
+}
+
+fn swept_camera_safe_distance(
+    scene: &Scene,
+    look_at: [f32; 3],
+    yaw: f32,
+    pitch: f32,
+    requested_distance: f32,
+    options: ThirdPersonObstructionOptions,
+    followed_entity: SceneEntityId,
+) -> Result<f32, ThirdPersonCameraError> {
+    let horizontal = requested_distance * pitch.cos();
+    let displacement = [
+        horizontal * yaw.sin(),
+        requested_distance * pitch.sin(),
+        horizontal * yaw.cos(),
+    ];
+    let query = SweptAabbQuery::new(
+        look_at,
+        options.half_extents,
+        displacement,
+        options.collision_filter,
+    )
+    .ignoring(followed_entity);
+    let hit = sweep_aabb(scene, query)?;
+    Ok(hit.map_or(requested_distance, |hit| {
+        requested_distance * hit.fraction() - options.safety_margin
+    }))
 }
 
 fn validate_config(config: ThirdPersonCameraConfig) -> Result<(), ThirdPersonCameraError> {
