@@ -914,9 +914,9 @@ mod tests {
     }
 
     #[test]
-    fn obstruction_too_close_keeps_following_target_while_retaining_last_distance() {
+    fn vertical_follow_can_clear_a_previously_obstructed_camera_boom() {
         let mut controller = ThirdPersonCameraController::new([0.0; 3], 1.0).unwrap();
-        let mut scene = Scene::new("Too close").unwrap();
+        let mut scene = Scene::new("Vertical camera recovery").unwrap();
         let followed = scene
             .spawn_entity("Character", Transform3d::identity())
             .unwrap();
@@ -934,28 +934,22 @@ mod tests {
             )),
         );
         let before_target = controller.follow_target();
-        let before_distance = controller.resolved_distance();
 
-        assert_eq!(
-            controller
-                .update_follow_with_obstruction([1.0, 2.0, 0.0], 0.1, &scene, followed)
-                .unwrap_err(),
-            ThirdPersonCameraError::NoValidCameraPlacement
-        );
+        // Raising the followed character moves the camera boom above the wall.
+        // The camera should recover instead of remaining pinned to its old pose.
+        let camera = controller
+            .update_follow_with_obstruction([1.0, 2.0, 0.0], 0.1, &scene, followed)
+            .unwrap();
         let first_target = controller.follow_target();
         assert!(first_target[0] > before_target[0]);
         assert!(first_target[1] > before_target[1]);
-        assert!(controller.was_obstructed);
-        assert_eq!(controller.resolved_distance(), before_distance);
+        assert!(camera.target[1] > before_target[1]);
 
-        assert_eq!(
-            controller
-                .update_follow_with_obstruction([1.0, 3.0, 0.0], 0.1, &scene, followed)
-                .unwrap_err(),
-            ThirdPersonCameraError::NoValidCameraPlacement
-        );
+        let camera = controller
+            .update_follow_with_obstruction([1.0, 3.0, 0.0], 0.1, &scene, followed)
+            .unwrap();
         assert!(controller.follow_target()[1] > first_target[1]);
-        assert_eq!(controller.resolved_distance(), before_distance);
+        assert!(camera.target[1] > first_target[1]);
     }
 
     #[test]
