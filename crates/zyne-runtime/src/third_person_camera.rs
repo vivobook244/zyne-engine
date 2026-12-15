@@ -462,6 +462,10 @@ impl ThirdPersonCameraController {
             )
             .ignoring(followed_entity);
             let hit = sweep_aabb(scene, query)?;
+            if offset == 0.0 && hit.is_none() {
+                best = Some((self.distance, 0.0, candidate_yaw));
+                break;
+            }
             let safe_distance = hit.map_or(self.distance, |hit| {
                 self.distance * hit.fraction() - self.obstruction_options.safety_margin
             });
