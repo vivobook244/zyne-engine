@@ -1002,7 +1002,7 @@ mod tests {
     }
 
     #[test]
-    fn vertical_follow_can_clear_a_previously_obstructed_camera_boom() {
+    fn vertical_follow_remains_tracked_while_camera_repositions_around_near_wall() {
         let mut controller = ThirdPersonCameraController::new([0.0; 3], 1.0).unwrap();
         let mut scene = Scene::new("Vertical camera recovery").unwrap();
         let followed = scene
@@ -1023,15 +1023,16 @@ mod tests {
         );
         let before_target = controller.follow_target();
 
-        // Raising the followed character moves the camera boom above the wall.
-        // The camera should recover instead of remaining pinned to its old pose.
-        let error = controller
+        // A nearby wall blocks the requested boom. The controller should find
+        // an alternate orbit while continuing to track vertical character motion.
+        let first_camera = controller
             .update_follow_with_obstruction([1.0, 2.0, 0.0], 0.1, &scene, followed)
-            .unwrap_err();
-        assert_eq!(error, ThirdPersonCameraError::NoValidCameraPlacement);
+            .unwrap();
         let first_target = controller.follow_target();
         assert!(first_target[0] > before_target[0]);
         assert!(first_target[1] > before_target[1]);
+        assert!((controller.resolved_yaw - controller.yaw).abs() > 0.3);
+        assert!(first_camera.position()[2] < 0.0);
 
         let camera = controller
             .update_follow_with_obstruction([1.0, 4.0, 0.0], 0.1, &scene, followed)
