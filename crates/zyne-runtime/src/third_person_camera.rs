@@ -899,20 +899,17 @@ mod tests {
     }
 
     #[test]
-    fn obstruction_pulls_camera_in_and_preserves_requested_zoom() {
+    fn obstruction_repositions_camera_around_wall_and_preserves_requested_zoom() {
         let mut controller = ThirdPersonCameraController::new([0.0; 3], 1.0).unwrap();
         let (scene, followed) = obstruction_scene();
         let camera = controller
             .update_follow_with_obstruction([0.0; 3], 0.016, &scene, followed)
             .unwrap();
 
-        assert!(controller.resolved_distance() < controller.distance());
         assert_eq!(controller.distance(), 5.0);
-        assert!(
-            (camera.position()[2] - controller.resolved_distance() * controller.pitch().cos())
-                .abs()
-                < 1.0e-5
-        );
+        assert_eq!(controller.resolved_distance(), controller.distance());
+        assert!((controller.resolved_yaw - controller.yaw).abs() > 0.3);
+        assert!(camera.position()[0].abs() > 1.0);
     }
 
     #[test]
@@ -937,7 +934,7 @@ mod tests {
 
         assert!(requested_distance < 5.0);
         assert_eq!(controller.distance(), requested_distance);
-        assert!(controller.resolved_distance() < requested_distance);
+        assert_eq!(controller.resolved_distance(), requested_distance);
         assert!(controller.resolved_distance() <= obstructed_distance + 1.0e-4);
     }
 
@@ -948,28 +945,24 @@ mod tests {
         controller
             .update_follow_with_obstruction([0.0; 3], 0.016, &scene, followed)
             .unwrap();
-        let obstructed_distance = controller.resolved_distance();
+        let obstructed_yaw = controller.resolved_yaw;
+        assert!((obstructed_yaw - controller.yaw).abs() > 0.3);
 
         let wall = scene.collider_snapshots()[0].entity_id;
         scene.set_entity_collider(wall, None);
         controller
             .update_follow_with_obstruction([0.0; 3], 0.016, &scene, followed)
             .unwrap();
-        let recovering_distance = controller.resolved_distance();
+        let first_recovery_yaw = controller.resolved_yaw;
 
-        assert!(recovering_distance > obstructed_distance);
-        assert!(recovering_distance < controller.distance());
-        controller
-            .update_follow_with_obstruction([0.0; 3], 0.016, &scene, followed)
-            .unwrap();
-        assert!(controller.resolved_distance() > recovering_distance);
-        assert!(controller.resolved_distance() < controller.distance());
+        assert!((first_recovery_yaw - controller.yaw).abs() < (obstructed_yaw - controller.yaw).abs());
+        assert!((first_recovery_yaw - controller.yaw).abs() > 1.0e-4);
         for _ in 0..120 {
             controller
                 .update_follow_with_obstruction([0.0; 3], 0.016, &scene, followed)
                 .unwrap();
         }
-        assert!((controller.resolved_distance() - controller.distance()).abs() < 1.0e-3);
+        assert!((controller.resolved_yaw - controller.yaw).abs() < 1.0e-3);
     }
 
     #[test]
