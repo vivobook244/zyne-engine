@@ -192,6 +192,8 @@ pub struct ThirdPersonCameraController {
     config: ThirdPersonCameraConfig,
     distance: f32,
     yaw: f32,
+    /// Collision-resolved orbit yaw used only for the rendered camera.
+    resolved_yaw: f32,
     pitch: f32,
     aspect_ratio: f32,
     follow_target: [f32; 3],
@@ -256,6 +258,7 @@ impl ThirdPersonCameraController {
                 .initial_distance
                 .clamp(config.min_distance, config.max_distance),
             yaw: 0.0,
+            resolved_yaw: 0.0,
             pitch: 0.2_f32.clamp(config.min_pitch, config.max_pitch),
             aspect_ratio,
             follow_target: target,
@@ -288,6 +291,7 @@ impl ThirdPersonCameraController {
     ) -> Result<Camera3d, ThirdPersonCameraError> {
         let camera = self.apply_input(input, target)?;
         self.follow_target = target;
+        self.resolved_yaw = self.yaw;
         self.resolved_distance = self.distance;
         self.was_obstructed = false;
         Ok(camera)
@@ -352,6 +356,7 @@ impl ThirdPersonCameraController {
             self.distance,
         )?;
         self.follow_target = next_target;
+        self.resolved_yaw = self.yaw;
         self.resolved_distance = self.distance;
         self.was_obstructed = false;
         Ok(camera)
@@ -425,41 +430,77 @@ impl ThirdPersonCameraController {
             next_target[1] + self.config.target_offset[1],
             next_target[2] + self.config.target_offset[2],
         ];
-        let horizontal = self.distance * self.pitch.cos();
-        let displacement = [
-            horizontal * self.yaw.sin(),
-            self.distance * self.pitch.sin(),
-            horizontal * self.yaw.cos(),
+        // Prefer the requested orbit while it remains reasonably clear. If a
+        // wall blocks most of the boom, search deterministic orbit candidates
+        // around the target before falling back to an unsafe/stale camera pose.
+        let candidate_offsets = [
+            0.0_f32,
+            0.35,
+            -0.35,
+            0.7,
+            -0.7,
+            1.05,
+            -1.05,
+            1.4,
+            -1.4,
+            std::f32::consts::PI,
         ];
-        let query = SweptAabbQuery::new(
-            look_at,
-            self.obstruction_options.half_extents,
-            displacement,
-            self.obstruction_options.collision_filter,
-        )
-        .ignoring(followed_entity);
-        let hit = sweep_aabb(scene, query)?;
-
-        let (next_resolved_distance, next_was_obstructed) = if let Some(hit) = hit {
-            let safe_distance =
-                self.distance * hit.fraction() - self.obstruction_options.safety_margin;
+        let mut best: Option<(f32, f32, f32)> = None;
+        for offset in candidate_offsets {
+            let candidate_yaw = (self.yaw + offset).rem_euclid(std::f32::consts::TAU);
+            let horizontal = self.distance * self.pitch.cos();
+            let displacement = [
+                horizontal * candidate_yaw.sin(),
+                self.distance * self.pitch.sin(),
+                horizontal * candidate_yaw.cos(),
+            ];
+            let query = SweptAabbQuery::new(
+                look_at,
+                self.obstruction_options.half_extents,
+                displacement,
+                self.obstruction_options.collision_filter,
+            )
+            .ignoring(followed_entity);
+            let hit = sweep_aabb(scene, query)?;
+            let safe_distance = hit.map_or(self.distance, |hit| {
+                self.distance * hit.fraction() - self.obstruction_options.safety_margin
+            });
             if !safe_distance.is_finite() || safe_distance < self.config.min_distance {
-                // The boom cannot be shortened safely, but freezing the follow
-                // target would also freeze the camera when the character jumps.
-                // Validate a camera at the new target using the last resolved
-                // distance, then commit only the follow target and blocked state.
-                self.build_camera(
-                    next_target,
-                    self.aspect_ratio,
-                    self.yaw,
-                    self.pitch,
-                    self.resolved_distance,
-                )?;
-                self.follow_target = next_target;
-                self.was_obstructed = true;
-                return Err(ThirdPersonCameraError::NoValidCameraPlacement);
+                continue;
             }
-            let resolved = if safe_distance < self.resolved_distance {
+
+            let angular_cost = offset.abs();
+            let replace = match best {
+                None => true,
+                Some((best_distance, best_angular_cost, _)) => {
+                    safe_distance > best_distance + 1.0e-4
+                        || ((safe_distance - best_distance).abs() <= 1.0e-4
+                            && angular_cost < best_angular_cost)
+                }
+            };
+            if replace {
+                best = Some((safe_distance, angular_cost, candidate_yaw));
+            }
+        }
+
+        let Some((safe_distance, _, selected_yaw)) = best else {
+            // No tested orbit has a valid clearance. Keep the last committed
+            // camera pose, but continue following the target so vertical motion
+            // remains visible to the next recovery attempt.
+            self.build_camera(
+                next_target,
+                self.aspect_ratio,
+                self.resolved_yaw,
+                self.pitch,
+                self.resolved_distance,
+            )?;
+            self.follow_target = next_target;
+            self.was_obstructed = true;
+            return Err(ThirdPersonCameraError::NoValidCameraPlacement);
+        };
+
+        let next_resolved_distance = if selected_yaw == self.yaw {
+            if safe_distance < self.resolved_distance {
                 safe_distance
             } else {
                 damp_distance(
@@ -468,34 +509,23 @@ impl ThirdPersonCameraController {
                     self.obstruction_options.recovery_response,
                     delta_seconds,
                 )
-            };
-            (resolved, true)
-        } else if self.was_obstructed && self.distance < self.resolved_distance {
-            (self.distance, false)
-        } else if self.was_obstructed {
-            let recovered = damp_distance(
-                self.resolved_distance,
-                self.distance,
-                self.obstruction_options.recovery_response,
-                delta_seconds,
-            );
-            if (self.distance - recovered).abs() <= 1.0e-4 {
-                (self.distance, false)
-            } else {
-                (recovered, true)
             }
         } else {
-            (self.distance, false)
+            // A different orbit was selected to clear the obstacle. Pull in
+            // immediately if that candidate is also partially obstructed.
+            safe_distance
         };
-
+        let next_was_obstructed = safe_distance < self.distance - 1.0e-4
+            || (selected_yaw - self.yaw).abs() > 1.0e-4;
         let camera = self.build_camera(
             next_target,
             self.aspect_ratio,
-            self.yaw,
+            selected_yaw,
             self.pitch,
             next_resolved_distance,
         )?;
         self.follow_target = next_target;
+        self.resolved_yaw = selected_yaw;
         self.resolved_distance = next_resolved_distance;
         self.was_obstructed = next_was_obstructed;
         Ok(camera)
@@ -525,7 +555,7 @@ impl ThirdPersonCameraController {
         self.build_camera(
             self.follow_target,
             aspect_ratio,
-            self.yaw,
+            self.resolved_yaw,
             self.pitch,
             self.resolved_distance,
         )
@@ -605,7 +635,7 @@ impl ThirdPersonCameraController {
         target: [f32; 3],
         aspect_ratio: f32,
     ) -> Result<Camera3d, ThirdPersonCameraError> {
-        self.build_camera(target, aspect_ratio, self.yaw, self.pitch, self.distance)
+        self.build_camera(target, aspect_ratio, self.resolved_yaw, self.pitch, self.resolved_distance)
     }
 
     /// Changes the stored viewport aspect ratio after validation.
