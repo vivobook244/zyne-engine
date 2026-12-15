@@ -950,7 +950,6 @@ mod tests {
         assert!(requested_distance < 5.0);
         assert_eq!(controller.distance(), requested_distance);
         assert!(controller.resolved_distance() < requested_distance);
-        assert!(controller.resolved_distance() <= requested_distance);
     }
 
     #[test]
