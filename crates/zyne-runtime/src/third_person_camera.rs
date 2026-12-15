@@ -379,8 +379,11 @@ impl ThirdPersonCameraController {
     /// The requested zoom distance remains independent from the resolved distance.
     /// The followed entity is excluded from the sweep.
     ///
-    /// All calculations and the final camera are validated before controller state
-    /// is committed, so errors preserve the previous follow and obstruction state.
+    /// The next follow target and fallback camera are validated before state is
+    /// committed. If no safe boom distance remains, the controller still advances
+    /// the follow target while retaining its last resolved distance, then reports
+    /// `NoValidCameraPlacement`. This keeps a moving character (including vertical
+    /// jumps) in view while signaling that obstruction handling needs recovery.
     ///
     /// # Errors
     ///
@@ -441,6 +444,19 @@ impl ThirdPersonCameraController {
             let safe_distance =
                 self.distance * hit.fraction() - self.obstruction_options.safety_margin;
             if !safe_distance.is_finite() || safe_distance < self.config.min_distance {
+                // The boom cannot be shortened safely, but freezing the follow
+                // target would also freeze the camera when the character jumps.
+                // Validate a camera at the new target using the last resolved
+                // distance, then commit only the follow target and blocked state.
+                self.build_camera(
+                    next_target,
+                    self.aspect_ratio,
+                    self.yaw,
+                    self.pitch,
+                    self.resolved_distance,
+                )?;
+                self.follow_target = next_target;
+                self.was_obstructed = true;
                 return Err(ThirdPersonCameraError::NoValidCameraPlacement);
             }
             let resolved = if safe_distance < self.resolved_distance {
@@ -898,7 +914,7 @@ mod tests {
     }
 
     #[test]
-    fn obstruction_too_close_returns_error_without_mutating_state() {
+    fn obstruction_too_close_keeps_following_target_while_retaining_last_distance() {
         let mut controller = ThirdPersonCameraController::new([0.0; 3], 1.0).unwrap();
         let mut scene = Scene::new("Too close").unwrap();
         let followed = scene
@@ -922,11 +938,23 @@ mod tests {
 
         assert_eq!(
             controller
-                .update_follow_with_obstruction([1.0, 0.0, 0.0], 0.1, &scene, followed)
+                .update_follow_with_obstruction([1.0, 2.0, 0.0], 0.1, &scene, followed)
                 .unwrap_err(),
             ThirdPersonCameraError::NoValidCameraPlacement
         );
-        assert_eq!(controller.follow_target(), before_target);
+        let first_target = controller.follow_target();
+        assert!(first_target[0] > before_target[0]);
+        assert!(first_target[1] > before_target[1]);
+        assert!(controller.was_obstructed);
+        assert_eq!(controller.resolved_distance(), before_distance);
+
+        assert_eq!(
+            controller
+                .update_follow_with_obstruction([1.0, 3.0, 0.0], 0.1, &scene, followed)
+                .unwrap_err(),
+            ThirdPersonCameraError::NoValidCameraPlacement
+        );
+        assert!(controller.follow_target()[1] > first_target[1]);
         assert_eq!(controller.resolved_distance(), before_distance);
     }
 
