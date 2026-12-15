@@ -159,12 +159,12 @@ impl Engine for ControllableCharacterShowcase {
         ) {
             Ok(_) => self.camera_placement_blocked = false,
             Err(ThirdPersonCameraError::NoValidCameraPlacement) => {
-                // A character can approach an obstacle so closely that no safe
-                // camera boom remains. Keep the last valid camera and let gameplay
-                // continue; the controller commits no partial camera state.
+                // No safe boom distance remains. The controller retains its last
+                // resolved distance but continues advancing the follow target, so
+                // vertical movement (such as jumping onto the obstacle) stays tracked.
                 if !self.camera_placement_blocked {
                     tracing::warn!(
-                        "camera has no safe placement near the obstacle; retaining last valid camera"
+                        "camera boom is obstructed; following target with last resolved distance"
                     );
                 }
                 self.camera_placement_blocked = true;
