@@ -772,11 +772,7 @@ mod tests {
             repeat: false,
         });
 
-        super::update_camera_perspective_input(
-            &input,
-            &mut use_first_person,
-            &mut use_ots,
-        );
+        super::update_camera_perspective_input(&input, &mut use_first_person, &mut use_ots);
 
         assert!(!use_first_person);
         assert!(use_ots);
