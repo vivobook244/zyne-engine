@@ -3,7 +3,7 @@
 **Date:** 2026-12-16  
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
-**Status:** DESIGN AGREED; IMPLEMENTATION NOT STARTED
+**Status:** DESIGN AGREED; THIRD-PERSON FREE AUDITED AND REUSED; FIXED OVER-THE-SHOULDER NEXT
 
 ## 1. Decision
 
@@ -102,6 +102,22 @@ After that review:
 7. Validate in CI, then on the user's local machine, then with physical-GPU visual review.
 
 The implementation order may be adjusted if a source audit reveals a safer dependency order, but the three perspective contracts must remain distinct.
+
+## 6.1. Source audit — Third Person Free reuse (2026-12-16)
+
+The existing ThirdPersonCameraController is the implementation to reuse for **Third Person Free**; a duplicate controller is not warranted. It already provides:
+
+- right-mouse free orbit with yaw and bounded pitch;
+- configurable scroll zoom and distance limits;
+- smoothed world-space target following;
+- swept-AABB camera obstruction, immediate pull-in, safe orbit candidate selection, and damped recovery;
+- viewport aspect-ratio updates;
+- camera-relative horizontal movement basis;
+- backward-compatible Follow/Aim framing state, which remains a separate behavior concern.
+
+The runtime facade already exports the controller and its configuration/options. The general OrbitCameraController remains a separate scene-inspection tool and is not the gameplay Third Person Free controller.
+
+**Decision:** Third Person Free is source-implemented by the existing controller. Preserve its API and regression coverage; do not add a redundant alias, wrapper, or replacement. Its remaining acceptance is covered by the existing follow/orbit/obstruction tests plus the three-perspective showcase matrix. Next implementation slice: a dedicated fixed Over-the-Shoulder controller.
 
 ## 7. Acceptance matrix
 
