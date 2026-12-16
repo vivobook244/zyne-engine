@@ -151,6 +151,38 @@ impl ControllableCharacterShowcase {
     }
 }
 
+fn update_camera_perspective_input(
+    input: &InputState,
+    use_first_person_camera: &mut bool,
+    use_over_shoulder_camera: &mut bool,
+) {
+    if input.just_key_pressed(KeyCode::V) {
+        *use_first_person_camera = !*use_first_person_camera;
+        tracing::info!(
+            "Camera perspective: {}",
+            if *use_first_person_camera {
+                "First Person"
+            } else if *use_over_shoulder_camera {
+                "Fixed OTS"
+            } else {
+                "Third Person Free"
+            }
+        );
+    }
+    if input.just_key_pressed(KeyCode::C) {
+        *use_first_person_camera = false;
+        *use_over_shoulder_camera = !*use_over_shoulder_camera;
+        tracing::info!(
+            "Camera perspective: {}",
+            if *use_over_shoulder_camera {
+                "Fixed OTS"
+            } else {
+                "Third Person Free"
+            }
+        );
+    }
+}
+
 fn update_over_shoulder_input(
     camera: &mut OverShoulderCameraController,
     input: &InputState,
@@ -199,31 +231,11 @@ impl Engine for ControllableCharacterShowcase {
         _context: &EngineContext,
         input: &InputState,
     ) -> ZyneResult<()> {
-        if input.just_key_pressed(KeyCode::V) {
-            self.use_first_person_camera = !self.use_first_person_camera;
-            tracing::info!(
-                "Camera perspective: {}",
-                if self.use_first_person_camera {
-                    "First Person"
-                } else if self.use_over_shoulder_camera {
-                    "Fixed OTS"
-                } else {
-                    "Third Person Free"
-                }
-            );
-        }
-        if input.just_key_pressed(KeyCode::C) {
-            self.use_first_person_camera = false;
-            self.use_over_shoulder_camera = !self.use_over_shoulder_camera;
-            tracing::info!(
-                "Camera perspective: {}",
-                if self.use_over_shoulder_camera {
-                    "Fixed OTS"
-                } else {
-                    "Third Person Free"
-                }
-            );
-        }
+        update_camera_perspective_input(
+            input,
+            &mut self.use_first_person_camera,
+            &mut self.use_over_shoulder_camera,
+        );
         if self.use_first_person_camera {
             self.first_person_camera
                 .update_input(input)
@@ -748,6 +760,27 @@ mod tests {
     use super::update_over_shoulder_input;
     use zyne_core::{ButtonState, InputEvent, InputState, KeyCode};
     use zyne_runtime::{CameraShoulder, OverShoulderCameraController, ThirdPersonCameraMode};
+
+    #[test]
+    fn c_key_toggles_ots_perspective() {
+        let mut use_first_person = true;
+        let mut use_ots = false;
+        let mut input = InputState::new();
+        input.process_event(InputEvent::Key {
+            code: KeyCode::C,
+            state: ButtonState::Pressed,
+            repeat: false,
+        });
+
+        super::update_camera_perspective_input(
+            &input,
+            &mut use_first_person,
+            &mut use_ots,
+        );
+
+        assert!(!use_first_person);
+        assert!(use_ots);
+    }
 
     #[test]
     fn q_key_switches_the_ots_shoulder() {
