@@ -31,12 +31,13 @@ use zyne_physics::PhysicsWorld;
 use zyne_runtime::{
     Application, ApplicationConfig, CharacterAnimationClipSet, CharacterAnimationStateConfig,
     CharacterAnimationStateRegistry, CharacterMovementController, CharacterMovementFrame,
-    CharacterMovementSnapshot, Engine, EngineContext, ImportedModelAnimationRegistry,
+    CharacterMovementSnapshot, CameraModeConfig, Engine, EngineContext, ImportedModelAnimationRegistry,
     ImportedModelBindingRegistry, ImportedModelInstanceBinding, ImportedModelNodeBinding,
     ImportedModelPoseRegistry, InputState, KeyCode, Scene, SceneAnimatedModelEngine,
     SceneAnimationData, SceneAnimationEngine, SceneCharacterAnimationData,
     SceneCharacterAnimationEngine, SceneEngine, SceneMaterialEngine, ScenePhysicsEngine,
-    SceneTextureEngine, ThirdPersonCameraController, ThirdPersonCameraError, Transform3d,
+    SceneTextureEngine, ThirdPersonCameraController, ThirdPersonCameraError,
+    ThirdPersonCameraMode, Transform3d,
     ZyneError, ZyneResult, imported_primitive_to_mesh_data,
 };
 use zyne_scene::{Collider3d, ColliderKind, DirectionalLight, SceneEntityId};
@@ -126,7 +127,7 @@ impl Engine for ControllableCharacterShowcase {
     fn on_start(&mut self, _context: &EngineContext) -> ZyneResult<()> {
         tracing::info!("ZYNE controllable character showcase started");
         tracing::info!("W/A/S/D move | Left Shift run | Space jump");
-        tracing::info!("Hold right mouse to orbit | Mouse wheel to zoom");
+        tracing::info!("Hold right mouse to orbit | Mouse wheel to zoom | E toggle Aim/Follow");
         tracing::info!("Character states: Idle, Walk, Run, Jump, Fall");
         Ok(())
     }
@@ -140,6 +141,15 @@ impl Engine for ControllableCharacterShowcase {
         _context: &EngineContext,
         input: &InputState,
     ) -> ZyneResult<()> {
+        if input.just_key_pressed(KeyCode::E) {
+            let next_mode = match self.camera.mode_state().target_mode() {
+                ThirdPersonCameraMode::Follow => ThirdPersonCameraMode::Aim,
+                ThirdPersonCameraMode::Aim => ThirdPersonCameraMode::Follow,
+            };
+            self.camera
+                .request_mode(next_mode, CameraModeConfig::default())
+                .map_err(subsystem_error)?;
+        }
         self.camera.update_input(input).map_err(subsystem_error)?;
         Ok(())
     }
