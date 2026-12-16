@@ -4,7 +4,7 @@
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
 **Source baseline:** `ff2e6092f11d4a986795a16a48b18a4d25c39580`  
-**Status:** DESIGN IN PROGRESS — implementation not started.
+**Status:** IMPLEMENTATION IN PROGRESS — 8.3.1 accepted; 8.3.2 implementation committed; CI and user-local validation pending.
 
 ## 1. Purpose
 
@@ -84,9 +84,9 @@ Do not claim visual acceptance until the user confirms the physical-GPU review.
 
 ## 8. Implementation order
 
-1. Implement and test the renderer-neutral mode settings/state and deterministic transition semantics.
-2. Integrate the mode-resolved framing with `ThirdPersonCameraController` without changing existing public config layouts or bypassing obstruction.
-3. Add an explicit Aim control to the controllable-character showcase.
+1. ~~Implement and test the renderer-neutral mode settings/state and deterministic transition semantics.~~ **Completed in 8.3.1.**
+2. Integrate the mode-resolved framing with `ThirdPersonCameraController` without changing existing public config layouts or bypassing obstruction. **Implementation committed; CI validation pending.**
+3. Add an explicit Aim control to the controllable-character showcase. **E-key toggle implemented; visual review pending.**
 4. Run CI, then require the user's full local validation suite.
 5. Perform physical-GPU Follow/Aim/transition/obstruction review.
 6. Update the roadmap and checkpoint index with the exact accepted commit and evidence.
@@ -100,3 +100,23 @@ Do not claim visual acceptance until the user confirms the physical-GPU review.
 - Changes to Phase 7 character movement or animation ownership.
 
 Phase 8.3 remains in progress until automated, user-local, and physical-GPU acceptance are recorded.
+
+
+## 8.3.1 — Follow/Aim mode state and transition contract (2026-12-16)
+
+- Added renderer-neutral Follow/Aim mode types, validated framing settings, and deterministic, interruptible transition state.
+- Eight mode-state regression tests cover defaults, continuity, frame-partition independence, interruption, idempotency, zero/large delta, invalid input, and immediate switching.
+- Final code head: `ad99db18db91665f7e94283bd5dc230d5f27c513` (`ad99db1`); CI #1409 succeeded.
+- User-confirmed local validation passed all five gates: fmt, strict locked Clippy, locked workspace tests (474 passed, 0 failed, 2 ignored), workspace check, and `git diff --check`.
+- **8.3.1 ACCEPTED.**
+
+## 8.3.2 — Third-person controller and showcase integration (2026-12-16)
+
+- Added `ThirdPersonCameraController::request_mode` and `mode_state`; existing `ThirdPersonCameraConfig` fields and existing public constructor/update APIs remain unchanged.
+- The obstruction-aware update now advances the mode transition and applies interpolated shoulder offset, distance multiplier, and vertical FOV before camera placement. Camera boom sweeps and collision-resolved placement remain active in Aim.
+- Requested user zoom and yaw-based movement forward/right are not modified by mode changes.
+- The controllable-character showcase now toggles Follow/Aim with **E**; the toggle is sampled in the existing pre-fixed-update input callback. Right-mouse orbit and scroll zoom remain available.
+- Added controller regressions for smooth framing progression, preserved zoom/movement basis, and obstruction while aiming.
+- Implementation commits: `d47a644`, `7b17427`, `526827b`, `d2d4383`, `470c384`.
+- **Status: IMPLEMENTED; CI, user-local validation, and physical-GPU review pending.** Do not mark 8.3.2 or Phase 8.3 accepted yet.
+- Physical-GPU review must verify Follow/Aim transitions, reversing mid-transition, movement/orbit responsiveness, wall/corner obstruction in both modes, zoom, and resize/focus behavior.
