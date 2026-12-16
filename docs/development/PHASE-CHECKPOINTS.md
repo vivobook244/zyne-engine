@@ -637,3 +637,13 @@ Phase 8 scope is agreed, but **implementation has not started**. The immediate n
 - Implementation commits: `d47a644`, `7b17427`, `526827b`, `d2d4383`, `470c384`.
 - **Status: IMPLEMENTED; CI, user-local validation, and physical-GPU review PENDING.**
 - Next: resolve CI findings, then user runs all five local gates, then physical-GPU Follow/Aim and obstruction checklist. Do not accept 8.3.2 before all three gates pass.
+
+## Phase 8.3.2 — Follow/Aim controller integration (2026-12-16)
+
+- Integrated the validated Follow/Aim mode state with `ThirdPersonCameraController` using additive `request_mode` and `mode_state` APIs; existing public configuration fields and legacy camera APIs remain compatible.
+- Aim mode applies shoulder framing, a configurable distance multiplier, and FOV transition. Phase 8.2 swept-AABB obstruction remains active during Aim and transitions.
+- Requested zoom and yaw-based movement forward/right are preserved across the mode transition. The showcase toggles Follow/Aim with **E** and requests mode changes in `on_pre_fixed_update_with_input` before fixed movement consumes the camera basis.
+- Controller tests cover Aim transition framing, zoom/movement-basis preservation, and obstruction during Aim; the standalone mode-state suite covers deterministic and interruptible transition semantics.
+- Implementation commits: `d47a644`, `7b17427`, `526827b`; formatting correction: `e8bccb4`.
+- CI on the first integration attempts failed at `cargo fmt --all -- --check` on `third_person_camera.rs`; the formatting-only correction is now committed. Latest CI status must be green before asking the user to pull.
+- **Status: IMPLEMENTED; CI PENDING; USER-LOCAL VALIDATION PENDING; PHYSICAL-GPU ACCEPTANCE PENDING.**
