@@ -31,6 +31,7 @@ use zyne_math::Aabb3;
 use zyne_physics::PhysicsWorld;
 use zyne_runtime::{
     Application, ApplicationConfig, CameraModeConfig, CameraShoulder, CharacterAnimationClipSet,
+    FirstPersonCameraConfig, FirstPersonCameraController,
     CharacterAnimationStateConfig, CharacterAnimationStateRegistry, CharacterMovementController,
     CharacterMovementFrame, CharacterMovementSnapshot, Engine, EngineContext,
     ImportedModelAnimationRegistry, ImportedModelBindingRegistry, ImportedModelInstanceBinding,
@@ -60,6 +61,8 @@ struct ControllableCharacterShowcase {
     facing_yaw: f32,
     camera: ThirdPersonCameraController,
     over_shoulder_camera: OverShoulderCameraController,
+    first_person_camera: FirstPersonCameraController,
+    use_first_person_camera: bool,
     use_over_shoulder_camera: bool,
     camera_placement_blocked: bool,
     character_entity: SceneEntityId,
@@ -96,7 +99,12 @@ impl ControllableCharacterShowcase {
     }
 
     fn movement_basis(&self) -> ([f32; 3], [f32; 3]) {
-        if self.use_over_shoulder_camera {
+        if self.use_first_person_camera {
+            (
+                self.first_person_camera.movement_forward(),
+                self.first_person_camera.movement_right(),
+            )
+        } else if self.use_over_shoulder_camera {
             let yaw = self.facing_yaw + self.over_shoulder_camera.yaw_offset();
             ([-yaw.sin(), 0.0, -yaw.cos()], [yaw.cos(), 0.0, -yaw.sin()])
         } else {
@@ -111,7 +119,11 @@ impl ControllableCharacterShowcase {
         let (forward, right) = self.movement_basis();
         let aim_mode = !self.use_over_shoulder_camera
             && self.camera.mode_state().target_mode() == ThirdPersonCameraMode::Aim;
-        let direction = character_facing_direction(input, forward, right, aim_mode);
+        let direction = if self.use_first_person_camera {
+            Some(self.first_person_camera.movement_forward())
+        } else {
+            character_facing_direction(input, forward, right, aim_mode)
+        };
         let Some(direction) = direction else {
             return Ok(());
         };
@@ -141,7 +153,7 @@ impl Engine for ControllableCharacterShowcase {
         tracing::info!("ZYNE controllable character showcase started");
         tracing::info!("W/A/S/D move | Left Shift run | Space jump");
         tracing::info!("Hold right mouse to look | Mouse wheel to zoom | E toggle Aim/Follow");
-        tracing::info!("C switch Free/OTS | Q switch OTS shoulder");
+        tracing::info!("V switch First Person/Third Person | C switch Free/OTS | Q switch OTS shoulder");
         tracing::info!("Character states: Idle, Walk, Run, Jump, Fall");
         Ok(())
     }
@@ -155,7 +167,21 @@ impl Engine for ControllableCharacterShowcase {
         _context: &EngineContext,
         input: &InputState,
     ) -> ZyneResult<()> {
+        if input.just_key_pressed(KeyCode::V) {
+            self.use_first_person_camera = !self.use_first_person_camera;
+            tracing::info!(
+                "Camera perspective: {}",
+                if self.use_first_person_camera {
+                    "First Person"
+                } else if self.use_over_shoulder_camera {
+                    "Fixed OTS"
+                } else {
+                    "Third Person Free"
+                }
+            );
+        }
         if input.just_key_pressed(KeyCode::C) {
+            self.use_first_person_camera = false;
             self.use_over_shoulder_camera = !self.use_over_shoulder_camera;
             tracing::info!(
                 "Camera perspective: {}",
@@ -166,7 +192,9 @@ impl Engine for ControllableCharacterShowcase {
                 }
             );
         }
-        if self.use_over_shoulder_camera {
+        if self.use_first_person_camera {
+            self.first_person_camera.update_input(input).map_err(subsystem_error)?;
+        } else if self.use_over_shoulder_camera {
             if input.just_key_pressed(KeyCode::E) {
                 let next_mode = match self.over_shoulder_camera.mode_state().target_mode() {
                     ThirdPersonCameraMode::Follow => ThirdPersonCameraMode::Aim,
@@ -205,6 +233,10 @@ impl Engine for ControllableCharacterShowcase {
         input: &InputState,
     ) -> ZyneResult<()> {
         let target = self.character_target()?;
+        if self.use_first_person_camera {
+            self.update_facing(delta_seconds, input)?;
+            return Ok(());
+        }
         if self.use_over_shoulder_camera {
             match self.over_shoulder_camera.update_with_obstruction(
                 input,
@@ -252,7 +284,15 @@ impl Engine for ControllableCharacterShowcase {
         _context: &EngineContext,
         aspect_ratio: f32,
     ) -> Option<zyne_runtime::Camera3d> {
-        if self.use_over_shoulder_camera {
+        if self.use_first_person_camera {
+            let character_position = self
+                .scene
+                .entity_transform(self.character_entity)?
+                .translation();
+            self.first_person_camera
+                .camera_at(character_position, aspect_ratio)
+                .ok()
+        } else if self.use_over_shoulder_camera {
             self.over_shoulder_camera
                 .camera_with_aspect_ratio(self.facing_yaw, aspect_ratio)
                 .ok()
@@ -642,6 +682,14 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
         ThirdPersonCameraController::new([0.0, 1.0, 0.0], 16.0 / 9.0).map_err(subsystem_error)?;
     let over_shoulder_camera =
         OverShoulderCameraController::new([0.0, 1.0, 0.0], 16.0 / 9.0).map_err(subsystem_error)?;
+    let mut first_person_config = FirstPersonCameraConfig::default();
+    first_person_config.initial_yaw = std::f32::consts::PI;
+    let first_person_camera = FirstPersonCameraController::with_config(
+        [0.0, 1.0, 0.0],
+        16.0 / 9.0,
+        first_person_config,
+    )
+    .map_err(subsystem_error)?;
     let movement_snapshots = HashMap::from([(
         character_entity,
         CharacterMovementSnapshot {
@@ -669,6 +717,8 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
         facing_yaw: std::f32::consts::PI,
         camera,
         over_shoulder_camera,
+        first_person_camera,
+        use_first_person_camera: false,
         use_over_shoulder_camera: false,
         camera_placement_blocked: false,
         character_entity,

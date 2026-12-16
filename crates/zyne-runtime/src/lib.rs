@@ -14,6 +14,7 @@ mod character_animation_state_registry;
 mod character_movement;
 pub mod diagnostics;
 mod event_queue;
+mod first_person_camera;
 mod imported_model_animation;
 mod imported_model_binding;
 mod imported_model_pose;
@@ -53,6 +54,9 @@ pub use character_movement::{
     CharacterMovementFrame,
 };
 pub use event_queue::EventQueue;
+pub use first_person_camera::{
+    FirstPersonCameraConfig, FirstPersonCameraController, FirstPersonCameraError,
+};
 pub use imported_model_animation::{
     ImportedModelAnimationController, ImportedModelAnimationError, ImportedModelAnimationRegistry,
 };
