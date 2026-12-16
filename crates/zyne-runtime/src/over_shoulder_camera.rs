@@ -13,8 +13,11 @@ use zyne_scene::{Scene, SceneEntityId};
 const FOV: f32 = 55.0_f32.to_radians();
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Side of the character used for the camera composition.
 pub enum CameraShoulder {
+    /// Place the camera over the character's left shoulder.
     Left,
+    /// Place the camera over the character's right shoulder.
     Right,
 }
 impl CameraShoulder {
@@ -27,23 +30,41 @@ impl CameraShoulder {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
+/// Tunable geometry, look limits, smoothing, and projection settings.
 pub struct OverShoulderCameraConfig {
+    /// World-space offset from the character origin to the camera target.
     pub target_offset: [f32; 3],
+    /// Horizontal shoulder displacement in world units.
     pub shoulder_offset: f32,
+    /// Additional vertical shoulder framing offset.
     pub shoulder_height: f32,
+    /// Initial camera boom distance.
     pub distance: f32,
+    /// Minimum allowed camera boom distance.
     pub min_distance: f32,
+    /// Maximum allowed camera boom distance.
     pub max_distance: f32,
+    /// Maximum absolute camera yaw offset from the character heading, in radians.
     pub max_yaw_offset: f32,
+    /// Initial camera pitch in radians.
     pub initial_pitch: f32,
+    /// Minimum camera pitch in radians.
     pub min_pitch: f32,
+    /// Maximum camera pitch in radians.
     pub max_pitch: f32,
+    /// Mouse look sensitivity in radians per cursor unit.
     pub look_sensitivity: f32,
+    /// Exponential zoom sensitivity per scroll unit.
     pub zoom_sensitivity: f32,
+    /// Exponential follow convergence rate per second.
     pub follow_response: f32,
+    /// Exponential convergence rate for left/right shoulder changes.
     pub shoulder_transition_response: f32,
+    /// Vertical perspective field of view in radians.
     pub vertical_fov_radians: f32,
+    /// Near clipping plane.
     pub near: f32,
+    /// Far clipping plane.
     pub far: f32,
 }
 impl Default for OverShoulderCameraConfig {
@@ -71,6 +92,7 @@ impl Default for OverShoulderCameraConfig {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
+/// Validation, camera-construction, and obstruction errors.
 pub enum OverShoulderCameraError {
     NonFiniteConfig,
     InvalidDistanceRange,
@@ -148,9 +170,17 @@ pub struct OverShoulderCameraController {
     resolved_distance: f32,
 }
 impl OverShoulderCameraController {
+    /// Creates a right-shoulder camera using default settings.
+    ///
+    /// # Errors
+    /// Returns an error when the target, aspect ratio, or default camera is invalid.
     pub fn new(target: [f32; 3], aspect_ratio: f32) -> Result<Self, OverShoulderCameraError> {
         Self::with_config(target, aspect_ratio, OverShoulderCameraConfig::default())
     }
+    /// Creates a camera with explicit validated settings.
+    ///
+    /// # Errors
+    /// Returns an error when configuration, target, aspect ratio, or camera construction is invalid.
     pub fn with_config(
         target: [f32; 3],
         aspect_ratio: f32,
@@ -180,6 +210,10 @@ impl OverShoulderCameraController {
     }
 
     /// Applies bounded mouse look, zoom, follow smoothing and shoulder blending.
+    /// Applies bounded mouse look, zoom, follow smoothing, and shoulder blending.
+    ///
+    /// # Errors
+    /// Returns an error for invalid frame input, a failed mode transition, or camera construction.
     pub fn update(
         &mut self,
         input: &InputState,
@@ -242,6 +276,10 @@ impl OverShoulderCameraController {
 
     /// As update(), with a swept camera boom that excludes the followed entity.
     /// Pull-in is immediate; recovery is exponentially smoothed.
+    /// Updates the camera and resolves its boom against scene geometry.
+    ///
+    /// # Errors
+    /// Returns an error for invalid input/options, sweep failure, or no safe camera placement.
     pub fn update_with_obstruction(
         &mut self,
         input: &InputState,
@@ -304,6 +342,10 @@ impl OverShoulderCameraController {
         )
     }
 
+    /// Requests Follow or Aim framing within this over-the-shoulder perspective.
+    ///
+    /// # Errors
+    /// Returns a mode validation error without changing the transition state.
     pub fn request_mode(
         &mut self,
         mode: ThirdPersonCameraMode,
@@ -316,6 +358,10 @@ impl OverShoulderCameraController {
     pub fn set_shoulder(&mut self, shoulder: CameraShoulder) {
         self.shoulder = shoulder;
     }
+    /// Replaces camera obstruction settings after validation.
+    ///
+    /// # Errors
+    /// Returns an error when extents, safety margin, or recovery response are invalid.
     pub fn set_obstruction_options(
         &mut self,
         options: ThirdPersonObstructionOptions,
@@ -324,6 +370,10 @@ impl OverShoulderCameraController {
         self.obstruction = options;
         Ok(())
     }
+    /// Updates the viewport aspect ratio.
+    ///
+    /// # Errors
+    /// Returns an error for a non-finite or non-positive aspect ratio.
     pub fn set_aspect_ratio(&mut self, ratio: f32) -> Result<(), OverShoulderCameraError> {
         validate_frame(self.target, 0.0, ratio, 0.0)?;
         self.aspect_ratio = ratio;
