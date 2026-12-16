@@ -73,9 +73,8 @@ impl fmt::Display for FirstPersonCameraError {
             Self::InvalidFieldOfView => {
                 formatter.write_str("first-person vertical field of view must be inside (0, pi)")
             }
-            Self::InvalidClipPlanes => {
-                formatter.write_str("first-person near/far clip planes must be positive and ordered")
-            }
+            Self::InvalidClipPlanes => formatter
+                .write_str("first-person near/far clip planes must be positive and ordered"),
             Self::InvalidCharacterPosition => {
                 formatter.write_str("first-person character position must be finite")
             }
@@ -83,7 +82,10 @@ impl fmt::Display for FirstPersonCameraError {
                 formatter.write_str("first-person camera aspect ratio must be finite and positive")
             }
             Self::Camera(error) => {
-                write!(formatter, "first-person camera construction failed: {error}")
+                write!(
+                    formatter,
+                    "first-person camera construction failed: {error}"
+                )
             }
         }
     }
@@ -373,8 +375,8 @@ mod tests {
 
     #[test]
     fn cursor_motion_without_right_mouse_does_not_change_view() {
-        let mut controller = FirstPersonCameraController::new([0.0; 3], 1.0)
-            .expect("controller should be valid");
+        let mut controller =
+            FirstPersonCameraController::new([0.0; 3], 1.0).expect("controller should be valid");
         let mut input = InputState::new();
         input.process_event(InputEvent::CursorMoved { x: 0.0, y: 0.0 });
         input.process_event(InputEvent::CursorMoved { x: 100.0, y: 50.0 });
