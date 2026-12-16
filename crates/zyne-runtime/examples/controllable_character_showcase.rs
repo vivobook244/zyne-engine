@@ -709,8 +709,7 @@ mod facing_tests {
     fn aim_facing_tracks_camera_direction_without_movement_input() {
         let input = InputState::new();
         let camera_forward = [-0.6, 0.0, -0.8];
-        let direction =
-            character_facing_direction(&input, camera_forward, [0.8, 0.0, -0.6], true);
+        let direction = character_facing_direction(&input, camera_forward, [0.8, 0.0, -0.6], true);
 
         assert_eq!(direction, Some(camera_forward));
     }
