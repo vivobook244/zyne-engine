@@ -164,3 +164,16 @@ The previous baseline's user-local validation passed all five gates (492 passed,
 - Design record: [Phase 8.3 — Camera Perspective Architecture Decision](PHASE-8-3-CAMERA-PERSPECTIVES-DESIGN.md).
 - The stronger Aim framing code (af585f2) and regression correction (ec34b48) are validated by CI #1442 on Ubuntu, Windows, and Mesa lavapipe. User-confirmed local validation at ddef6fb passed all five gates: **492 passed, 0 failed, 3 ignored**. Physical-GPU visual review is still pending, so the existing 8.3 visual checkpoint is not accepted.
 - **Next:** finish physical-GPU review of the current third-person Follow/Aim foundation. Then implement the three perspectives in deliberate slices; do not claim the newly agreed perspectives are implemented by this design update.
+
+
+## Aim character-orientation correction — 2026-12-16
+
+The user identified that the existing Aim mode still felt like a zoomed Follow camera: changing the camera direction did not make the character turn to face the aim direction. Audit confirmed that the showcase's `update_facing()` only used WASD movement direction, while the camera's Aim mode already supplied shoulder-relative framing.
+
+- The controllable-character showcase now uses the camera's horizontal forward direction as the character-facing target whenever Aim is active, including when the character is stationary.
+- Follow mode retains the previous movement-driven facing behavior.
+- Existing shortest-path angular smoothing remains responsible for turning; camera-relative WASD movement remains intact, so Aim movement can strafe around the facing direction.
+- Regression tests cover Aim-facing with no movement input and the unchanged Follow idle behavior.
+- Implementation commits: `a8b778d` and `dbadd93`.
+- This corrects character orientation coupling, but it is not yet user-validated. The user must verify mouse-driven yaw/pitch, fixed shoulder composition while turning, smooth character rotation, strafing, Follow return, and wall/corner obstruction on physical GPU.
+- **Status: CODE CHANGE COMMITTED; CI, user-local gates, and physical-GPU review pending. Phase 8.3 remains in progress.**
