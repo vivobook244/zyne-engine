@@ -149,3 +149,11 @@ The initial Aim defaults were too subtle for a clear over-the-shoulder compositi
 - Added a regression asserting that the default Aim framing is materially tighter than Follow.
 
 The previous baseline's user-local validation passed all five gates (492 passed, 0 failed, 3 ignored) at `723840c`. The refinement commit has not yet received a confirmed CI result or user-local validation. Physical-GPU review must specifically check that the character sits correctly in frame, the camera is genuinely behind/right of the shoulder, and close walls/corners still pull the camera in safely. **Do not accept 8.3.2 or Phase 8.3 yet.**
+
+
+## Aim framing refinement regression correction — 2026-12-16
+
+- CI #1438 exposed two stale assumptions in the pre-existing third-person camera tests after the Aim defaults changed. Ubuntu and Windows both reported the same two failures; formatting and Clippy passed on both platforms, and the Mesa GPU pixel regression job passed.
+- Updated the halfway-transition expectations to match the new default Aim interpolation: shoulder offset X `0.39` and distance multiplier `0.84`.
+- Updated the Aim obstruction regression to accept either safe boom shortening or a collision-free orbit adjustment. With the tighter shoulder camera, the deterministic obstruction resolver may preserve the full Aim boom by selecting a clear orbit; requiring distance shortening alone was too strict and did not reflect the resolver's intended behavior.
+- Test correction committed at `ec34b48589d33d6515e412098eca7a3ce68a529e`. Latest CI and user-local validation are pending. Do not accept 8.3.2 or Phase 8.3 until they pass and the physical-GPU review is complete.
