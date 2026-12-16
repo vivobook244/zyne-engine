@@ -337,8 +337,10 @@ mod tests {
 
     #[test]
     fn camera_looks_along_the_configured_heading() {
-        let mut config = FirstPersonCameraConfig::default();
-        config.initial_yaw = std::f32::consts::PI;
+        let config = FirstPersonCameraConfig {
+            initial_yaw: std::f32::consts::PI,
+            ..FirstPersonCameraConfig::default()
+        };
         let controller = FirstPersonCameraController::with_config([0.0; 3], 1.0, config)
             .expect("controller should be valid");
         let camera = controller
@@ -387,9 +389,11 @@ mod tests {
 
     #[test]
     fn invalid_configuration_is_rejected() {
-        let mut config = FirstPersonCameraConfig::default();
-        config.min_pitch = 1.0;
-        config.max_pitch = 0.5;
+        let config = FirstPersonCameraConfig {
+            min_pitch: 1.0,
+            max_pitch: 0.5,
+            ..FirstPersonCameraConfig::default()
+        };
         assert!(matches!(
             FirstPersonCameraController::with_config([0.0; 3], 1.0, config),
             Err(FirstPersonCameraError::InvalidPitchRange)

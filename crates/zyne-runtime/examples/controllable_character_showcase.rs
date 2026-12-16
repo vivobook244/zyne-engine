@@ -701,8 +701,10 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
         ThirdPersonCameraController::new([0.0, 1.0, 0.0], 16.0 / 9.0).map_err(subsystem_error)?;
     let over_shoulder_camera =
         OverShoulderCameraController::new([0.0, 1.0, 0.0], 16.0 / 9.0).map_err(subsystem_error)?;
-    let mut first_person_config = FirstPersonCameraConfig::default();
-    first_person_config.initial_yaw = std::f32::consts::PI;
+    let first_person_config = FirstPersonCameraConfig {
+        initial_yaw: std::f32::consts::PI,
+        ..FirstPersonCameraConfig::default()
+    };
     let first_person_camera =
         FirstPersonCameraController::with_config([0.0, 1.0, 0.0], 16.0 / 9.0, first_person_config)
             .map_err(subsystem_error)?;
