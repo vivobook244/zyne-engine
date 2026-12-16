@@ -34,12 +34,12 @@ use zyne_runtime::{
     CharacterAnimationStateConfig, CharacterAnimationStateRegistry, CharacterMovementController,
     CharacterMovementFrame, CharacterMovementSnapshot, Engine, EngineContext,
     ImportedModelAnimationRegistry, ImportedModelBindingRegistry, ImportedModelInstanceBinding,
-    ImportedModelNodeBinding, ImportedModelPoseRegistry, InputState, KeyCode, Scene,
-    SceneAnimatedModelEngine, SceneAnimationData, SceneAnimationEngine,
-    SceneCharacterAnimationData, SceneCharacterAnimationEngine, SceneEngine, SceneMaterialEngine,
-    OverShoulderCameraController, OverShoulderCameraError, ScenePhysicsEngine, SceneTextureEngine,
-    ThirdPersonCameraController, ThirdPersonCameraError,
-    ThirdPersonCameraMode, Transform3d, ZyneError, ZyneResult, imported_primitive_to_mesh_data,
+    ImportedModelNodeBinding, ImportedModelPoseRegistry, InputState, KeyCode,
+    OverShoulderCameraController, OverShoulderCameraError, Scene, SceneAnimatedModelEngine,
+    SceneAnimationData, SceneAnimationEngine, SceneCharacterAnimationData,
+    SceneCharacterAnimationEngine, SceneEngine, SceneMaterialEngine, ScenePhysicsEngine,
+    SceneTextureEngine, ThirdPersonCameraController, ThirdPersonCameraError, ThirdPersonCameraMode,
+    Transform3d, ZyneError, ZyneResult, imported_primitive_to_mesh_data,
 };
 use zyne_scene::{Collider3d, ColliderKind, DirectionalLight, SceneEntityId};
 
@@ -159,7 +159,11 @@ impl Engine for ControllableCharacterShowcase {
             self.use_over_shoulder_camera = !self.use_over_shoulder_camera;
             tracing::info!(
                 "Camera perspective: {}",
-                if self.use_over_shoulder_camera { "Fixed OTS" } else { "Third Person Free" }
+                if self.use_over_shoulder_camera {
+                    "Fixed OTS"
+                } else {
+                    "Third Person Free"
+                }
             );
         }
         if self.use_over_shoulder_camera {
@@ -213,7 +217,9 @@ impl Engine for ControllableCharacterShowcase {
                 Ok(_) => self.camera_placement_blocked = false,
                 Err(OverShoulderCameraError::NoValidCameraPlacement) => {
                     if !self.camera_placement_blocked {
-                        tracing::warn!("OTS camera boom is obstructed; retaining last safe placement");
+                        tracing::warn!(
+                            "OTS camera boom is obstructed; retaining last safe placement"
+                        );
                     }
                     self.camera_placement_blocked = true;
                 }
@@ -634,8 +640,8 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
     ]);
     let camera =
         ThirdPersonCameraController::new([0.0, 1.0, 0.0], 16.0 / 9.0).map_err(subsystem_error)?;
-    let over_shoulder_camera = OverShoulderCameraController::new([0.0, 1.0, 0.0], 16.0 / 9.0)
-        .map_err(subsystem_error)?;
+    let over_shoulder_camera =
+        OverShoulderCameraController::new([0.0, 1.0, 0.0], 16.0 / 9.0).map_err(subsystem_error)?;
     let movement_snapshots = HashMap::from([(
         character_entity,
         CharacterMovementSnapshot {
