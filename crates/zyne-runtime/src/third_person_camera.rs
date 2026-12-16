@@ -972,8 +972,8 @@ fn validate_config(config: ThirdPersonCameraConfig) -> Result<(), ThirdPersonCam
 #[cfg(test)]
 mod tests {
     use super::{
-        ThirdPersonCameraConfig, ThirdPersonCameraController, ThirdPersonCameraError,
-        angle_difference,
+        CameraModeConfig, ThirdPersonCameraConfig, ThirdPersonCameraController,
+        ThirdPersonCameraError, ThirdPersonCameraMode, angle_difference,
     };
     use zyne_core::{ButtonState, InputEvent, InputState, MouseButton, ScrollDelta};
     use zyne_math::{Aabb3, Transform3d};
@@ -998,6 +998,56 @@ mod tests {
             )),
         );
         (scene, followed)
+    }
+
+    #[test]
+    fn aim_transition_changes_framing_without_changing_zoom_or_movement_basis() {
+        let mut controller = ThirdPersonCameraController::new([0.0; 3], 1.0).unwrap();
+        let scene = Scene::new("Aim mode").unwrap();
+        let followed = scene
+            .spawn_entity("Followed character", Transform3d::identity())
+            .unwrap();
+        let forward = controller.movement_forward();
+        let right = controller.movement_right();
+        let requested_distance = controller.distance();
+        let config = CameraModeConfig::default();
+
+        controller
+            .request_mode(ThirdPersonCameraMode::Aim, config)
+            .unwrap();
+        controller
+            .update_follow_with_obstruction([0.0; 3], config.transition_seconds / 2.0, &scene, followed)
+            .unwrap();
+
+        let halfway = controller.mode_state().parameters();
+        assert!((halfway.shoulder_offset[0] - 0.3).abs() < 1.0e-4);
+        assert!((halfway.distance_multiplier - 0.925).abs() < 1.0e-4);
+        assert_eq!(controller.distance(), requested_distance);
+        assert_eq!(controller.movement_forward(), forward);
+        assert_eq!(controller.movement_right(), right);
+
+        controller
+            .update_follow_with_obstruction([0.0; 3], config.transition_seconds / 2.0, &scene, followed)
+            .unwrap();
+        assert_eq!(controller.mode_state().current_mode(), ThirdPersonCameraMode::Aim);
+        assert_eq!(controller.mode_state().parameters(), config.aim);
+        assert_eq!(controller.distance(), requested_distance);
+    }
+
+    #[test]
+    fn aim_mode_keeps_obstruction_resolution_active() {
+        let mut controller = ThirdPersonCameraController::new([0.0; 3], 1.0).unwrap();
+        let (scene, followed) = obstruction_scene();
+        let config = CameraModeConfig::default();
+        controller
+            .request_mode(ThirdPersonCameraMode::Aim, config)
+            .unwrap();
+        controller
+            .update_follow_with_obstruction([0.0; 3], config.transition_seconds, &scene, followed)
+            .unwrap();
+
+        assert_eq!(controller.mode_state().current_mode(), ThirdPersonCameraMode::Aim);
+        assert!(controller.resolved_distance() < controller.distance() * config.aim.distance_multiplier);
     }
 
     #[test]
