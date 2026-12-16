@@ -97,12 +97,12 @@ impl ControllableCharacterShowcase {
         // In Aim mode the camera's horizontal look direction owns character
         // facing, even while stationary. Movement remains camera-relative, so
         // WASD naturally becomes strafing/forward movement around the aim axis.
-        let camera_forward = self.camera.movement_forward();
-        let direction = if self.camera.mode_state().target_mode() == ThirdPersonCameraMode::Aim {
-            Some(camera_forward)
-        } else {
-            requested_direction(input, camera_forward, self.camera.movement_right())
-        };
+        let direction = character_facing_direction(
+            input,
+            self.camera.movement_forward(),
+            self.camera.movement_right(),
+            self.camera.mode_state().target_mode() == ThirdPersonCameraMode::Aim,
+        );
         let Some(direction) = direction else {
             return Ok(());
         };
@@ -645,6 +645,19 @@ fn normalize_clip_name(name: &str) -> String {
         .collect()
 }
 
+fn character_facing_direction(
+    input: &InputState,
+    camera_forward: [f32; 3],
+    camera_right: [f32; 3],
+    aim_active: bool,
+) -> Option<[f32; 3]> {
+    if aim_active {
+        Some(camera_forward)
+    } else {
+        requested_direction(input, camera_forward, camera_right)
+    }
+}
+
 fn requested_direction(input: &InputState, forward: [f32; 3], right: [f32; 3]) -> Option<[f32; 3]> {
     let forward_input = key_axis(input, KeyCode::W, KeyCode::S);
     let right_input = key_axis(input, KeyCode::D, KeyCode::A);
@@ -689,7 +702,27 @@ fn smooth_angle(current: f32, target: f32, delta_seconds: f32) -> f32 {
 
 #[cfg(test)]
 mod facing_tests {
-    use super::smooth_angle;
+    use super::{character_facing_direction, smooth_angle};
+    use zyne_core::InputState;
+
+    #[test]
+    fn aim_facing_tracks_camera_direction_without_movement_input() {
+        let input = InputState::new();
+        let camera_forward = [-0.6, 0.0, -0.8];
+        let direction =
+            character_facing_direction(&input, camera_forward, [0.8, 0.0, -0.6], true);
+
+        assert_eq!(direction, Some(camera_forward));
+    }
+
+    #[test]
+    fn follow_facing_does_not_rotate_without_movement_input() {
+        let input = InputState::new();
+        assert_eq!(
+            character_facing_direction(&input, [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], false),
+            None
+        );
+    }
 
     #[test]
     fn character_turning_uses_the_shortest_path_across_angle_wrap() {
