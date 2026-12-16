@@ -10,8 +10,9 @@
 //! - W/A/S/D: move relative to camera yaw
 //! - Left Shift: run
 //! - Space: jump (edge-triggered)
-//! - Hold right mouse and move: orbit camera
+//! - Hold right mouse and move: orbit camera / Aim direction
 //! - Mouse wheel: zoom
+//! - Aim mode: character smoothly faces the camera's horizontal aim direction
 //!
 //! The arena meshes are generated in this example. The Vuena Knight GLB contains
 //! explicit idle, walk, run, jump, and fall clips; startup fails if any
@@ -93,11 +94,15 @@ impl ControllableCharacterShowcase {
     }
 
     fn update_facing(&mut self, delta_seconds: f32, input: &InputState) -> ZyneResult<()> {
-        let direction = requested_direction(
-            input,
-            self.camera.movement_forward(),
-            self.camera.movement_right(),
-        );
+        // In Aim mode the camera's horizontal look direction owns character
+        // facing, even while stationary. Movement remains camera-relative, so
+        // WASD naturally becomes strafing/forward movement around the aim axis.
+        let camera_forward = self.camera.movement_forward();
+        let direction = if self.camera.mode_state().target_mode() == ThirdPersonCameraMode::Aim {
+            Some(camera_forward)
+        } else {
+            requested_direction(input, camera_forward, self.camera.movement_right())
+        };
         let Some(direction) = direction else {
             return Ok(());
         };
