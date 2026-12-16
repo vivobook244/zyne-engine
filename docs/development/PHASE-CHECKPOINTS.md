@@ -741,3 +741,5 @@ Phase 8 scope is agreed, but **implementation has not started**. The immediate n
 - **Validation pending:** no claim is made yet for rustfmt, strict Clippy, workspace tests/check, or visual acceptance. Next: run the user's full local validation sequence, fix any failures, then integrate the controller into the controllable-character showcase for visual testing.
 
 - CI formatting follow-up: the initial run exposed rustfmt differences in the new controller and runtime facade exports. Both were corrected in subsequent commits (`55f1462`, `1c16f4e`); public API documentation was then expanded in `5a3f377`. The post-correction CI run is pending; no test or Clippy success is claimed yet.
+
+- Strict Clippy on CI identified intentional cursor/scroll `f64`→`f32` conversions, a documentation backtick, and a test-only default-field reassignment. All four findings were corrected in `d10fd25`. The latest CI run for this correction has not yet been reported; continue to treat the implementation as unvalidated until the full workflow is green.
