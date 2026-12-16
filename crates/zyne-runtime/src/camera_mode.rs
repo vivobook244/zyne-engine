@@ -22,6 +22,7 @@ pub struct CameraModeParameters {
 
 impl CameraModeParameters {
     /// Neutral follow framing using the standard third-person field of view.
+    #[must_use]
     pub const fn follow_default() -> Self {
         Self {
             shoulder_offset: [0.0, 0.0],
@@ -31,6 +32,7 @@ impl CameraModeParameters {
     }
 
     /// Conservative over-the-shoulder aim framing.
+    #[must_use]
     pub const fn aim_default() -> Self {
         Self {
             shoulder_offset: [0.6, 0.0],
@@ -103,6 +105,10 @@ impl Default for CameraModeConfig {
 
 impl CameraModeConfig {
     /// Validates all mode values before they can affect transition state.
+    ///
+    /// # Errors
+    /// Returns [`CameraModeError::InvalidParameters`] for invalid framing values
+    /// or [`CameraModeError::InvalidTransitionDuration`] for an invalid duration.
     pub fn validate(self) -> Result<Self, CameraModeError> {
         if !self.follow.is_valid() || !self.aim.is_valid() {
             return Err(CameraModeError::InvalidParameters);
@@ -203,6 +209,9 @@ impl CameraModeState {
     /// interpolated value, never at the previous endpoint.
     ///
     /// Invalid settings leave the complete state unchanged.
+    ///
+    /// # Errors
+    /// Returns a [`CameraModeError`] when the configuration contains invalid values.
     pub fn request_mode(
         &mut self,
         mode: ThirdPersonCameraMode,
@@ -230,6 +239,9 @@ impl CameraModeState {
 
     /// Advances the transition by elapsed seconds using absolute linear progress.
     /// Invalid delta time leaves state unchanged; zero delta is a no-op.
+    ///
+    /// # Errors
+    /// Returns [`CameraModeError::InvalidDeltaSeconds`] for non-finite or negative delta time.
     pub fn update(&mut self, delta_seconds: f32) -> Result<CameraModeParameters, CameraModeError> {
         if !delta_seconds.is_finite() || delta_seconds < 0.0 {
             return Err(CameraModeError::InvalidDeltaSeconds);
