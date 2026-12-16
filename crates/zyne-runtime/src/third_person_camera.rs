@@ -309,7 +309,9 @@ impl ThirdPersonCameraController {
         let camera = self.apply_input(input, target)?;
         self.follow_target = target;
         self.resolved_yaw = self.yaw;
-        self.resolved_distance = self.distance;
+        self.resolved_distance = (self.distance
+            * self.current_mode_parameters().distance_multiplier)
+            .clamp(self.config.min_distance, self.config.max_distance);
         self.was_obstructed = false;
         Ok(camera)
     }
