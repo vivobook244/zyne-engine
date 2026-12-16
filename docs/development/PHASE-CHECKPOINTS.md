@@ -682,3 +682,15 @@ Phase 8 scope is agreed, but **implementation has not started**. The immediate n
 - Root causes were stale expected halfway values (still based on the old 0.6 shoulder offset / 0.85 distance multiplier) and an overly strict obstruction assertion that required boom shortening even when the resolver could preserve distance by choosing a collision-free orbit.
 - Corrected the halfway expectations to shoulder X `0.39` and distance multiplier `0.84`. The obstruction regression now accepts either safe distance pull-in or a collision-free orbit adjustment.
 - Test fix committed at `ec34b48589d33d6515e412098eca7a3ce68a529e`. CI and local validation of this correction are pending. Phase 8.3 remains in progress.
+
+
+## Phase 8.3 — latest Aim validation and three-perspective decision (2026-12-16)
+
+- Latest code/test correction head: `ec34b48589d33d6515e412098eca7a3ce68a529e`; documentation checkpoint head before this record: `ddef6fba26d8161bd909cf0a8e41c4676d141819`.
+- CI #1442 passed all three jobs: Ubuntu workspace, Windows workspace, and Mesa lavapipe GPU pixel regressions ([workflow #1442](https://github.com/vivobook244/zyne-engine/actions/runs/49735110580)).
+- User-confirmed local validation after pulling `ddef6fb`: formatting, strict locked Clippy, locked workspace tests, workspace check, and `git diff --check` all passed. Test total: **492 passed, 0 failed, 3 ignored**.
+- Physical-GPU visual review of the refined Follow/Aim framing and obstruction behavior remains pending. Do not mark Phase 8.3 accepted until the user confirms that review.
+- User approved the three-perspective target: **First Person** (Call of Duty-style), **Third Person Free** (DMC 4/5-style), and **Third Person Fixed Over-the-Shoulder** (RE4 Remake / RE5 / RE6-style). Over-the-Shoulder stays behind a configurable shoulder while mouse look is constrained; shoulder switching is supported.
+- **Aim is a behavior within Third Person Fixed Over-the-Shoulder, not a fourth perspective.**
+- Design-only architecture record: [Phase 8.3 — Camera Perspective Architecture Decision](PHASE-8-3-CAMERA-PERSPECTIVES-DESIGN.md). The roadmap and Phase 8.3 tracker were updated to reflect this target.
+- No three-perspective implementation is claimed by this checkpoint. Next: finish current physical-GPU review, then implement the three perspective controllers in separate, testable slices while reusing shared transition and obstruction infrastructure.
