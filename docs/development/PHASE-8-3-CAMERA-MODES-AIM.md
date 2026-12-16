@@ -4,7 +4,7 @@
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
 **Source baseline:** `ff2e6092f11d4a986795a16a48b18a4d25c39580`  
-**Status:** Existing Follow/Aim foundation IMPLEMENTED; latest CI #1442 and user-local five-gate validation passed at `ddef6fb`; physical-GPU visual review remains pending. Three-perspective architecture is now agreed as a design extension; implementation has not started.
+**Status:** Follow/Aim foundation and physical-GPU visual acceptance COMPLETE. User confirmed all five target visual checks passed on 2026-12-16; user-local five-gate validation also passed (492 passed, 0 failed, 3 ignored). The broader three-perspective architecture is agreed as a design extension; implementation has not started.
 
 ## 1. Purpose
 
@@ -77,7 +77,7 @@ Extend the controllable-character showcase with an explicit Aim toggle and demon
 7. Wall/corner obstruction and zoom safety continue to work in both modes.
 8. Resize and focus-loss behavior remain stable.
 
-Do not claim visual acceptance until the user confirms the physical-GPU review.
+Visual acceptance may be recorded only after the user confirms the physical-GPU review.
 
 ## 8. Implementation order
 
@@ -175,5 +175,15 @@ The user identified that the existing Aim mode still felt like a zoomed Follow c
 - Existing shortest-path angular smoothing remains responsible for turning; camera-relative WASD movement remains intact, so Aim movement can strafe around the facing direction.
 - Regression tests cover Aim-facing with no movement input and the unchanged Follow idle behavior.
 - Implementation commits: `a8b778d` and `dbadd93`.
-- This corrects character orientation coupling, but it is not yet user-validated. The user must verify mouse-driven yaw/pitch, fixed shoulder composition while turning, smooth character rotation, strafing, Follow return, and wall/corner obstruction on physical GPU.
-- **Status: CODE CHANGE COMMITTED; CI, user-local gates, and physical-GPU review pending. Phase 8.3 remains in progress.**
+- User confirmed all five target physical-GPU checks passed on 2026-12-16: Aim yaw/character-facing coupling, fixed shoulder composition while turning, pitch-only view adjustment with upright character, camera-relative strafing, smooth return to Follow, and the tested obstruction behavior.
+- User-local validation on the pulled head `c309059` passed formatting, strict locked Clippy, locked workspace tests (**492 passed, 0 failed, 3 ignored**), workspace check, and `git diff --check`.
+- **Status: CHARACTER-ORIENTATION CORRECTION ACCEPTED; physical-GPU review and five local gates confirmed.**
+
+
+## Phase 8.3 acceptance update — 2026-12-16
+
+- User-confirmed physical-GPU review: **all five target visual checks passed**.
+- The confirmed behavior includes character yaw tracking the horizontal camera/aim direction while stationary, fixed over-the-shoulder composition during turning, pitch changing the view without tilting the character, camera-relative WASD strafing, and smooth return to Follow. The user also confirmed the planned obstruction test passed.
+- User-local validation at pulled head `c309059`: formatting, strict locked Clippy, locked workspace tests (**492 passed, 0 failed, 3 ignored**), workspace check, and `git diff --check` all passed.
+- **Follow/Aim foundation and current Aim visual acceptance: ACCEPTED.**
+- Scope boundary: the accepted work is the existing third-person Follow/Aim foundation. The separately agreed First Person, Third Person Free, and Third Person Fixed Over-the-Shoulder perspectives are a future implementation scope; they are not claimed complete by this acceptance.
