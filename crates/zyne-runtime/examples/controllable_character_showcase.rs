@@ -31,12 +31,11 @@ use zyne_math::Aabb3;
 use zyne_physics::PhysicsWorld;
 use zyne_runtime::{
     Application, ApplicationConfig, CameraModeConfig, CameraShoulder, CharacterAnimationClipSet,
-    FirstPersonCameraConfig, FirstPersonCameraController,
     CharacterAnimationStateConfig, CharacterAnimationStateRegistry, CharacterMovementController,
-    CharacterMovementFrame, CharacterMovementSnapshot, Engine, EngineContext,
-    ImportedModelAnimationRegistry, ImportedModelBindingRegistry, ImportedModelInstanceBinding,
-    ImportedModelNodeBinding, ImportedModelPoseRegistry, InputState, KeyCode,
-    OverShoulderCameraController, OverShoulderCameraError, Scene, SceneAnimatedModelEngine,
+    CharacterMovementFrame, CharacterMovementSnapshot, Engine, EngineContext, FirstPersonCameraConfig,
+    FirstPersonCameraController, ImportedModelAnimationRegistry, ImportedModelBindingRegistry,
+    ImportedModelInstanceBinding, ImportedModelNodeBinding, ImportedModelPoseRegistry, InputState,
+    KeyCode, OverShoulderCameraController, OverShoulderCameraError, Scene, SceneAnimatedModelEngine,
     SceneAnimationData, SceneAnimationEngine, SceneCharacterAnimationData,
     SceneCharacterAnimationEngine, SceneEngine, SceneMaterialEngine, ScenePhysicsEngine,
     SceneTextureEngine, ThirdPersonCameraController, ThirdPersonCameraError, ThirdPersonCameraMode,
@@ -153,7 +152,9 @@ impl Engine for ControllableCharacterShowcase {
         tracing::info!("ZYNE controllable character showcase started");
         tracing::info!("W/A/S/D move | Left Shift run | Space jump");
         tracing::info!("Hold right mouse to look | Mouse wheel to zoom | E toggle Aim/Follow");
-        tracing::info!("V switch First Person/Third Person | C switch Free/OTS | Q switch OTS shoulder");
+        tracing::info!(
+            "V switch First Person/Third Person | C switch Free/OTS | Q switch OTS shoulder"
+        );
         tracing::info!("Character states: Idle, Walk, Run, Jump, Fall");
         Ok(())
     }
@@ -193,7 +194,9 @@ impl Engine for ControllableCharacterShowcase {
             );
         }
         if self.use_first_person_camera {
-            self.first_person_camera.update_input(input).map_err(subsystem_error)?;
+            self.first_person_camera
+                .update_input(input)
+                .map_err(subsystem_error)?;
         } else if self.use_over_shoulder_camera {
             if input.just_key_pressed(KeyCode::E) {
                 let next_mode = match self.over_shoulder_camera.mode_state().target_mode() {
@@ -684,12 +687,9 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
         OverShoulderCameraController::new([0.0, 1.0, 0.0], 16.0 / 9.0).map_err(subsystem_error)?;
     let mut first_person_config = FirstPersonCameraConfig::default();
     first_person_config.initial_yaw = std::f32::consts::PI;
-    let first_person_camera = FirstPersonCameraController::with_config(
-        [0.0, 1.0, 0.0],
-        16.0 / 9.0,
-        first_person_config,
-    )
-    .map_err(subsystem_error)?;
+    let first_person_camera =
+        FirstPersonCameraController::with_config([0.0, 1.0, 0.0], 16.0 / 9.0, first_person_config)
+            .map_err(subsystem_error)?;
     let movement_snapshots = HashMap::from([(
         character_entity,
         CharacterMovementSnapshot {

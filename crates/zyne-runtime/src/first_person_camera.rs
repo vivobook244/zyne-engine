@@ -62,14 +62,29 @@ pub enum FirstPersonCameraError {
 impl fmt::Display for FirstPersonCameraError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NonFiniteConfig => formatter.write_str("first-person camera settings must be finite"),
-            Self::InvalidPitchRange => formatter.write_str("first-person pitch limits must be ordered within (-pi/2, pi/2)"),
-            Self::InvalidSensitivity => formatter.write_str("first-person look sensitivity must not be negative"),
-            Self::InvalidFieldOfView => formatter.write_str("first-person vertical field of view must be inside (0, pi)"),
-            Self::InvalidClipPlanes => formatter.write_str("first-person near/far clip planes must be positive and ordered"),
-            Self::InvalidCharacterPosition => formatter.write_str("first-person character position must be finite"),
-            Self::InvalidAspectRatio => formatter.write_str("first-person camera aspect ratio must be finite and positive"),
-            Self::Camera(error) => write!(formatter, "first-person camera construction failed: {error}"),
+            Self::NonFiniteConfig => {
+                formatter.write_str("first-person camera settings must be finite")
+            }
+            Self::InvalidPitchRange => formatter
+                .write_str("first-person pitch limits must be ordered within (-pi/2, pi/2)"),
+            Self::InvalidSensitivity => {
+                formatter.write_str("first-person look sensitivity must not be negative")
+            }
+            Self::InvalidFieldOfView => {
+                formatter.write_str("first-person vertical field of view must be inside (0, pi)")
+            }
+            Self::InvalidClipPlanes => {
+                formatter.write_str("first-person near/far clip planes must be positive and ordered")
+            }
+            Self::InvalidCharacterPosition => {
+                formatter.write_str("first-person character position must be finite")
+            }
+            Self::InvalidAspectRatio => {
+                formatter.write_str("first-person camera aspect ratio must be finite and positive")
+            }
+            Self::Camera(error) => {
+                write!(formatter, "first-person camera construction failed: {error}")
+            }
         }
     }
 }
@@ -114,7 +129,11 @@ impl FirstPersonCameraController {
         character_position: [f32; 3],
         aspect_ratio: f32,
     ) -> Result<Self, FirstPersonCameraError> {
-        Self::with_config(character_position, aspect_ratio, FirstPersonCameraConfig::default())
+        Self::with_config(
+            character_position,
+            aspect_ratio,
+            FirstPersonCameraConfig::default(),
+        )
     }
 
     /// Creates a first-person camera with explicit validated settings.
@@ -262,16 +281,19 @@ fn validate_config(config: FirstPersonCameraConfig) -> Result<(), FirstPersonCam
     if !config
         .eye_offset
         .iter()
-        .chain([
-            config.initial_yaw,
-            config.initial_pitch,
-            config.look_sensitivity,
-            config.min_pitch,
-            config.max_pitch,
-            config.vertical_fov_radians,
-            config.near,
-            config.far,
-        ].iter())
+        .chain(
+            [
+                config.initial_yaw,
+                config.initial_pitch,
+                config.look_sensitivity,
+                config.min_pitch,
+                config.max_pitch,
+                config.vertical_fov_radians,
+                config.near,
+                config.far,
+            ]
+            .iter(),
+        )
         .all(|value| value.is_finite())
     {
         return Err(FirstPersonCameraError::NonFiniteConfig);
@@ -287,9 +309,7 @@ fn validate_config(config: FirstPersonCameraConfig) -> Result<(), FirstPersonCam
     if config.look_sensitivity < 0.0 {
         return Err(FirstPersonCameraError::InvalidSensitivity);
     }
-    if config.vertical_fov_radians <= 0.0
-        || config.vertical_fov_radians >= std::f32::consts::PI
-    {
+    if config.vertical_fov_radians <= 0.0 || config.vertical_fov_radians >= std::f32::consts::PI {
         return Err(FirstPersonCameraError::InvalidFieldOfView);
     }
     if config.near <= 0.0 || config.far <= config.near {
@@ -307,7 +327,8 @@ mod tests {
     fn camera_origin_tracks_the_configured_eye_anchor() {
         let controller = FirstPersonCameraController::new([2.0, 3.0, 4.0], 16.0 / 9.0)
             .expect("controller should be valid");
-        let camera = controller.camera_at([2.0, 3.0, 4.0], 16.0 / 9.0)
+        let camera = controller
+            .camera_at([2.0, 3.0, 4.0], 16.0 / 9.0)
             .expect("camera should be valid");
         assert_eq!(camera.position(), [2.0, 4.58, 4.08]);
     }
@@ -318,25 +339,34 @@ mod tests {
         config.initial_yaw = std::f32::consts::PI;
         let controller = FirstPersonCameraController::with_config([0.0; 3], 1.0, config)
             .expect("controller should be valid");
-        let camera = controller.camera_at([0.0; 3], 1.0).expect("camera should be valid");
+        let camera = controller
+            .camera_at([0.0; 3], 1.0)
+            .expect("camera should be valid");
         assert!(camera.target()[2] > camera.position()[2]);
         assert!(camera.target()[0].abs() < 1.0e-5);
     }
 
     #[test]
     fn mouse_look_changes_yaw_and_clamps_pitch() {
-        let mut controller = FirstPersonCameraController::new([0.0; 3], 1.0)
-            .expect("controller should be valid");
+        let mut controller =
+            FirstPersonCameraController::new([0.0; 3], 1.0).expect("controller should be valid");
         let mut input = InputState::new();
         input.process_event(InputEvent::CursorMoved { x: 10.0, y: 10.0 });
         input.process_event(InputEvent::MouseButton {
             button: MouseButton::Right,
             state: ButtonState::Pressed,
         });
-        controller.update_input(&input).expect("initial input is valid");
+        controller
+            .update_input(&input)
+            .expect("initial input is valid");
         input.begin_frame();
-        input.process_event(InputEvent::CursorMoved { x: 110.0, y: 10_000.0 });
-        controller.update_input(&input).expect("look input is valid");
+        input.process_event(InputEvent::CursorMoved {
+            x: 110.0,
+            y: 10_000.0,
+        });
+        controller
+            .update_input(&input)
+            .expect("look input is valid");
         assert!(controller.yaw() < 0.0);
         assert_eq!(controller.pitch(), 1.45);
     }
@@ -366,8 +396,8 @@ mod tests {
 
     #[test]
     fn camera_rejects_invalid_aspect_ratio() {
-        let controller = FirstPersonCameraController::new([0.0; 3], 1.0)
-            .expect("controller should be valid");
+        let controller =
+            FirstPersonCameraController::new([0.0; 3], 1.0).expect("controller should be valid");
         assert!(matches!(
             controller.camera_at([0.0; 3], 0.0),
             Err(FirstPersonCameraError::InvalidAspectRatio)
