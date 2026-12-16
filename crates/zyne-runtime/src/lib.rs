@@ -17,6 +17,7 @@ mod event_queue;
 mod imported_model_animation;
 mod imported_model_binding;
 mod imported_model_pose;
+mod over_shoulder_camera;
 mod joint_palette;
 mod mesh_conversion;
 mod scene_assets;
@@ -58,6 +59,10 @@ pub use imported_model_animation::{
 pub use imported_model_binding::{
     ImportedModelBindingError, ImportedModelBindingRegistry, ImportedModelDrawResolutionError,
     ImportedModelInstanceBinding, ImportedModelNodeBinding, ImportedModelPrimitiveDraw,
+};
+pub use over_shoulder_camera::{
+    CameraShoulder, OverShoulderCameraConfig, OverShoulderCameraController,
+    OverShoulderCameraError,
 };
 pub use imported_model_pose::{
     ImportedModelPose, ImportedModelPoseError, ImportedModelPoseRegistry,
