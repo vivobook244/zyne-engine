@@ -3,8 +3,7 @@
 use std::fmt;
 
 use crate::camera_mode::{
-    CameraModeConfig, CameraModeError, CameraModeParameters, CameraModeState,
-    ThirdPersonCameraMode,
+    CameraModeConfig, CameraModeError, CameraModeParameters, CameraModeState, ThirdPersonCameraMode,
 };
 use zyne_core::{InputState, MouseButton};
 use zyne_math::{Camera3d, CameraError};
@@ -444,7 +443,12 @@ impl ThirdPersonCameraController {
         }
         let effective_distance = (self.distance * mode_parameters.distance_multiplier)
             .clamp(self.config.min_distance, self.config.max_distance);
-        let look_at = mode_look_at(next_target, self.config.target_offset, self.yaw, mode_parameters);
+        let look_at = mode_look_at(
+            next_target,
+            self.config.target_offset,
+            self.yaw,
+            mode_parameters,
+        );
 
         // Prefer the requested orbit while it remains reasonably clear. If a
         // wall blocks most of the boom, search deterministic orbit candidates
