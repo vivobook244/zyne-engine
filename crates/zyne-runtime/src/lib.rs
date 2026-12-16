@@ -17,9 +17,9 @@ mod event_queue;
 mod imported_model_animation;
 mod imported_model_binding;
 mod imported_model_pose;
-mod over_shoulder_camera;
 mod joint_palette;
 mod mesh_conversion;
+mod over_shoulder_camera;
 mod scene_assets;
 mod scene_character_animation;
 mod scene_loading;
@@ -60,10 +60,6 @@ pub use imported_model_binding::{
     ImportedModelBindingError, ImportedModelBindingRegistry, ImportedModelDrawResolutionError,
     ImportedModelInstanceBinding, ImportedModelNodeBinding, ImportedModelPrimitiveDraw,
 };
-pub use over_shoulder_camera::{
-    CameraShoulder, OverShoulderCameraConfig, OverShoulderCameraController,
-    OverShoulderCameraError,
-};
 pub use imported_model_pose::{
     ImportedModelPose, ImportedModelPoseError, ImportedModelPoseRegistry,
     ImportedModelPoseRegistryError,
@@ -72,6 +68,9 @@ pub use joint_palette::{
     JointPaletteEvaluationError, evaluate_joint_palette, evaluate_node_global_transforms,
 };
 pub use mesh_conversion::{PrimitiveMeshError, imported_primitive_to_mesh_data};
+pub use over_shoulder_camera::{
+    CameraShoulder, OverShoulderCameraConfig, OverShoulderCameraController, OverShoulderCameraError,
+};
 pub use scene_assets::{
     MissingAssetReference, ResolvedSceneAssetReference, SceneAssetResolverError,
     SceneAssetRuntimeStatus, SceneAssetStatusReport, SceneAssetValidationReport,
