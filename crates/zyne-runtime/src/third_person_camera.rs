@@ -117,6 +117,8 @@ pub enum ThirdPersonCameraError {
     InvalidObstructionOptions,
     /// The obstruction leaves no valid camera distance above the configured minimum.
     NoValidCameraPlacement,
+    /// A Follow/Aim mode transition failed.
+    CameraMode(CameraModeError),
     /// A swept-AABB query failed.
     Sweep(SweptAabbError),
     /// Camera construction or validation failed.
@@ -152,6 +154,9 @@ impl fmt::Display for ThirdPersonCameraError {
             Self::NoValidCameraPlacement => formatter.write_str(
                 "camera obstruction leaves no valid placement above the minimum distance",
             ),
+            Self::CameraMode(error) => {
+                write!(formatter, "third-person camera mode transition failed: {error}")
+            }
             Self::Sweep(error) => write!(formatter, "third-person camera sweep failed: {error}"),
             Self::Camera(error) => write!(
                 formatter,
@@ -165,9 +170,16 @@ impl std::error::Error for ThirdPersonCameraError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Camera(error) => Some(error),
+            Self::CameraMode(error) => Some(error),
             Self::Sweep(error) => Some(error),
             _ => None,
         }
+    }
+}
+
+impl From<CameraModeError> for ThirdPersonCameraError {
+    fn from(error: CameraModeError) -> Self {
+        Self::CameraMode(error)
     }
 }
 
