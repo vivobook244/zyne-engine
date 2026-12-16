@@ -694,3 +694,13 @@ Phase 8 scope is agreed, but **implementation has not started**. The immediate n
 - **Aim is a behavior within Third Person Fixed Over-the-Shoulder, not a fourth perspective.**
 - Design-only architecture record: [Phase 8.3 — Camera Perspective Architecture Decision](PHASE-8-3-CAMERA-PERSPECTIVES-DESIGN.md). The roadmap and Phase 8.3 tracker were updated to reflect this target.
 - No three-perspective implementation is claimed by this checkpoint. Next: finish current physical-GPU review, then implement the three perspective controllers in separate, testable slices while reusing shared transition and obstruction infrastructure.
+
+
+## Phase 8.3 Aim orientation coupling correction — 2026-12-16
+
+- User-reported defect: Aim looked like ordinary zoom rather than a true over-the-shoulder aiming mode because turning the camera did not rotate the character toward the aim direction.
+- Audit root cause: the camera already applied shoulder-relative Aim framing, but showcase `update_facing()` only derived character facing from WASD movement. With no movement input, mouse-look yaw never became the character's facing target.
+- Fix: while Aim is active (including its transition target), character facing now follows the camera's horizontal forward direction. Follow mode still derives facing from movement input. Existing smooth shortest-angle turning is retained; camera-relative movement and obstruction handling are unchanged.
+- Added regression tests for Aim facing while stationary and Follow remaining stationary without movement input.
+- Code commits: `a8b778d9bd7c37a209763bafc5fe89ddf6197bd7` and `dbadd933dfea63f45683ce1d93fc84a382d56406`.
+- **Status: CODE COMMITTED; CI and user-local validation pending.** Physical-GPU validation must confirm that mouse yaw turns both the view and character, the shoulder framing remains composed during turns, pitch affects the view without tilting the character, movement strafes relative to aim, transitions remain smooth, and collision recovery still works. Do not mark Phase 8.3 accepted yet.
