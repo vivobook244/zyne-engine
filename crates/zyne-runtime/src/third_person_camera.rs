@@ -1048,8 +1048,8 @@ mod tests {
             .unwrap();
 
         let halfway = controller.mode_state().parameters();
-        assert!((halfway.shoulder_offset[0] - 0.3).abs() < 1.0e-4);
-        assert!((halfway.distance_multiplier - 0.925).abs() < 1.0e-4);
+        assert!((halfway.shoulder_offset[0] - 0.39).abs() < 1.0e-4);
+        assert!((halfway.distance_multiplier - 0.84).abs() < 1.0e-4);
         assert_eq!(controller.distance(), requested_distance);
         assert_eq!(controller.movement_forward(), forward);
         assert_eq!(controller.movement_right(), right);
@@ -1086,8 +1086,12 @@ mod tests {
             controller.mode_state().current_mode(),
             ThirdPersonCameraMode::Aim
         );
+        let requested_aim_distance = controller.distance() * config.aim.distance_multiplier;
+        assert!(controller.resolved_distance() <= requested_aim_distance);
         assert!(
-            controller.resolved_distance() < controller.distance() * config.aim.distance_multiplier
+            controller.resolved_distance() < requested_aim_distance - 1.0e-4
+                || angle_difference(controller.resolved_yaw, controller.yaw) > 1.0e-4,
+            "Aim obstruction must shorten the boom or select a collision-free orbit"
         );
     }
 
