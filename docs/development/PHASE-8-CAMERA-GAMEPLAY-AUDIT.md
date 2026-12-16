@@ -4,7 +4,7 @@
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
 **Audited source head:** `01e006b09bfa255cd15290acd760e590bfb36502`  
-**Status:** Architecture audit complete; implementation not started.
+**Status:** Architecture audit complete; Phase 8.1 accepted; Phase 8.2 accepted 2026-12-16; Phase 8.3 design recorded and implementation next.
 
 ## 1. Purpose and scope
 
@@ -131,6 +131,8 @@ The following is the agreed planning scope. Subphases remain planned until their
 
 **8.1 — Camera Framework Contracts: DESIGN COMPLETE (2026-12-14).** The existing game-owned controller state, validated `Camera3d`, and `Engine::camera(context, aspect_ratio)` contract are retained. No new camera entity, registry, rig, handle, or generic controller abstraction is justified. See [Phase 8.1 contract decision](PHASE-8-1-CAMERA-FRAMEWORK-CONTRACTS.md).
 
-**8.2 — Third-Person Follow & Obstruction: IMPLEMENTED IN CODE; CI/USER VALIDATION PENDING.** The stateless swept-AABB query, delta-time follow smoothing, configurable camera-volume obstruction sweep, immediate pull-in, and damped distance recovery are implemented. The showcase now uses the scene-aware camera update. CI, user-local validation, and physical-GPU acceptance remain. See [Phase 8.2 design/checkpoint](PHASE-8-2-THIRD-PERSON-FOLLOW-OBSTRUCTION-DESIGN.md).
+**8.2 — Third-Person Follow & Obstruction: ACCEPTED (2026-12-16).** Final code head `ff2e6092f11d4a986795a16a48b18a4d25c39580`; CI #1398 succeeded on Ubuntu, Windows, and Mesa lavapipe. User-local validation passed (474 passed, 0 failed, 2 ignored; formatting, strict Clippy, workspace check, and diff check also passed). The user confirmed all six physical-GPU checks for orbit repositioning, obstacle avoidance, smooth recovery, and zoom while obstructed. See [Phase 8.2 acceptance](PHASE-8-2-THIRD-PERSON-FOLLOW-OBSTRUCTION-DESIGN.md).
 
-**Next:** obtain CI success, run the user's full local validation suite, then perform physical-GPU wall/corner/recovery/zoom review. Phase 8 remains in progress.
+**8.3 — Camera Modes & Aim: DESIGN RECORDED (2026-12-16).** The initial modes are third-person Follow and Aim/Shoulder; existing OrbitCameraController remains the inspection path. The design requires deterministic, interruptible transitions, stable camera-relative movement, and continued obstruction handling. First-person and camera registry/rig abstractions are out of scope. See [Phase 8.3 design](PHASE-8-3-CAMERA-MODES-AIM.md).
+
+**Next:** implement validated Follow/Aim mode state and transition semantics with regression tests, then integrate shoulder framing into the third-person controller and showcase. Phase 8 remains in progress.
