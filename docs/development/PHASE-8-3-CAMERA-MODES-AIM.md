@@ -4,16 +4,13 @@
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
 **Source baseline:** `ff2e6092f11d4a986795a16a48b18a4d25c39580`  
-**Status:** 8.3.1 ACCEPTED; 8.3.2 baseline IMPLEMENTED, CI GREEN, and user-local gates passed at `723840c`; stronger Aim framing refinement committed at `af585f2`, with latest-head validation and physical-GPU acceptance pending.
+**Status:** Existing Follow/Aim foundation IMPLEMENTED; latest CI #1442 and user-local five-gate validation passed at `ddef6fb`; physical-GPU visual review remains pending. Three-perspective architecture is now agreed as a design extension; implementation has not started.
 
 ## 1. Purpose
 
-Add a small renderer-neutral mode contract to the existing game-owned third-person camera. The initial supported gameplay modes are:
+The original Follow/Aim slice established renderer-neutral transition and framing foundations for the existing third-person controller. The agreed target for Phase 8.3 is now three selectable gameplay perspectives: **First Person**, **Third Person Free**, and **Third Person Fixed Over-the-Shoulder**. The detailed decision is recorded in [Phase 8.3 — Camera Perspective Architecture Decision](PHASE-8-3-CAMERA-PERSPECTIVES-DESIGN.md).
 
-- **Follow:** existing third-person follow framing.
-- **Aim:** shoulder-offset framing suitable for precision aiming.
-
-Inspection/orbit remains the responsibility of the existing `OrbitCameraController`; it is not added as a third gameplay mode. First-person camera, camera registry/rig, cinematic camera, and split-screen remain out of scope.
+Follow is the existing third-person trailing behavior; free orbit is the DMC-style perspective; fixed over-the-shoulder is the RE4 Remake-style perspective with constrained mouse look and shoulder switching. Aim is a perspective-local behavior within Over-the-Shoulder, not a fourth perspective or a peer of the three perspective choices.
 
 ## 2. Compatibility constraints
 
@@ -49,10 +46,10 @@ Follow mode uses neutral shoulder offset and the existing follow framing. Aim mo
 
 ## 5. Input ownership
 
-- Existing right-mouse orbit/look input remains owned by the third-person camera controller.
-- Aim activation is an explicit gameplay input decision made by the game/example; the camera mode contract must not hard-code platform key bindings.
-- The mode controller does not read raw platform events and does not own cursor capture.
-- The showcase may bind a key/button to Aim mode for physical-GPU acceptance, while the runtime API remains input-device agnostic.
+- Camera look/orbit input is translated by game-owned input handling; runtime camera contracts must not hard-code platform key bindings.
+- Aim activation is an explicit gameplay behavior decision and is available within Over-the-Shoulder; it is not itself a perspective selection.
+- Perspective controllers do not read raw platform events and do not own cursor capture.
+- The showcase may bind keys/buttons to perspective selection, shoulder switching, and Aim behavior while the runtime API remains input-device agnostic.
 
 ## 6. Required regression tests
 
@@ -93,10 +90,10 @@ Do not claim visual acceptance until the user confirms the physical-GPU review.
 
 ## 9. Explicit non-goals
 
-- First-person camera.
-- Camera registry, camera entity, rig hierarchy, or generic controller trait.
+- Camera registry, camera entity, rig hierarchy, or generic controller trait without a demonstrated need.
 - Cinematic sequencing, split-screen, network camera authority.
-- Weapon, reticle, recoil, inventory, or aiming/weapon gameplay systems.
+- Weapon, reticle, recoil, inventory, targeting, or combat gameplay systems.
+- First-person hand/weapon rendering and animation polish as a prerequisite for the initial First Person controller.
 - Changes to Phase 7 character movement or animation ownership.
 
 ## 10. Implementation checkpoint — 2026-12-16
@@ -157,3 +154,13 @@ The previous baseline's user-local validation passed all five gates (492 passed,
 - Updated the halfway-transition expectations to match the new default Aim interpolation: shoulder offset X `0.39` and distance multiplier `0.84`.
 - Updated the Aim obstruction regression to accept either safe boom shortening or a collision-free orbit adjustment. With the tighter shoulder camera, the deterministic obstruction resolver may preserve the full Aim boom by selecting a clear orbit; requiring distance shortening alone was too strict and did not reflect the resolver's intended behavior.
 - Test correction committed at `ec34b48589d33d6515e412098eca7a3ce68a529e`. Latest CI and user-local validation are pending. Do not accept 8.3.2 or Phase 8.3 until they pass and the physical-GPU review is complete.
+
+## Three-perspective architecture decision — 2026-12-16
+
+- User-approved perspective set: **First Person** (Call of Duty reference), **Third Person Free** (DMC 4/5 reference), and **Third Person Fixed Over-the-Shoulder** (RE4 Remake / RE5 / RE6 reference).
+- Over-the-Shoulder remains composed behind a configurable shoulder. Mouse look may adjust yaw/pitch within controlled limits; it is not unrestricted free orbit. Right/left shoulder switching is part of its settings/actions.
+- **Aim is a behavior inside Over-the-Shoulder**, not a fourth perspective and not the name of that perspective.
+- Keep shared transition, obstruction, input, and settings infrastructure; retain perspective-specific controller behavior. Continue game-owned controller-state ownership from Phase 8.1; do not create a registry/entity/rig abstraction without demonstrated need.
+- Design record: [Phase 8.3 — Camera Perspective Architecture Decision](PHASE-8-3-CAMERA-PERSPECTIVES-DESIGN.md).
+- The stronger Aim framing code (af585f2) and regression correction (ec34b48) are validated by CI #1442 on Ubuntu, Windows, and Mesa lavapipe. User-confirmed local validation at ddef6fb passed all five gates: **492 passed, 0 failed, 3 ignored**. Physical-GPU visual review is still pending, so the existing 8.3 visual checkpoint is not accepted.
+- **Next:** finish physical-GPU review of the current third-person Follow/Aim foundation. Then implement the three perspectives in deliberate slices; do not claim the newly agreed perspectives are implemented by this design update.
