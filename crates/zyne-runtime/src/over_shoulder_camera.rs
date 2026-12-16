@@ -363,7 +363,9 @@ impl OverShoulderCameraController {
             self.target[0]
                 + self.config.target_offset[0]
                 + right[0] * self.shoulder_sign * self.config.shoulder_offset,
-            self.target[1] + self.config.target_offset[1] + self.config.shoulder_height
+            self.target[1]
+                + self.config.target_offset[1]
+                + self.config.shoulder_height
                 + mode.shoulder_offset[1],
             self.target[2]
                 + self.config.target_offset[2]
