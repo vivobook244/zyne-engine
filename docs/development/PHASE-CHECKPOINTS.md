@@ -704,3 +704,6 @@ Phase 8 scope is agreed, but **implementation has not started**. The immediate n
 - Added regression tests for Aim facing while stationary and Follow remaining stationary without movement input.
 - Code commits: `a8b778d9bd7c37a209763bafc5fe89ddf6197bd7` and `dbadd933dfea63f45683ce1d93fc84a382d56406`.
 - **Status: CODE COMMITTED; CI and user-local validation pending.** Physical-GPU validation must confirm that mouse yaw turns both the view and character, the shoulder framing remains composed during turns, pitch affects the view without tilting the character, movement strafes relative to aim, transitions remain smooth, and collision recovery still works. Do not mark Phase 8.3 accepted yet.
+
+
+- Follow-up formatting-only correction: `c92278bfd95f4ada7d52d76b3de5fb3f459963e3`. CI #1450 caught one rustfmt line-wrap mismatch in the new test; this was corrected without changing behavior. CI #1453 is running against the corrected code head.
