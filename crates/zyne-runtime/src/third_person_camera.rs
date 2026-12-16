@@ -155,7 +155,10 @@ impl fmt::Display for ThirdPersonCameraError {
                 "camera obstruction leaves no valid placement above the minimum distance",
             ),
             Self::CameraMode(error) => {
-                write!(formatter, "third-person camera mode transition failed: {error}")
+                write!(
+                    formatter,
+                    "third-person camera mode transition failed: {error}"
+                )
             }
             Self::Sweep(error) => write!(formatter, "third-person camera sweep failed: {error}"),
             Self::Camera(error) => write!(
@@ -1062,7 +1065,12 @@ mod tests {
         assert_eq!(controller.movement_right(), right);
 
         controller
-            .update_follow_with_obstruction([0.0; 3], config.transition_seconds / 2.0, &scene, followed)
+            .update_follow_with_obstruction(
+                [0.0; 3],
+                config.transition_seconds / 2.0,
+                &scene,
+                followed,
+            )
             .unwrap();
         assert_eq!(
             controller.mode_state().current_mode(),
@@ -1081,12 +1089,7 @@ mod tests {
             .request_mode(ThirdPersonCameraMode::Aim, config)
             .unwrap();
         controller
-            .update_follow_with_obstruction(
-                [0.0; 3],
-                config.transition_seconds,
-                &scene,
-                followed,
-            )
+            .update_follow_with_obstruction([0.0; 3], config.transition_seconds, &scene, followed)
             .unwrap();
 
         assert_eq!(
