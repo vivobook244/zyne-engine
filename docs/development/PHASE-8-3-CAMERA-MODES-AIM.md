@@ -4,7 +4,7 @@
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
 **Source baseline:** `ff2e6092f11d4a986795a16a48b18a4d25c39580`  
-**Status:** 8.3.1 ACCEPTED; 8.3.2 IMPLEMENTED AND CI GREEN; user-local validation and physical-GPU acceptance pending.
+**Status:** 8.3.1 ACCEPTED; 8.3.2 baseline IMPLEMENTED, CI GREEN, and user-local gates passed at `723840c`; stronger Aim framing refinement committed at `af585f2`, with latest-head validation and physical-GPU acceptance pending.
 
 ## 1. Purpose
 
@@ -103,12 +103,12 @@ Do not claim visual acceptance until the user confirms the physical-GPU review.
 
 - Added `ThirdPersonCameraMode::{Follow, Aim}`, validated `CameraModeConfig`, interpolated `CameraModeParameters`, and `CameraModeState` in the renderer-neutral runtime API. The state transition is deterministic, interruptible from the current interpolated parameters, and preserves state on invalid input.
 - Integrated mode transitions into `ThirdPersonCameraController` through additive `request_mode` and `mode_state` methods. The existing public camera configuration layout, camera APIs, requested zoom, and yaw-based movement basis remain unchanged.
-- Aim framing applies a configurable shoulder offset, distance multiplier, and vertical FOV. The existing swept-AABB obstruction path remains active during mode changes and while Aim is active.
+- Aim framing applies a configurable shoulder offset, distance multiplier, and vertical FOV. The initial defaults were intentionally conservative; the follow-up refinement below makes the shoulder framing and zoom more pronounced. The existing swept-AABB obstruction path remains active during mode changes and while Aim is active.
 - The controllable-character showcase now toggles Follow/Aim with **E**; it requests the mode before the fixed-update movement path and continues to use the existing camera-relative yaw basis.
 - Added controller regressions for Aim transition framing, requested zoom/movement-basis preservation, and obstruction while aiming. The standalone mode-state tests cover default mode, deterministic interpolation, interruption, idempotence, invalid inputs, and delta-time boundaries.
 - Commits: `d47a644` (controller integration), `7b17427` (Follow compatibility correction), `526827b` (apply active mode to camera construction), `e8bccb4` (rustfmt correction).
 - CI runs on the preceding integration heads failed only at the formatting gate; the latest formatting correction is committed at `e8bccb4`, and its CI result must be checked before local validation.
-- User-local validation and physical-GPU review have not yet been reported. Do not mark Phase 8.3 accepted until CI, all five local gates, and the Follow/Aim visual checklist pass.
+- The five user-local gates passed at the pre-refinement baseline `723840c` (492 passed, 0 failed, 3 ignored); these results do not validate the later Aim framing refinement. Latest-head CI/local validation and physical-GPU review are still required. Do not mark Phase 8.3 accepted until all gates pass.
 
 Phase 8.3 remains in progress until automated, user-local, and physical-GPU acceptance are recorded.
 
@@ -136,3 +136,16 @@ Phase 8.3 remains in progress until automated, user-local, and physical-GPU acce
 ## CI result update — 2026-12-16
 
 The final implementation head `078edd265217805b932eed1b439c16cf8751dbc5` passed GitHub Actions #1433 across Ubuntu workspace validation, Windows workspace validation, and Mesa lavapipe GPU pixel regressions. The checkpoint documentation head `3d165df23f1102112c76e707fb5ce84128965fff` passed CI #1434 across the same three jobs. Automated CI is green. User-local formatting, strict Clippy, workspace tests, workspace check, diff check, and physical-GPU Follow/Aim/obstruction review are still required before acceptance.
+
+
+## Aim framing refinement — 2026-12-16
+
+The initial Aim defaults were too subtle for a clear over-the-shoulder composition. The user reviewed the physical showcase and reported that the visible effect read mostly as a lateral shoulder shift, without enough zoom. The default Aim framing was therefore strengthened at code commit `af585f2f18da2d5c3f2ee45ab6eabdb3ce470aff`:
+
+- Shoulder offset changed from `[0.6, 0.0]` to `[0.78, 0.08]` world units (right shoulder plus a small vertical framing lift).
+- Distance multiplier changed from `0.85` to `0.68` (32% closer than the requested Follow distance, subject to the existing minimum-distance and obstruction safety limits).
+- Vertical FOV changed from `48°` to `42°` for a tighter composition.
+- Follow framing, existing public camera configuration/API, requested user zoom, movement yaw basis, 0.22-second transition, and swept-AABB obstruction path remain unchanged.
+- Added a regression asserting that the default Aim framing is materially tighter than Follow.
+
+The previous baseline's user-local validation passed all five gates (492 passed, 0 failed, 3 ignored) at `723840c`. The refinement commit has not yet received a confirmed CI result or user-local validation. Physical-GPU review must specifically check that the character sits correctly in frame, the camera is genuinely behind/right of the shoulder, and close walls/corners still pull the camera in safely. **Do not accept 8.3.2 or Phase 8.3 yet.**
