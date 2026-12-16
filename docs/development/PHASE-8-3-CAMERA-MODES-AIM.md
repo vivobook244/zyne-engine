@@ -4,7 +4,7 @@
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
 **Source baseline:** `ff2e6092f11d4a986795a16a48b18a4d25c39580`  
-**Status:** IMPLEMENTATION IN PROGRESS — 8.3.1 accepted; 8.3.2 implementation committed; CI and user-local validation pending.
+**Status:** 8.3.1 ACCEPTED; 8.3.2 IMPLEMENTED AND CI GREEN; user-local validation and physical-GPU acceptance pending.
 
 ## 1. Purpose
 
@@ -85,7 +85,7 @@ Do not claim visual acceptance until the user confirms the physical-GPU review.
 ## 8. Implementation order
 
 1. ~~Implement and test the renderer-neutral mode settings/state and deterministic transition semantics.~~ **Completed in 8.3.1.**
-2. Integrate the mode-resolved framing with `ThirdPersonCameraController` without changing existing public config layouts or bypassing obstruction. **Implementation committed; CI validation pending.**
+2. Integrate the mode-resolved framing with `ThirdPersonCameraController` without changing existing public config layouts or bypassing obstruction. **Implementation committed; CI #1433 and #1434 passed on Ubuntu, Windows, and Mesa lavapipe.**
 3. Add an explicit Aim control to the controllable-character showcase. **E-key toggle implemented; visual review pending.**
 4. Run CI, then require the user's full local validation suite.
 5. Perform physical-GPU Follow/Aim/transition/obstruction review.
@@ -130,5 +130,9 @@ Phase 8.3 remains in progress until automated, user-local, and physical-GPU acce
 - The controllable-character showcase now toggles Follow/Aim with **E**; the toggle is sampled in the existing pre-fixed-update input callback. Right-mouse orbit and scroll zoom remain available.
 - Added controller regressions for smooth framing progression, preserved zoom/movement basis, and obstruction while aiming.
 - Implementation commits: `d47a644`, `7b17427`, `526827b`, `d2d4383`, `470c384`.
-- **Status: IMPLEMENTED; CI, user-local validation, and physical-GPU review pending.** Do not mark 8.3.2 or Phase 8.3 accepted yet.
+- **Status: IMPLEMENTED; CI GREEN (#1433 code, #1434 documentation); user-local validation and physical-GPU review pending.** Do not mark 8.3.2 or Phase 8.3 accepted yet.
 - Physical-GPU review must verify Follow/Aim transitions, reversing mid-transition, movement/orbit responsiveness, wall/corner obstruction in both modes, zoom, and resize/focus behavior.
+
+## CI result update — 2026-12-16
+
+The final implementation head `078edd265217805b932eed1b439c16cf8751dbc5` passed GitHub Actions #1433 across Ubuntu workspace validation, Windows workspace validation, and Mesa lavapipe GPU pixel regressions. The checkpoint documentation head `3d165df23f1102112c76e707fb5ce84128965fff` passed CI #1434 across the same three jobs. Automated CI is green. User-local formatting, strict Clippy, workspace tests, workspace check, diff check, and physical-GPU Follow/Aim/obstruction review are still required before acceptance.
