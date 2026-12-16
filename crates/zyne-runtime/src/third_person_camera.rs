@@ -365,16 +365,27 @@ impl ThirdPersonCameraController {
             *next_value = value as f32;
         }
 
-        let camera = self.build_camera(
+        let mut next_mode_state = self.mode_state;
+        let mut mode_parameters = next_mode_state.update(delta_seconds)?;
+        if !next_mode_state.is_transitioning()
+            && next_mode_state.current_mode() == ThirdPersonCameraMode::Follow
+        {
+            mode_parameters.vertical_fov_radians = self.config.vertical_fov_radians;
+        }
+        let effective_distance = (self.distance * mode_parameters.distance_multiplier)
+            .clamp(self.config.min_distance, self.config.max_distance);
+        let camera = self.build_camera_with_mode(
             next_target,
             self.aspect_ratio,
             self.yaw,
             self.pitch,
-            self.distance,
+            effective_distance,
+            mode_parameters,
         )?;
         self.follow_target = next_target;
+        self.mode_state = next_mode_state;
         self.resolved_yaw = self.yaw;
-        self.resolved_distance = self.distance;
+        self.resolved_distance = effective_distance;
         self.was_obstructed = false;
         Ok(camera)
     }
@@ -808,9 +819,10 @@ impl ThirdPersonCameraController {
         pitch: f32,
         distance: f32,
     ) -> Result<Camera3d, ThirdPersonCameraError> {
-        let mut mode = CameraModeParameters::follow_default();
-        mode.vertical_fov_radians = self.config.vertical_fov_radians;
-        self.build_camera_with_mode(target, aspect_ratio, yaw, pitch, distance, mode)
+        let mode = self.current_mode_parameters();
+        let effective_distance = (distance * mode.distance_multiplier)
+            .clamp(self.config.min_distance, self.config.max_distance);
+        self.build_camera_with_mode(target, aspect_ratio, yaw, pitch, effective_distance, mode)
     }
 
     fn build_camera_with_mode(
