@@ -1,6 +1,6 @@
 # ZYNE Engine — Phase Checkpoints
 
-**Checkpoint date:** 2026-12-14  
+**Checkpoint date:** 2026-12-16  
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
 **Phase 5 closure record:** `32377d75d2def777a9c64882ce354cb4d317b10d` — Phase 5 visual acceptance and lighting/shadow regression closure.  
@@ -29,7 +29,7 @@ This file is the compact historical index for tracing project progress across ev
 | 5 | Materials, Lighting & Environment | **COMPLETED — 2026-12-01** | [Phase 5.5.1 HDR](PHASE-5-5-1-HDR-FOUNDATION.md), [5.5.2 tone mapping](PHASE-5-5-2-TONE-MAPPING.md), [5.5.3 exposure](PHASE-5-5-3-EXPOSURE-CONTROL.md), [5.5.4 material textures](PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md), [lighting/shadow closure](PHASE-5-LIGHTING-SHADOW-REGRESSION.md) | No remaining Phase 5 acceptance item reported open. User confirmed physical-GPU visual review passed for lighting balance, shadow placement/quality, HDR/ACES highlights, and resize stability. |
 | 6 | Physics & Collision | **COMPLETED — 2026-12-02** | [Phase 6 tracker](PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](PHASE-6-COLLISION-HARDENING-AUDIT.md) | Roadmap acceptance (collision and trigger detection) passed CI #826 and user-reported local validation/showcase review. Rigid-body dynamics and other documented non-goals remain deferred. |
 | 7 | Character & Animation | **COMPLETED — 2026-12-14** | [Phase 7 architecture audit](PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.5 tracker](PHASE-7-5-CHARACTER-ANIMATION-STATE-MACHINE.md); [Phase 7.6 tracker](PHASE-7-6-CONTROLLABLE-CHARACTER-SHOWCASE.md); [Phase 7.7 tracker](PHASE-7-7-CONTROLLABLE-CHARACTER-POLISH.md) | 7.1–7.6 accepted. 7.7.1–7.7.4 accepted; 7.7.5 runtime consistency audit accepted at `d768bc7`. CI #1326 passed Ubuntu, Windows, and Mesa lavapipe. User-confirmed local gates passed (462 passed, 0 failed, 3 ignored), and four physical-GPU movement/camera scenarios passed. Phase 7 is closed; future character-controller extensions remain separate scope. |
-| 8 | Camera & Gameplay Framework | **IN PROGRESS — 8.1 DESIGN COMPLETE; 8.2 DESIGN PROPOSED** | [Phase 8 architecture audit](PHASE-8-CAMERA-GAMEPLAY-AUDIT.md); [8.1 contract decision](PHASE-8-1-CAMERA-FRAMEWORK-CONTRACTS.md); [8.2 design](PHASE-8-2-THIRD-PERSON-FOLLOW-OBSTRUCTION-DESIGN.md); [Roadmap](../ROADMAP.md) | 8.1 source/test contract review completed 2026-12-14; existing game-owned controller state + `Engine::camera` retained, no new abstraction or code change. 8.2 design proposes additive follow smoothing and a deterministic swept-AABB obstruction query; implementation has not started. Next: implement and test the physics query after docs CI is green. Phase 8 is not complete. |
+| 8 | Camera & Gameplay Framework | **IN PROGRESS — 8.1 AND 8.2 ACCEPTED; 8.3 DESIGN RECORDED** | [Phase 8 architecture audit](PHASE-8-CAMERA-GAMEPLAY-AUDIT.md); [8.1 contract decision](PHASE-8-1-CAMERA-FRAMEWORK-CONTRACTS.md); [8.2 design/checkpoint](PHASE-8-2-THIRD-PERSON-FOLLOW-OBSTRUCTION-DESIGN.md); [8.3 Camera Modes & Aim](PHASE-8-3-CAMERA-MODES-AIM.md); [Roadmap](../ROADMAP.md) | 8.1 contracts retained. 8.2 accepted at code head `ff2e609`; CI #1398 succeeded, user-local formatting/strict Clippy/workspace tests/check/diff check passed (474 passed, 0 failed, 2 ignored), and the user confirmed all six physical-GPU obstruction/recovery/zoom checks. 8.3 design was recorded 2026-12-16 at documentation commit `791aee8`; implementation and automated/user-local/physical-GPU validation remain open. Phase 8 is not complete. |
 | 9 | Audio & Visual Effects | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 10 | ZYNE Studio | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 11 | Build, Optimization & Release | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
@@ -602,3 +602,20 @@ Phase 8 scope is agreed, but **implementation has not started**. The immediate n
 - The controllable-character showcase now supplies its scene and followed entity to the obstruction-aware update.
 - Regression tests cover pull-in, smooth multi-frame recovery, trigger/followed-entity exclusion, zoom preservation, invalid options, and transactional rejection when no valid minimum-distance placement exists.
 - **Status: IMPLEMENTED; CI, user-local validation, and physical-GPU acceptance PENDING.**
+
+## Phase 8.2 acceptance — 2026-12-16
+
+- Code validation head: `ff2e6092f11d4a986795a16a48b18a4d25c39580`.
+- GitHub Actions #1398 succeeded on Ubuntu, Windows, and GPU pixel regressions (Mesa lavapipe): https://github.com/vivobook244/zyne-engine/actions/runs/49508673760.
+- User-confirmed local validation: formatting, strict locked Clippy, workspace tests (474 passed, 0 failed, 2 ignored), workspace check, and diff check all passed.
+- User-confirmed physical-GPU checklist: camera orbit facing character; approach wall/obstacle; alternate orbit avoids clipping; retreat from obstacle; smooth return to normal orbit; zoom while avoiding obstacle. All six marked done by the user.
+- Phase 8.2 — Third-Person Follow & Obstruction: **ACCEPTED**.
+- Remaining Phase 8 work: 8.3 Camera Modes & Aim, 8.4 Gameplay Interaction, and 8.5 Integration Acceptance.
+
+## Phase 8.3 kickoff — 2026-12-16
+
+- Design record created at `791aee80768a3c1adabc52898d3d511a7c60b0d0`: [Phase 8.3 — Camera Modes & Aim](PHASE-8-3-CAMERA-MODES-AIM.md).
+- Initial modes are limited to Third-person Follow and Aim/Shoulder. Existing OrbitCameraController remains the inspection/orbit path; first-person, camera registry/rig, cinematic sequencing, and split-screen are explicitly out of scope.
+- Compatibility requirements: preserve `ThirdPersonCameraConfig`, existing controller APIs, `Engine::camera`, Phase 8.2 obstruction, and Phase 7 camera-relative movement/input ordering.
+- Next implementation slice: add validated mode settings/state with deterministic, interruptible transitions and regression tests. Then integrate aim framing into the third-person controller and showcase.
+- No implementation or CI/user-local/physical-GPU acceptance is claimed for 8.3 yet.
