@@ -214,6 +214,7 @@ impl OverShoulderCameraController {
     ///
     /// # Errors
     /// Returns an error for invalid frame input, a failed mode transition, or camera construction.
+    #[allow(clippy::cast_possible_truncation)]
     pub fn update(
         &mut self,
         input: &InputState,
@@ -274,7 +275,7 @@ impl OverShoulderCameraController {
         Ok(camera)
     }
 
-    /// As update(), with a swept camera boom that excludes the followed entity.
+    /// As `update()`, with a swept camera boom that excludes the followed entity.
     /// Pull-in is immediate; recovery is exponentially smoothed.
     /// Updates the camera and resolves its boom against scene geometry.
     ///
@@ -568,8 +569,10 @@ mod tests {
     }
     #[test]
     fn yaw_limit_must_be_valid() {
-        let mut c = OverShoulderCameraConfig::default();
-        c.max_yaw_offset = std::f32::consts::PI;
+        let c = OverShoulderCameraConfig {
+            max_yaw_offset: std::f32::consts::PI,
+            ..OverShoulderCameraConfig::default()
+        };
         assert!(OverShoulderCameraController::with_config([0.0; 3], 1.0, c).is_err());
     }
     #[test]
