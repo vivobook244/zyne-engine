@@ -749,9 +749,8 @@ mod tests {
 
     #[test]
     fn q_key_switches_the_ots_shoulder() {
-        let mut camera =
-            OverShoulderCameraController::new([0.0, 1.0, 0.0], 16.0 / 9.0)
-                .expect("OTS camera should initialize");
+        let mut camera = OverShoulderCameraController::new([0.0, 1.0, 0.0], 16.0 / 9.0)
+            .expect("OTS camera should initialize");
         let mut input = InputState::new();
         input.process_event(InputEvent::Key {
             code: KeyCode::Q,
@@ -759,8 +758,7 @@ mod tests {
             repeat: false,
         });
 
-        update_over_shoulder_input(&mut camera, &input)
-            .expect("OTS shortcut should be handled");
+        update_over_shoulder_input(&mut camera, &input).expect("OTS shortcut should be handled");
 
         assert_eq!(camera.shoulder(), CameraShoulder::Left);
     }
