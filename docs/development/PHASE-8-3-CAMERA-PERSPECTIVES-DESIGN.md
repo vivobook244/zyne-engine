@@ -149,3 +149,6 @@ The runtime facade already exports the controller and its configuration/options.
 - Added an obstruction-aware update path using swept-AABB camera clearance and immediate pull-in with smoothed recovery. The followed entity is excluded from the sweep.
 - Added initial unit tests for default shoulder, yaw-limit validation, shoulder selection, Aim mode ownership, and target following.
 - **Status: implementation committed; formatting, Clippy, workspace tests/check, and user visual validation are pending.** This is not yet accepted as a completed perspective.
+
+
+Formatting and public API documentation corrections are recorded in the Phase Checkpoints tracker. Runtime validation remains pending.
