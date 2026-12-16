@@ -2,6 +2,10 @@
 
 use std::fmt;
 
+use crate::camera_mode::{
+    CameraModeConfig, CameraModeError, CameraModeParameters, CameraModeState,
+    ThirdPersonCameraMode,
+};
 use zyne_core::{InputState, MouseButton};
 use zyne_math::{Camera3d, CameraError};
 use zyne_physics::{SweptAabbError, SweptAabbQuery, sweep_aabb};
@@ -202,6 +206,8 @@ pub struct ThirdPersonCameraController {
     resolved_distance: f32,
     was_obstructed: bool,
     last_cursor_position: Option<(f64, f64)>,
+    mode_state: CameraModeState,
+    mode_config: CameraModeConfig,
 }
 
 impl ThirdPersonCameraController {
@@ -269,6 +275,8 @@ impl ThirdPersonCameraController {
                 .clamp(config.min_distance, config.max_distance),
             was_obstructed: false,
             last_cursor_position: None,
+            mode_state: CameraModeState::default(),
+            mode_config: CameraModeConfig::default(),
         };
         controller.camera(target)?;
         Ok(controller)
@@ -429,11 +437,11 @@ impl ThirdPersonCameraController {
             next_target[axis] = value as f32;
         }
 
-        let look_at = [
-            next_target[0] + self.config.target_offset[0],
-            next_target[1] + self.config.target_offset[1],
-            next_target[2] + self.config.target_offset[2],
-        ];
+        let mut next_mode_state = self.mode_state;
+        let mode_parameters = next_mode_state.update(delta_seconds)?;
+        let effective_distance = self.distance * mode_parameters.distance_multiplier;
+        let look_at = mode_look_at(next_target, self.config.target_offset, self.yaw, mode_parameters);
+
         // Prefer the requested orbit while it remains reasonably clear. If a
         // wall blocks most of the boom, search deterministic orbit candidates
         // around the target before falling back to an unsafe/stale camera pose.
@@ -454,10 +462,10 @@ impl ThirdPersonCameraController {
         let mut best: Option<(f32, f32, f32)> = None;
         for offset in candidate_offsets {
             let candidate_yaw = (self.yaw + offset).rem_euclid(std::f32::consts::TAU);
-            let horizontal = self.distance * self.pitch.cos();
+            let horizontal = effective_distance * self.pitch.cos();
             let displacement = [
                 horizontal * candidate_yaw.sin(),
-                self.distance * self.pitch.sin(),
+                effective_distance * self.pitch.sin(),
                 horizontal * candidate_yaw.cos(),
             ];
             let query = SweptAabbQuery::new(
@@ -469,11 +477,11 @@ impl ThirdPersonCameraController {
             .ignoring(followed_entity);
             let hit = sweep_aabb(scene, query)?;
             if offset == 0.0 && hit.is_none() {
-                best = Some((self.distance, 0.0, candidate_yaw));
+                best = Some((effective_distance, 0.0, candidate_yaw));
                 break;
             }
             let safe_distance = hit.map_or(self.distance, |hit| {
-                self.distance * hit.fraction() - self.obstruction_options.safety_margin
+                effective_distance * hit.fraction() - self.obstruction_options.safety_margin
             });
             if !safe_distance.is_finite() || safe_distance < self.config.min_distance {
                 continue;
@@ -497,12 +505,13 @@ impl ThirdPersonCameraController {
             // No tested orbit has a valid clearance. Keep the last committed
             // camera pose, but continue following the target so vertical motion
             // remains visible to the next recovery attempt.
-            self.build_camera(
+            self.build_camera_with_mode(
                 next_target,
                 self.aspect_ratio,
                 self.resolved_yaw,
                 self.pitch,
                 self.resolved_distance,
+                mode_parameters,
             )?;
             self.follow_target = next_target;
             self.was_obstructed = true;
@@ -524,7 +533,7 @@ impl ThirdPersonCameraController {
                 look_at,
                 recovering_yaw,
                 self.pitch,
-                self.distance,
+                effective_distance,
                 self.obstruction_options,
                 followed_entity,
             )?;
@@ -548,20 +557,47 @@ impl ThirdPersonCameraController {
                 delta_seconds,
             )
         };
-        let next_was_obstructed = safe_distance < self.distance - 1.0e-4
+        let next_was_obstructed = safe_distance < effective_distance - 1.0e-4
             || angle_difference(selected_yaw, self.yaw) > 1.0e-4;
-        let camera = self.build_camera(
+        let camera = self.build_camera_with_mode(
             next_target,
             self.aspect_ratio,
             selected_yaw,
             self.pitch,
             next_resolved_distance,
+            mode_parameters,
         )?;
         self.follow_target = next_target;
+        self.mode_state = next_mode_state;
         self.resolved_yaw = selected_yaw;
         self.resolved_distance = next_resolved_distance;
         self.was_obstructed = next_was_obstructed;
         Ok(camera)
+    }
+
+    /// Requests a Follow or Aim framing transition without changing the
+    /// requested user zoom or camera-relative movement basis.
+    ///
+    /// # Errors
+    ///
+    /// Returns a mode validation error and leaves the current transition unchanged.
+    pub fn request_mode(
+        &mut self,
+        mode: ThirdPersonCameraMode,
+        config: CameraModeConfig,
+    ) -> Result<(), CameraModeError> {
+        let config = config.validate()?;
+        let mut next_state = self.mode_state;
+        next_state.request_mode(mode, config)?;
+        self.mode_state = next_state;
+        self.mode_config = config;
+        Ok(())
+    }
+
+    /// Returns the current Follow/Aim transition state.
+    #[must_use]
+    pub const fn mode_state(&self) -> &CameraModeState {
+        &self.mode_state
     }
 
     /// Returns the current collision-resolved camera distance.
@@ -730,14 +766,29 @@ impl ThirdPersonCameraController {
         pitch: f32,
         distance: f32,
     ) -> Result<Camera3d, ThirdPersonCameraError> {
+        self.build_camera_with_mode(
+            target,
+            aspect_ratio,
+            yaw,
+            pitch,
+            distance,
+            CameraModeParameters::follow_default(),
+        )
+    }
+
+    fn build_camera_with_mode(
+        &self,
+        target: [f32; 3],
+        aspect_ratio: f32,
+        yaw: f32,
+        pitch: f32,
+        distance: f32,
+        mode: CameraModeParameters,
+    ) -> Result<Camera3d, ThirdPersonCameraError> {
         if !target.iter().all(|value| value.is_finite()) {
             return Err(CameraError::NonFiniteParameter.into());
         }
-        let look_at = [
-            target[0] + self.config.target_offset[0],
-            target[1] + self.config.target_offset[1],
-            target[2] + self.config.target_offset[2],
-        ];
+        let look_at = mode_look_at(target, self.config.target_offset, yaw, mode);
         let horizontal = distance * pitch.cos();
         let position = [
             look_at[0] + horizontal * yaw.sin(),
@@ -748,12 +799,26 @@ impl ThirdPersonCameraController {
             position,
             look_at,
             [0.0, 1.0, 0.0],
-            self.config.vertical_fov_radians,
+            mode.vertical_fov_radians,
             aspect_ratio,
             self.config.near,
             self.config.far,
         )?)
     }
+}
+
+fn mode_look_at(
+    target: [f32; 3],
+    target_offset: [f32; 3],
+    yaw: f32,
+    mode: CameraModeParameters,
+) -> [f32; 3] {
+    let right = [yaw.cos(), 0.0, -yaw.sin()];
+    [
+        target[0] + target_offset[0] + right[0] * mode.shoulder_offset[0],
+        target[1] + target_offset[1] + mode.shoulder_offset[1],
+        target[2] + target_offset[2] + right[2] * mode.shoulder_offset[0],
+    ]
 }
 
 fn validate_follow_options(
