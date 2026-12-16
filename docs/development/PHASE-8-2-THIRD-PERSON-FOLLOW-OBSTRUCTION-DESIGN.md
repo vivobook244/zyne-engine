@@ -5,7 +5,7 @@
 **Branch:** `main`  
 **Source baseline:** `6a005c5560d4344bf2b12d4f334a268717fa3be1`  
 **Implementation head:** `ca1b8aac4851168f3034077075184749cb35dafd`  
-**Status:** IMPLEMENTED IN CODE — CI AND USER-LOCAL VALIDATION PENDING.
+**Status:** ACCEPTED — CI, USER-LOCAL VALIDATION, AND PHYSICAL-GPU REVIEW PASSED (2026-12-16).
 
 ## Implementation checkpoint (2026-12-14)
 
@@ -127,3 +127,13 @@ Run the showcase on the user's physical GPU. Verify no camera clipping through s
 2. Require the user's full local validation suite on the CI-green head.
 3. Run the controllable-character showcase on the physical GPU and review wall/obstacle approach, corner movement, smooth recovery, zoom while obstructed, resize, and focus loss.
 4. Record visual acceptance before closing 8.2; then proceed to 8.3.
+
+
+## Final acceptance — 2026-12-16
+
+- Final code head: `ff2e6092f11d4a986795a16a48b18a4d25c39580`.
+- CI #1398 succeeded on Ubuntu, Windows, and Mesa lavapipe GPU pixel regressions: https://github.com/vivobook244/zyne-engine/actions/runs/49508673760.
+- User-confirmed local validation passed: `cargo fmt --all -- --check`, strict locked workspace Clippy, locked workspace tests (474 passed, 0 failed, 2 ignored), locked workspace check, and `git diff --check`.
+- User-confirmed physical-GPU review passed all six checks: orbit camera facing the character, approach obstacle, alternate orbit avoiding clipping, retreat, smooth recovery to normal orbit, and zoom while avoiding the obstacle.
+- **Phase 8.2 is ACCEPTED.** No claim is made about untested obstacle geometry beyond the user's reported checklist.
+- Next: Phase 8.3 Camera Modes & Aim; see [8.3 design](PHASE-8-3-CAMERA-MODES-AIM.md).
