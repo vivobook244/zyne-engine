@@ -325,9 +325,13 @@ mod tests {
     fn interruption_starts_from_current_interpolated_value() {
         let config = CameraModeConfig::default();
         let mut state = CameraModeState::default();
-        state.request_mode(ThirdPersonCameraMode::Aim, config).unwrap();
+        state
+            .request_mode(ThirdPersonCameraMode::Aim, config)
+            .unwrap();
         let before = state.update(0.08).unwrap();
-        state.request_mode(ThirdPersonCameraMode::Follow, config).unwrap();
+        state
+            .request_mode(ThirdPersonCameraMode::Follow, config)
+            .unwrap();
         assert_eq!(state.parameters(), before);
         assert_eq!(state.target_mode(), ThirdPersonCameraMode::Follow);
         state.update(config.transition_seconds).unwrap();
@@ -338,10 +342,14 @@ mod tests {
     fn repeated_target_request_is_idempotent() {
         let config = CameraModeConfig::default();
         let mut state = CameraModeState::default();
-        state.request_mode(ThirdPersonCameraMode::Aim, config).unwrap();
+        state
+            .request_mode(ThirdPersonCameraMode::Aim, config)
+            .unwrap();
         state.update(0.08).unwrap();
         let before = state;
-        state.request_mode(ThirdPersonCameraMode::Aim, config).unwrap();
+        state
+            .request_mode(ThirdPersonCameraMode::Aim, config)
+            .unwrap();
         assert_eq!(state, before);
     }
 
@@ -349,7 +357,9 @@ mod tests {
     fn zero_delta_is_stable_and_large_delta_converges() {
         let config = CameraModeConfig::default();
         let mut state = CameraModeState::default();
-        state.request_mode(ThirdPersonCameraMode::Aim, config).unwrap();
+        state
+            .request_mode(ThirdPersonCameraMode::Aim, config)
+            .unwrap();
         let before = state;
         state.update(0.0).unwrap();
         assert_eq!(state, before);
@@ -390,7 +400,9 @@ mod tests {
             ..CameraModeConfig::default()
         };
         let mut state = CameraModeState::default();
-        state.request_mode(ThirdPersonCameraMode::Aim, config).unwrap();
+        state
+            .request_mode(ThirdPersonCameraMode::Aim, config)
+            .unwrap();
         assert_eq!(state.current_mode(), ThirdPersonCameraMode::Aim);
         assert_eq!(state.parameters(), config.aim);
         assert!(!state.is_transitioning());

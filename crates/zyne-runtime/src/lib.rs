@@ -34,8 +34,7 @@ pub use application::Application;
 pub use application_config::ApplicationConfig;
 pub use camera_controller::OrbitCameraController;
 pub use camera_mode::{
-    CameraModeConfig, CameraModeError, CameraModeParameters, CameraModeState,
-    ThirdPersonCameraMode,
+    CameraModeConfig, CameraModeError, CameraModeParameters, CameraModeState, ThirdPersonCameraMode,
 };
 pub use character_animation_integration::{
     CharacterAnimationIntegrationError, apply_character_animation_state,
