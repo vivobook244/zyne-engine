@@ -647,3 +647,13 @@ Phase 8 scope is agreed, but **implementation has not started**. The immediate n
 - Implementation commits: `d47a644`, `7b17427`, `526827b`; formatting correction: `e8bccb4`.
 - CI on the first integration attempts failed at `cargo fmt --all -- --check` on `third_person_camera.rs`; the formatting-only correction is now committed. Latest CI status must be green before asking the user to pull.
 - **Status: IMPLEMENTED; CI PENDING; USER-LOCAL VALIDATION PENDING; PHYSICAL-GPU ACCEPTANCE PENDING.**
+
+
+### Phase 8.3.2 follow-up corrections — current code head 078edd2
+
+- Follow-up audit corrected mode progression in the non-obstructed `update_follow` path, aligned `resolved_distance` with the active mode multiplier, and preserved the configured Follow FOV across Aim transitions.
+- Controller initialization now derives its initial Follow parameters from the existing `ThirdPersonCameraConfig` FOV; a regression covers configured Follow state.
+- Camera-mode transition errors are represented by `ThirdPersonCameraError::CameraMode` instead of being hidden behind unrelated errors. The no-valid-camera-placement path retains the last committed safe mode framing.
+- Strict CI exposed and corrected formatting, an unused helper, and a mutable-scene test fixture. These corrections are included through `078edd2`.
+- Latest code head: `078edd265217805b932eed1b439c16cf8751dbc5`. GitHub Actions #1433 is queued; local validation and physical-GPU review remain pending.
+- **Current status: IMPLEMENTATION IN PROGRESS; DO NOT PULL FOR ACCEPTANCE UNTIL CI IS GREEN.**
