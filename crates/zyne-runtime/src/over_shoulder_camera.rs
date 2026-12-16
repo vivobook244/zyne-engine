@@ -343,6 +343,50 @@ impl OverShoulderCameraController {
         )
     }
 
+    /// Builds the current camera using the viewport's latest aspect ratio.
+    ///
+    /// This is useful for render callbacks that receive resize information
+    /// through a shared controller reference.
+    ///
+    /// # Errors
+    /// Returns an error when the aspect ratio, target, or resulting camera is invalid.
+    pub fn camera_with_aspect_ratio(
+        &self,
+        character_yaw: f32,
+        aspect_ratio: f32,
+    ) -> Result<Camera3d, OverShoulderCameraError> {
+        validate_frame(self.target, character_yaw, aspect_ratio, 0.0)?;
+        let mode = self.mode.parameters();
+        let yaw = character_yaw + self.yaw_offset;
+        let right = [yaw.cos(), 0.0, -yaw.sin()];
+        let look = [
+            self.target[0]
+                + self.config.target_offset[0]
+                + right[0] * self.shoulder_sign * self.config.shoulder_offset,
+            self.target[1] + self.config.target_offset[1] + self.config.shoulder_height
+                + mode.shoulder_offset[1],
+            self.target[2]
+                + self.config.target_offset[2]
+                + right[2] * self.shoulder_sign * self.config.shoulder_offset,
+        ];
+        let distance = self.resolved_distance;
+        let horizontal = distance * self.pitch.cos();
+        let position = [
+            look[0] + horizontal * yaw.sin(),
+            look[1] + distance * self.pitch.sin(),
+            look[2] + horizontal * yaw.cos(),
+        ];
+        Ok(Camera3d::new(
+            position,
+            look,
+            [0.0, 1.0, 0.0],
+            mode.vertical_fov_radians,
+            aspect_ratio,
+            self.config.near,
+            self.config.far,
+        )?)
+    }
+
     /// Requests Follow or Aim framing within this over-the-shoulder perspective.
     ///
     /// # Errors
