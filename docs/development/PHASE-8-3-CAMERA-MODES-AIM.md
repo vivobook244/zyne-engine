@@ -125,6 +125,7 @@ Phase 8.3 remains in progress until automated, user-local, and physical-GPU acce
 
 - Added `ThirdPersonCameraController::request_mode` and `mode_state`; existing `ThirdPersonCameraConfig` fields and existing public constructor/update APIs remain unchanged.
 - The obstruction-aware update now advances the mode transition and applies interpolated shoulder offset, distance multiplier, and vertical FOV before camera placement. Camera boom sweeps and collision-resolved placement remain active in Aim.
+- The non-obstructed `update_follow` path also advances mode transitions; camera construction and input updates honor the active mode. The legacy `update(input, target)` signature remains unchanged.
 - Requested user zoom and yaw-based movement forward/right are not modified by mode changes.
 - The controllable-character showcase now toggles Follow/Aim with **E**; the toggle is sampled in the existing pre-fixed-update input callback. Right-mouse orbit and scroll zoom remain available.
 - Added controller regressions for smooth framing progression, preserved zoom/movement basis, and obstruction while aiming.
