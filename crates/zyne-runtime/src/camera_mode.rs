@@ -180,6 +180,27 @@ impl Default for CameraModeState {
 }
 
 impl CameraModeState {
+    /// Creates a Follow state using the supplied validated mode configuration.
+    ///
+    /// This allows a camera controller with a custom legacy Follow FOV to seed
+    /// the transition state without a discontinuity on the first Aim request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a mode configuration validation error without creating state.
+    pub fn with_config(config: CameraModeConfig) -> Result<Self, CameraModeError> {
+        let parameters = config.validate()?.follow;
+        Ok(Self {
+            current_mode: ThirdPersonCameraMode::Follow,
+            target_mode: ThirdPersonCameraMode::Follow,
+            start: parameters,
+            target: parameters,
+            current: parameters,
+            elapsed_seconds: 0.0,
+            duration_seconds: 0.0,
+        })
+    }
+
     /// Returns the last fully reached mode. During a transition this remains the
     /// source mode until the destination has been reached.
     #[must_use]
