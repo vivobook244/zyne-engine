@@ -622,9 +622,31 @@ mod tests {
         assert!(OverShoulderCameraController::with_config([0.0; 3], 1.0, c).is_err());
     }
     #[test]
-    fn shoulder_switch_changes_requested_side() {
+    fn shoulder_switch_changes_camera_pose_smoothly() {
         let mut c = OverShoulderCameraController::new([0.0; 3], 1.0).unwrap();
+        let initial = c.camera_with_aspect_ratio(0.0, 1.0).unwrap();
         c.set_shoulder(CameraShoulder::Left);
+
+        let input = InputState::new();
+        let first = c.update(&input, [0.0; 3], 0.0, 1.0 / 60.0).unwrap();
+        assert!(
+            first.position()[0] < initial.position()[0],
+            "camera should begin moving toward the left shoulder"
+        );
+        assert!(
+            first.position()[0] > -0.68,
+            "shoulder transition should be smoothed rather than snapped"
+        );
+
+        let mut final_camera = first;
+        for _ in 0..120 {
+            final_camera = c.update(&input, [0.0; 3], 0.0, 1.0 / 60.0).unwrap();
+        }
+        assert!(
+            final_camera.position()[0] < -0.6,
+            "camera should settle over the left shoulder, got {:?}",
+            final_camera.position()
+        );
         assert_eq!(c.shoulder(), CameraShoulder::Left);
     }
     #[test]

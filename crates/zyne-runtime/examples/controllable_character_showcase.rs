@@ -117,8 +117,11 @@ impl ControllableCharacterShowcase {
         // facing, even while stationary. Movement remains camera-relative, so
         // WASD naturally becomes strafing/forward movement around the aim axis.
         let (forward, right) = self.movement_basis();
-        let aim_mode = !self.use_over_shoulder_camera
-            && self.camera.mode_state().target_mode() == ThirdPersonCameraMode::Aim;
+        let aim_mode = if self.use_over_shoulder_camera {
+            self.over_shoulder_camera.mode_state().target_mode() == ThirdPersonCameraMode::Aim
+        } else {
+            self.camera.mode_state().target_mode() == ThirdPersonCameraMode::Aim
+        };
         let direction = if self.use_first_person_camera {
             Some(self.first_person_camera.movement_forward())
         } else {
@@ -146,6 +149,33 @@ impl ControllableCharacterShowcase {
         }
         Ok(())
     }
+}
+
+fn update_over_shoulder_input(
+    camera: &mut OverShoulderCameraController,
+    input: &InputState,
+) -> ZyneResult<()> {
+    if input.just_key_pressed(KeyCode::E) {
+        let next_mode = match camera.mode_state().target_mode() {
+            ThirdPersonCameraMode::Follow => ThirdPersonCameraMode::Aim,
+            ThirdPersonCameraMode::Aim => ThirdPersonCameraMode::Follow,
+        };
+        camera
+            .request_mode(next_mode, CameraModeConfig::default())
+            .map_err(subsystem_error)?;
+        tracing::info!("OTS mode: {next_mode:?}");
+    }
+
+    if input.just_key_pressed(KeyCode::Q) {
+        let next_shoulder = match camera.shoulder() {
+            CameraShoulder::Left => CameraShoulder::Right,
+            CameraShoulder::Right => CameraShoulder::Left,
+        };
+        camera.set_shoulder(next_shoulder);
+        tracing::info!("OTS shoulder: {next_shoulder:?}");
+    }
+
+    Ok(())
 }
 
 impl Engine for ControllableCharacterShowcase {
@@ -199,22 +229,7 @@ impl Engine for ControllableCharacterShowcase {
                 .update_input(input)
                 .map_err(subsystem_error)?;
         } else if self.use_over_shoulder_camera {
-            if input.just_key_pressed(KeyCode::E) {
-                let next_mode = match self.over_shoulder_camera.mode_state().target_mode() {
-                    ThirdPersonCameraMode::Follow => ThirdPersonCameraMode::Aim,
-                    ThirdPersonCameraMode::Aim => ThirdPersonCameraMode::Follow,
-                };
-                self.over_shoulder_camera
-                    .request_mode(next_mode, CameraModeConfig::default())
-                    .map_err(subsystem_error)?;
-            }
-            if input.just_key_pressed(KeyCode::Q) {
-                let next_shoulder = match self.over_shoulder_camera.shoulder() {
-                    CameraShoulder::Left => CameraShoulder::Right,
-                    CameraShoulder::Right => CameraShoulder::Left,
-                };
-                self.over_shoulder_camera.set_shoulder(next_shoulder);
-            }
+            update_over_shoulder_input(&mut self.over_shoulder_camera, input)?;
         } else {
             if input.just_key_pressed(KeyCode::E) {
                 let next_mode = match self.camera.mode_state().target_mode() {
@@ -724,6 +739,52 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
         camera_placement_blocked: false,
         character_entity,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::update_over_shoulder_input;
+    use zyne_core::{ButtonState, InputEvent, InputState, KeyCode};
+    use zyne_runtime::{CameraShoulder, OverShoulderCameraController, ThirdPersonCameraMode};
+
+    #[test]
+    fn q_key_switches_the_ots_shoulder() {
+        let mut camera =
+            OverShoulderCameraController::new([0.0, 1.0, 0.0], 16.0 / 9.0)
+                .expect("OTS camera should initialize");
+        let mut input = InputState::new();
+        input.process_event(InputEvent::Key {
+            code: KeyCode::Q,
+            state: ButtonState::Pressed,
+            repeat: false,
+        });
+
+        update_over_shoulder_input(&mut camera, &input)
+            .expect("OTS shortcut should be handled");
+
+        assert_eq!(camera.shoulder(), CameraShoulder::Left);
+    }
+
+    #[test]
+    fn e_key_toggles_ots_aim_mode() {
+        let mut camera =
+            OverShoulderCameraController::new([0.0, 1.0, 0.0], 16.0 / 9.0)
+                .expect("OTS camera should initialize");
+        let mut input = InputState::new();
+        input.process_event(InputEvent::Key {
+            code: KeyCode::E,
+            state: ButtonState::Pressed,
+            repeat: false,
+        });
+
+        update_over_shoulder_input(&mut camera, &input)
+            .expect("OTS shortcut should be handled");
+
+        assert_eq!(
+            camera.mode_state().target_mode(),
+            ThirdPersonCameraMode::Aim
+        );
+    }
 }
 
 fn find_clip(asset: &ImportedAsset, accepted_names: &[&str]) -> ZyneResult<usize> {
