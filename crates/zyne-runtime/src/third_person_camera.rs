@@ -207,7 +207,6 @@ pub struct ThirdPersonCameraController {
     was_obstructed: bool,
     last_cursor_position: Option<(f64, f64)>,
     mode_state: CameraModeState,
-    mode_config: CameraModeConfig,
 }
 
 impl ThirdPersonCameraController {
@@ -276,7 +275,6 @@ impl ThirdPersonCameraController {
             was_obstructed: false,
             last_cursor_position: None,
             mode_state: CameraModeState::default(),
-            mode_config: CameraModeConfig::default(),
         };
         controller.camera(target)?;
         Ok(controller)
@@ -438,8 +436,14 @@ impl ThirdPersonCameraController {
         }
 
         let mut next_mode_state = self.mode_state;
-        let mode_parameters = next_mode_state.update(delta_seconds)?;
-        let effective_distance = self.distance * mode_parameters.distance_multiplier;
+        let mut mode_parameters = next_mode_state.update(delta_seconds)?;
+        if !next_mode_state.is_transitioning()
+            && next_mode_state.current_mode() == ThirdPersonCameraMode::Follow
+        {
+            mode_parameters.vertical_fov_radians = self.config.vertical_fov_radians;
+        }
+        let effective_distance = (self.distance * mode_parameters.distance_multiplier)
+            .clamp(self.config.min_distance, self.config.max_distance);
         let look_at = mode_look_at(next_target, self.config.target_offset, self.yaw, mode_parameters);
 
         // Prefer the requested orbit while it remains reasonably clear. If a
@@ -480,7 +484,7 @@ impl ThirdPersonCameraController {
                 best = Some((effective_distance, 0.0, candidate_yaw));
                 break;
             }
-            let safe_distance = hit.map_or(self.distance, |hit| {
+            let safe_distance = hit.map_or(effective_distance, |hit| {
                 effective_distance * hit.fraction() - self.obstruction_options.safety_margin
             });
             if !safe_distance.is_finite() || safe_distance < self.config.min_distance {
@@ -514,6 +518,7 @@ impl ThirdPersonCameraController {
                 mode_parameters,
             )?;
             self.follow_target = next_target;
+            self.mode_state = next_mode_state;
             self.was_obstructed = true;
             return Err(ThirdPersonCameraError::NoValidCameraPlacement);
         };
@@ -590,7 +595,6 @@ impl ThirdPersonCameraController {
         let mut next_state = self.mode_state;
         next_state.request_mode(mode, config)?;
         self.mode_state = next_state;
-        self.mode_config = config;
         Ok(())
     }
 
@@ -766,14 +770,9 @@ impl ThirdPersonCameraController {
         pitch: f32,
         distance: f32,
     ) -> Result<Camera3d, ThirdPersonCameraError> {
-        self.build_camera_with_mode(
-            target,
-            aspect_ratio,
-            yaw,
-            pitch,
-            distance,
-            CameraModeParameters::follow_default(),
-        )
+        let mut mode = CameraModeParameters::follow_default();
+        mode.vertical_fov_radians = self.config.vertical_fov_radians;
+        self.build_camera_with_mode(target, aspect_ratio, yaw, pitch, distance, mode)
     }
 
     fn build_camera_with_mode(
