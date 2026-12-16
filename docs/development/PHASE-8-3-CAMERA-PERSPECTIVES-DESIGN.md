@@ -3,7 +3,7 @@
 **Date:** 2026-12-16  
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
-**Status:** DESIGN AGREED; THIRD-PERSON FREE AUDITED AND REUSED; FIXED OVER-THE-SHOULDER NEXT
+**Status:** THIRD-PERSON FREE REUSED; FIXED OVER-THE-SHOULDER CONTROLLER IMPLEMENTED; VALIDATION PENDING
 
 ## 1. Decision
 
@@ -137,3 +137,15 @@ The runtime facade already exports the controller and its configuration/options.
 - First-person hand/weapon rendering and animation polish.
 - Automatic assumptions that all three perspectives must share identical input or movement rules.
 - Claiming any of the three perspectives as implemented or visually accepted before the corresponding code and validation exist.
+
+
+## 6.2. Fixed Over-the-Shoulder controller implementation (2026-12-16)
+
+- Added renderer-neutral `OverShoulderCameraController` in `crates/zyne-runtime/src/over_shoulder_camera.rs`, exported through the runtime facade.
+- This is a separate persistent perspective, not an alias of the free-orbit controller.
+- Camera yaw is bounded relative to the character heading supplied by the game; pitch is clamped to configured limits. Mouse look does not implicitly rotate the character.
+- Right/left shoulder selection is explicit and blends toward the selected side over time.
+- Follow smoothing, zoom limits, viewport aspect ratio, and optional Follow/Aim framing are provided.
+- Added an obstruction-aware update path using swept-AABB camera clearance and immediate pull-in with smoothed recovery. The followed entity is excluded from the sweep.
+- Added initial unit tests for default shoulder, yaw-limit validation, shoulder selection, Aim mode ownership, and target following.
+- **Status: implementation committed; formatting, Clippy, workspace tests/check, and user visual validation are pending.** This is not yet accepted as a completed perspective.
