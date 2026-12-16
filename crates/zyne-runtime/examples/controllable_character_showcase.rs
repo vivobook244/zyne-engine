@@ -765,9 +765,8 @@ mod tests {
 
     #[test]
     fn e_key_toggles_ots_aim_mode() {
-        let mut camera =
-            OverShoulderCameraController::new([0.0, 1.0, 0.0], 16.0 / 9.0)
-                .expect("OTS camera should initialize");
+        let mut camera = OverShoulderCameraController::new([0.0, 1.0, 0.0], 16.0 / 9.0)
+            .expect("OTS camera should initialize");
         let mut input = InputState::new();
         input.process_event(InputEvent::Key {
             code: KeyCode::E,
@@ -775,8 +774,7 @@ mod tests {
             repeat: false,
         });
 
-        update_over_shoulder_input(&mut camera, &input)
-            .expect("OTS shortcut should be handled");
+        update_over_shoulder_input(&mut camera, &input).expect("OTS shortcut should be handled");
 
         assert_eq!(
             camera.mode_state().target_mode(),
