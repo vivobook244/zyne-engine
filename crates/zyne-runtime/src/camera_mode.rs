@@ -51,10 +51,22 @@ impl CameraModeParameters {
     fn lerp(self, destination: Self, amount: f32) -> Self {
         Self {
             shoulder_offset: [
-                lerp(self.shoulder_offset[0], destination.shoulder_offset[0], amount),
-                lerp(self.shoulder_offset[1], destination.shoulder_offset[1], amount),
+                lerp(
+                    self.shoulder_offset[0],
+                    destination.shoulder_offset[0],
+                    amount,
+                ),
+                lerp(
+                    self.shoulder_offset[1],
+                    destination.shoulder_offset[1],
+                    amount,
+                ),
             ],
-            distance_multiplier: lerp(self.distance_multiplier, destination.distance_multiplier, amount),
+            distance_multiplier: lerp(
+                self.distance_multiplier,
+                destination.distance_multiplier,
+                amount,
+            ),
             vertical_fov_radians: lerp(
                 self.vertical_fov_radians,
                 destination.vertical_fov_radians,
@@ -120,8 +132,12 @@ pub enum CameraModeError {
 impl fmt::Display for CameraModeError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let message = match self {
-            Self::InvalidParameters => "camera mode parameters must be finite and within valid ranges",
-            Self::InvalidTransitionDuration => "camera mode transition duration must be finite and non-negative",
+            Self::InvalidParameters => {
+                "camera mode parameters must be finite and within valid ranges"
+            }
+            Self::InvalidTransitionDuration => {
+                "camera mode transition duration must be finite and non-negative"
+            }
             Self::InvalidDeltaSeconds => "camera mode delta time must be finite and non-negative",
         };
         formatter.write_str(message)
@@ -262,15 +278,22 @@ mod tests {
         let config = CameraModeConfig::default();
         let mut state = CameraModeState::default();
         let initial = state.parameters();
-        state.request_mode(ThirdPersonCameraMode::Aim, config).unwrap();
+        state
+            .request_mode(ThirdPersonCameraMode::Aim, config)
+            .unwrap();
         assert_eq!(state.parameters(), initial);
         let middle = state.update(config.transition_seconds / 2.0).unwrap();
-        close(middle.shoulder_offset[0], config.aim.shoulder_offset[0] / 2.0);
+        close(
+            middle.shoulder_offset[0],
+            config.aim.shoulder_offset[0] / 2.0,
+        );
         state.update(config.transition_seconds / 2.0).unwrap();
         assert_eq!(state.current_mode(), ThirdPersonCameraMode::Aim);
         assert_eq!(state.parameters(), config.aim);
 
-        state.request_mode(ThirdPersonCameraMode::Follow, config).unwrap();
+        state
+            .request_mode(ThirdPersonCameraMode::Follow, config)
+            .unwrap();
         state.update(config.transition_seconds).unwrap();
         assert_eq!(state.current_mode(), ThirdPersonCameraMode::Follow);
         assert_eq!(state.parameters(), config.follow);
@@ -281,8 +304,12 @@ mod tests {
         let config = CameraModeConfig::default();
         let mut one_step = CameraModeState::default();
         let mut many_steps = CameraModeState::default();
-        one_step.request_mode(ThirdPersonCameraMode::Aim, config).unwrap();
-        many_steps.request_mode(ThirdPersonCameraMode::Aim, config).unwrap();
+        one_step
+            .request_mode(ThirdPersonCameraMode::Aim, config)
+            .unwrap();
+        many_steps
+            .request_mode(ThirdPersonCameraMode::Aim, config)
+            .unwrap();
         let one = one_step.update(0.11).unwrap();
         many_steps.update(0.03).unwrap();
         many_steps.update(0.04).unwrap();
@@ -345,9 +372,14 @@ mod tests {
         );
         assert_eq!(state, before);
 
-        state.request_mode(ThirdPersonCameraMode::Aim, CameraModeConfig::default()).unwrap();
+        state
+            .request_mode(ThirdPersonCameraMode::Aim, CameraModeConfig::default())
+            .unwrap();
         let before = state;
-        assert_eq!(state.update(f32::NAN), Err(CameraModeError::InvalidDeltaSeconds));
+        assert_eq!(
+            state.update(f32::NAN),
+            Err(CameraModeError::InvalidDeltaSeconds)
+        );
         assert_eq!(state, before);
     }
 
