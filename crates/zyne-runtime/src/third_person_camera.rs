@@ -625,12 +625,13 @@ impl ThirdPersonCameraController {
         &self,
         aspect_ratio: f32,
     ) -> Result<Camera3d, ThirdPersonCameraError> {
-        self.build_camera(
+        self.build_camera_with_mode(
             self.follow_target,
             aspect_ratio,
             self.resolved_yaw,
             self.pitch,
             self.resolved_distance,
+            self.current_mode_parameters(),
         )
     }
 
@@ -669,12 +670,14 @@ impl ThirdPersonCameraController {
                 .clamp(self.config.min_distance, self.config.max_distance);
         }
 
-        let camera = self.build_camera(
+        let mode = self.current_mode_parameters();
+        let camera = self.build_camera_with_mode(
             target,
             self.aspect_ratio,
             next_yaw,
             next_pitch,
-            next_distance,
+            next_distance * mode.distance_multiplier,
+            mode,
         )?;
         self.yaw = next_yaw;
         self.pitch = next_pitch;
@@ -708,7 +711,16 @@ impl ThirdPersonCameraController {
         target: [f32; 3],
         aspect_ratio: f32,
     ) -> Result<Camera3d, ThirdPersonCameraError> {
-        self.build_camera(target, aspect_ratio, self.yaw, self.pitch, self.distance)
+        let mode = self.current_mode_parameters();
+        self.build_camera_with_mode(
+            target,
+            aspect_ratio,
+            self.yaw,
+            self.pitch,
+            (self.distance * mode.distance_multiplier)
+                .clamp(self.config.min_distance, self.config.max_distance),
+            mode,
+        )
     }
 
     /// Changes the stored viewport aspect ratio after validation.
@@ -760,6 +772,16 @@ impl ThirdPersonCameraController {
     #[must_use]
     pub const fn pitch(&self) -> f32 {
         self.pitch
+    }
+
+    fn current_mode_parameters(&self) -> CameraModeParameters {
+        let mut parameters = self.mode_state.parameters();
+        if !self.mode_state.is_transitioning()
+            && self.mode_state.current_mode() == ThirdPersonCameraMode::Follow
+        {
+            parameters.vertical_fov_radians = self.config.vertical_fov_radians;
+        }
+        parameters
     }
 
     fn build_camera(
