@@ -1032,7 +1032,12 @@ mod tests {
             .request_mode(ThirdPersonCameraMode::Aim, config)
             .unwrap();
         controller
-            .update_follow_with_obstruction([0.0; 3], config.transition_seconds / 2.0, &scene, followed)
+            .update_follow_with_obstruction(
+                [0.0; 3],
+                config.transition_seconds / 2.0,
+                &scene,
+                followed,
+            )
             .unwrap();
 
         let halfway = controller.mode_state().parameters();
@@ -1045,7 +1050,10 @@ mod tests {
         controller
             .update_follow_with_obstruction([0.0; 3], config.transition_seconds / 2.0, &scene, followed)
             .unwrap();
-        assert_eq!(controller.mode_state().current_mode(), ThirdPersonCameraMode::Aim);
+        assert_eq!(
+            controller.mode_state().current_mode(),
+            ThirdPersonCameraMode::Aim
+        );
         assert_eq!(controller.mode_state().parameters(), config.aim);
         assert_eq!(controller.distance(), requested_distance);
     }
@@ -1059,11 +1067,18 @@ mod tests {
             .request_mode(ThirdPersonCameraMode::Aim, config)
             .unwrap();
         controller
-            .update_follow_with_obstruction([0.0; 3], config.transition_seconds, &scene, followed)
+            .update_follow_with_obstruction(
+                [0.0; 3],
+                config.transition_seconds,
+                &scene,
+                followed,
+            )
             .unwrap();
 
         assert_eq!(controller.mode_state().current_mode(), ThirdPersonCameraMode::Aim);
-        assert!(controller.resolved_distance() < controller.distance() * config.aim.distance_multiplier);
+        assert!(
+            controller.resolved_distance() < controller.distance() * config.aim.distance_multiplier
+        );
     }
 
     #[test]
