@@ -821,20 +821,6 @@ impl ThirdPersonCameraController {
         parameters
     }
 
-    fn build_camera(
-        &self,
-        target: [f32; 3],
-        aspect_ratio: f32,
-        yaw: f32,
-        pitch: f32,
-        distance: f32,
-    ) -> Result<Camera3d, ThirdPersonCameraError> {
-        let mode = self.current_mode_parameters();
-        let effective_distance = (distance * mode.distance_multiplier)
-            .clamp(self.config.min_distance, self.config.max_distance);
-        self.build_camera_with_mode(target, aspect_ratio, yaw, pitch, effective_distance, mode)
-    }
-
     fn build_camera_with_mode(
         &self,
         target: [f32; 3],
@@ -1041,7 +1027,7 @@ mod tests {
     #[test]
     fn aim_transition_changes_framing_without_changing_zoom_or_movement_basis() {
         let mut controller = ThirdPersonCameraController::new([0.0; 3], 1.0).unwrap();
-        let scene = Scene::new("Aim mode").unwrap();
+        let mut scene = Scene::new("Aim mode").unwrap();
         let followed = scene
             .spawn_entity("Followed character", Transform3d::identity())
             .unwrap();
