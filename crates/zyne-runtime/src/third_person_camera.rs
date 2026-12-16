@@ -271,6 +271,9 @@ impl ThirdPersonCameraController {
     ) -> Result<Self, ThirdPersonCameraError> {
         validate_config(config)?;
         validate_follow_options(follow_options)?;
+        let mut mode_config = CameraModeConfig::default();
+        mode_config.follow.vertical_fov_radians = config.vertical_fov_radians;
+        let mode_state = CameraModeState::with_config(mode_config)?;
         let controller = Self {
             config,
             distance: config
@@ -288,7 +291,7 @@ impl ThirdPersonCameraController {
                 .clamp(config.min_distance, config.max_distance),
             was_obstructed: false,
             last_cursor_position: None,
-            mode_state: CameraModeState::default(),
+            mode_state,
         };
         controller.camera(target)?;
         Ok(controller)
@@ -623,7 +626,9 @@ impl ThirdPersonCameraController {
         mode: ThirdPersonCameraMode,
         config: CameraModeConfig,
     ) -> Result<(), CameraModeError> {
-        let config = config.validate()?;
+        let mut config = config.validate()?;
+        config.follow.vertical_fov_radians = self.config.vertical_fov_radians;
+        config = config.validate()?;
         let mut next_state = self.mode_state;
         next_state.request_mode(mode, config)?;
         self.mode_state = next_state;
