@@ -30,14 +30,15 @@ use zyne_graphics::MeshData;
 use zyne_math::Aabb3;
 use zyne_physics::PhysicsWorld;
 use zyne_runtime::{
-    Application, ApplicationConfig, CameraModeConfig, CharacterAnimationClipSet,
+    Application, ApplicationConfig, CameraModeConfig, CameraShoulder, CharacterAnimationClipSet,
     CharacterAnimationStateConfig, CharacterAnimationStateRegistry, CharacterMovementController,
     CharacterMovementFrame, CharacterMovementSnapshot, Engine, EngineContext,
     ImportedModelAnimationRegistry, ImportedModelBindingRegistry, ImportedModelInstanceBinding,
     ImportedModelNodeBinding, ImportedModelPoseRegistry, InputState, KeyCode, Scene,
     SceneAnimatedModelEngine, SceneAnimationData, SceneAnimationEngine,
     SceneCharacterAnimationData, SceneCharacterAnimationEngine, SceneEngine, SceneMaterialEngine,
-    ScenePhysicsEngine, SceneTextureEngine, ThirdPersonCameraController, ThirdPersonCameraError,
+    OverShoulderCameraController, OverShoulderCameraError, ScenePhysicsEngine, SceneTextureEngine,
+    ThirdPersonCameraController, ThirdPersonCameraError,
     ThirdPersonCameraMode, Transform3d, ZyneError, ZyneResult, imported_primitive_to_mesh_data,
 };
 use zyne_scene::{Collider3d, ColliderKind, DirectionalLight, SceneEntityId};
@@ -58,6 +59,8 @@ struct ControllableCharacterShowcase {
     movement: CharacterMovementController,
     facing_yaw: f32,
     camera: ThirdPersonCameraController,
+    over_shoulder_camera: OverShoulderCameraController,
+    use_over_shoulder_camera: bool,
     camera_placement_blocked: bool,
     character_entity: SceneEntityId,
 }
@@ -76,8 +79,7 @@ impl ControllableCharacterShowcase {
         input: &InputState,
         physics: &PhysicsWorld,
     ) -> ZyneResult<()> {
-        let forward = self.camera.movement_forward();
-        let right = self.camera.movement_right();
+        let (forward, right) = self.movement_basis();
         let snapshot = self
             .movement
             .update(
@@ -93,16 +95,23 @@ impl ControllableCharacterShowcase {
         Ok(())
     }
 
+    fn movement_basis(&self) -> ([f32; 3], [f32; 3]) {
+        if self.use_over_shoulder_camera {
+            let yaw = self.facing_yaw + self.over_shoulder_camera.yaw_offset();
+            ([-yaw.sin(), 0.0, -yaw.cos()], [yaw.cos(), 0.0, -yaw.sin()])
+        } else {
+            (self.camera.movement_forward(), self.camera.movement_right())
+        }
+    }
+
     fn update_facing(&mut self, delta_seconds: f32, input: &InputState) -> ZyneResult<()> {
         // In Aim mode the camera's horizontal look direction owns character
         // facing, even while stationary. Movement remains camera-relative, so
         // WASD naturally becomes strafing/forward movement around the aim axis.
-        let direction = character_facing_direction(
-            input,
-            self.camera.movement_forward(),
-            self.camera.movement_right(),
-            self.camera.mode_state().target_mode() == ThirdPersonCameraMode::Aim,
-        );
+        let (forward, right) = self.movement_basis();
+        let aim_mode = !self.use_over_shoulder_camera
+            && self.camera.mode_state().target_mode() == ThirdPersonCameraMode::Aim;
+        let direction = character_facing_direction(input, forward, right, aim_mode);
         let Some(direction) = direction else {
             return Ok(());
         };
@@ -131,7 +140,8 @@ impl Engine for ControllableCharacterShowcase {
     fn on_start(&mut self, _context: &EngineContext) -> ZyneResult<()> {
         tracing::info!("ZYNE controllable character showcase started");
         tracing::info!("W/A/S/D move | Left Shift run | Space jump");
-        tracing::info!("Hold right mouse to orbit | Mouse wheel to zoom | E toggle Aim/Follow");
+        tracing::info!("Hold right mouse to look | Mouse wheel to zoom | E toggle Aim/Follow");
+        tracing::info!("C switch Free/OTS | Q switch OTS shoulder");
         tracing::info!("Character states: Idle, Walk, Run, Jump, Fall");
         Ok(())
     }
@@ -145,16 +155,42 @@ impl Engine for ControllableCharacterShowcase {
         _context: &EngineContext,
         input: &InputState,
     ) -> ZyneResult<()> {
-        if input.just_key_pressed(KeyCode::E) {
-            let next_mode = match self.camera.mode_state().target_mode() {
-                ThirdPersonCameraMode::Follow => ThirdPersonCameraMode::Aim,
-                ThirdPersonCameraMode::Aim => ThirdPersonCameraMode::Follow,
-            };
-            self.camera
-                .request_mode(next_mode, CameraModeConfig::default())
-                .map_err(subsystem_error)?;
+        if input.just_key_pressed(KeyCode::C) {
+            self.use_over_shoulder_camera = !self.use_over_shoulder_camera;
+            tracing::info!(
+                "Camera perspective: {}",
+                if self.use_over_shoulder_camera { "Fixed OTS" } else { "Third Person Free" }
+            );
         }
-        self.camera.update_input(input).map_err(subsystem_error)?;
+        if self.use_over_shoulder_camera {
+            if input.just_key_pressed(KeyCode::E) {
+                let next_mode = match self.over_shoulder_camera.mode_state().target_mode() {
+                    ThirdPersonCameraMode::Follow => ThirdPersonCameraMode::Aim,
+                    ThirdPersonCameraMode::Aim => ThirdPersonCameraMode::Follow,
+                };
+                self.over_shoulder_camera
+                    .request_mode(next_mode, CameraModeConfig::default())
+                    .map_err(subsystem_error)?;
+            }
+            if input.just_key_pressed(KeyCode::Q) {
+                let next_shoulder = match self.over_shoulder_camera.shoulder() {
+                    CameraShoulder::Left => CameraShoulder::Right,
+                    CameraShoulder::Right => CameraShoulder::Left,
+                };
+                self.over_shoulder_camera.set_shoulder(next_shoulder);
+            }
+        } else {
+            if input.just_key_pressed(KeyCode::E) {
+                let next_mode = match self.camera.mode_state().target_mode() {
+                    ThirdPersonCameraMode::Follow => ThirdPersonCameraMode::Aim,
+                    ThirdPersonCameraMode::Aim => ThirdPersonCameraMode::Follow,
+                };
+                self.camera
+                    .request_mode(next_mode, CameraModeConfig::default())
+                    .map_err(subsystem_error)?;
+            }
+            self.camera.update_input(input).map_err(subsystem_error)?;
+        }
         Ok(())
     }
 
@@ -165,25 +201,42 @@ impl Engine for ControllableCharacterShowcase {
         input: &InputState,
     ) -> ZyneResult<()> {
         let target = self.character_target()?;
-        match self.camera.update_follow_with_obstruction(
-            target,
-            delta_seconds,
-            &self.scene,
-            self.character_entity,
-        ) {
-            Ok(_) => self.camera_placement_blocked = false,
-            Err(ThirdPersonCameraError::NoValidCameraPlacement) => {
-                // No safe boom distance remains. The controller retains its last
-                // resolved distance but continues advancing the follow target, so
-                // vertical movement (such as jumping onto the obstacle) stays tracked.
-                if !self.camera_placement_blocked {
-                    tracing::warn!(
-                        "camera boom is obstructed; following target with last resolved distance"
-                    );
+        if self.use_over_shoulder_camera {
+            match self.over_shoulder_camera.update_with_obstruction(
+                input,
+                target,
+                self.facing_yaw,
+                delta_seconds,
+                &self.scene,
+                self.character_entity,
+            ) {
+                Ok(_) => self.camera_placement_blocked = false,
+                Err(OverShoulderCameraError::NoValidCameraPlacement) => {
+                    if !self.camera_placement_blocked {
+                        tracing::warn!("OTS camera boom is obstructed; retaining last safe placement");
+                    }
+                    self.camera_placement_blocked = true;
                 }
-                self.camera_placement_blocked = true;
+                Err(error) => return Err(subsystem_error(error)),
             }
-            Err(error) => return Err(subsystem_error(error)),
+        } else {
+            match self.camera.update_follow_with_obstruction(
+                target,
+                delta_seconds,
+                &self.scene,
+                self.character_entity,
+            ) {
+                Ok(_) => self.camera_placement_blocked = false,
+                Err(ThirdPersonCameraError::NoValidCameraPlacement) => {
+                    if !self.camera_placement_blocked {
+                        tracing::warn!(
+                            "camera boom is obstructed; following target with last resolved distance"
+                        );
+                    }
+                    self.camera_placement_blocked = true;
+                }
+                Err(error) => return Err(subsystem_error(error)),
+            }
         }
         self.update_facing(delta_seconds, input)
     }
@@ -193,7 +246,13 @@ impl Engine for ControllableCharacterShowcase {
         _context: &EngineContext,
         aspect_ratio: f32,
     ) -> Option<zyne_runtime::Camera3d> {
-        self.camera.camera_at_follow_target(aspect_ratio).ok()
+        if self.use_over_shoulder_camera {
+            self.over_shoulder_camera
+                .camera_with_aspect_ratio(self.facing_yaw, aspect_ratio)
+                .ok()
+        } else {
+            self.camera.camera_at_follow_target(aspect_ratio).ok()
+        }
     }
 
     fn on_shutdown(&mut self, _context: &EngineContext) -> ZyneResult<()> {
@@ -575,6 +634,8 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
     ]);
     let camera =
         ThirdPersonCameraController::new([0.0, 1.0, 0.0], 16.0 / 9.0).map_err(subsystem_error)?;
+    let over_shoulder_camera = OverShoulderCameraController::new([0.0, 1.0, 0.0], 16.0 / 9.0)
+        .map_err(subsystem_error)?;
     let movement_snapshots = HashMap::from([(
         character_entity,
         CharacterMovementSnapshot {
@@ -601,6 +662,8 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
         movement: CharacterMovementController::new(),
         facing_yaw: std::f32::consts::PI,
         camera,
+        over_shoulder_camera,
+        use_over_shoulder_camera: false,
         camera_placement_blocked: false,
         character_entity,
     })
