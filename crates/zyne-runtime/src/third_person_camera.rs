@@ -1075,7 +1075,10 @@ mod tests {
             )
             .unwrap();
 
-        assert_eq!(controller.mode_state().current_mode(), ThirdPersonCameraMode::Aim);
+        assert_eq!(
+            controller.mode_state().current_mode(),
+            ThirdPersonCameraMode::Aim
+        );
         assert!(
             controller.resolved_distance() < controller.distance() * config.aim.distance_multiplier
         );
