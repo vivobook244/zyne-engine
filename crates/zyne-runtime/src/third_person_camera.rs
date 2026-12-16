@@ -553,7 +553,6 @@ impl ThirdPersonCameraController {
                 mode_parameters,
             )?;
             self.follow_target = next_target;
-            self.mode_state = next_mode_state;
             self.was_obstructed = true;
             return Err(ThirdPersonCameraError::NoValidCameraPlacement);
         };
