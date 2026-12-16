@@ -728,3 +728,14 @@ Phase 8 scope is agreed, but **implementation has not started**. The immediate n
 - Architecture decision updated in PHASE-8-3-CAMERA-PERSPECTIVES-DESIGN.md.
 - **Next implementation slice: dedicated Third Person Fixed Over-the-Shoulder controller** with constrained mouse look, persistent shoulder composition, left/right shoulder switching, and safe obstruction handling.
 - This is a source audit/design checkpoint only. No new camera controller code or new CI/local validation is claimed by this update.
+
+
+## Phase 8.3 — Fixed Over-the-Shoulder controller implementation (2026-12-16)
+
+- Added `OverShoulderCameraController`, `OverShoulderCameraConfig`, `OverShoulderCameraError`, and `CameraShoulder` in the runtime crate; public exports are available from `zyne-runtime`.
+- The controller is a separate persistent perspective. Horizontal mouse look is clamped relative to the supplied character heading; vertical look is clamped independently. It does not rotate the character or change the game's movement policy.
+- Right/left shoulder selection blends toward the requested side. Follow smoothing, zoom bounds, aspect-ratio updates, and Follow/Aim framing are included.
+- Added `update_with_obstruction` using swept-AABB clearance, excluding the followed entity; camera pull-in is immediate and recovery is smoothed.
+- Added initial unit tests covering default shoulder, invalid yaw limits, shoulder selection, Aim as a local behavior, and follow updates.
+- Commits: `7fe4ec7` controller implementation; `95812d5` runtime facade exports.
+- **Validation pending:** no claim is made yet for rustfmt, strict Clippy, workspace tests/check, or visual acceptance. Next: run the user's full local validation sequence, fix any failures, then integrate the controller into the controllable-character showcase for visual testing.
