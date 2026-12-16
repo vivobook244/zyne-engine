@@ -674,3 +674,11 @@ Phase 8 scope is agreed, but **implementation has not started**. The immediate n
 - Added a regression requiring Aim defaults to use tighter distance/FOV and a meaningful shoulder offset.
 - The five local gates passed on the immediately preceding baseline `723840c` (492 passed, 0 failed, 3 ignored). This does not validate the new refinement commit. Latest-head CI and local gates are pending; physical-GPU framing/obstruction review is also pending.
 - Preserve Follow behavior, requested zoom, yaw-relative movement, and swept-AABB obstruction. Do not mark 8.3.2 or Phase 8 accepted yet.
+
+
+## Phase 8.3 Aim framing CI regression correction — 2026-12-16
+
+- CI #1438 for the stronger Aim framing passed formatting and Clippy on Ubuntu/Windows and the Mesa GPU pixel regression job, but failed two runtime camera tests on both operating systems.
+- Root causes were stale expected halfway values (still based on the old 0.6 shoulder offset / 0.85 distance multiplier) and an overly strict obstruction assertion that required boom shortening even when the resolver could preserve distance by choosing a collision-free orbit.
+- Corrected the halfway expectations to shoulder X `0.39` and distance multiplier `0.84`. The obstruction regression now accepts either safe distance pull-in or a collision-free orbit adjustment.
+- Test fix committed at `ec34b48589d33d6515e412098eca7a3ce68a529e`. CI and local validation of this correction are pending. Phase 8.3 remains in progress.
