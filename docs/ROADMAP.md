@@ -1,9 +1,9 @@
 # ZYNE Development Roadmap
 
-**Last reconciled:** 2026-12-14  
+**Last reconciled:** 2026-12-16  
 **Repository:** `vivobook244/zyne-engine`  
 **Active branch:** `main`  
-**Documentation update:** Phases 5, 6, and 7 are accepted. Phase 7.7.5 runtime consistency audit passed CI #1326, user-local validation, and four physical-GPU camera/movement scenarios. Phase 8 — Camera & Gameplay Framework is in progress: its architecture audit and 8.1 camera contract design are complete; 8.2 third-person follow/obstruction is next.
+**Documentation update:** Phases 5, 6, and 7 are accepted. Phase 8.1 is accepted; Phase 8.2 is accepted after CI #1398, user-local validation, and user-confirmed physical-GPU obstruction/recovery/zoom checks. Phase 8.3 Camera Modes & Aim design is now recorded; implementation is next.
 
 This is the master roadmap and status index for Phases 0–11. Whenever a phase or subphase is passed, record the transition in its tracker or the latest active-work Markdown file, including date, commit, validation evidence, and remaining limitations. The consolidated historical index is [docs/development/PHASE-CHECKPOINTS.md](development/PHASE-CHECKPOINTS.md); update it alongside the detailed tracker so phase history can be traced from one place.
 
@@ -37,7 +37,7 @@ The initial architecture audit and first collision/trigger slice are recorded in
 | 5 | Materials, Lighting & Environment | **COMPLETED — 2026-12-01** | [Phase 5.5.4 tracker](development/PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md); [Phase 5 lighting/shadow closure](development/PHASE-5-LIGHTING-SHADOW-REGRESSION.md) |
 | 6 | Physics & Collision | **COMPLETED — 2026-12-02** | [Phase 6 tracker](development/PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](development/PHASE-6-COLLISION-HARDENING-AUDIT.md); CI #826 and user-reported Kali validation/showcase acceptance |
 | 7 | Character & Animation | **COMPLETED — 2026-12-14** | [Phase 7 architecture audit](development/PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](development/PHASE-7-2-SKELETAL-ASSET-IMPORT.md); [Phase 7.3 tracker](development/PHASE-7-3-ANIMATION-RUNTIME.md); [Phase 7.4 tracker](development/PHASE-7-4-GPU-SKELETAL-SKINNING.md); [Phase 7.5 tracker](development/PHASE-7-5-CHARACTER-ANIMATION-STATE-MACHINE.md); [Phase 7.6 tracker](development/PHASE-7-6-CONTROLLABLE-CHARACTER-SHOWCASE.md); [Phase 7.7 tracker](development/PHASE-7-7-CONTROLLABLE-CHARACTER-POLISH.md) | 7.1–7.7 accepted. Final 7.7.5 head `d768bc7`; CI #1326 green on Ubuntu, Windows, and Mesa. User-local gates passed (462 passed, 0 failed, 3 ignored), and four physical-GPU camera/movement scenarios passed. |
-| 8 | Camera & Gameplay Framework | **IN PROGRESS — 8.1 DESIGN COMPLETE; 8.2 DESIGN PROPOSED** | [Phase 8 architecture audit](development/PHASE-8-CAMERA-GAMEPLAY-AUDIT.md); [8.1 contract decision](development/PHASE-8-1-CAMERA-FRAMEWORK-CONTRACTS.md); [8.2 follow/obstruction design](development/PHASE-8-2-THIRD-PERSON-FOLLOW-OBSTRUCTION-DESIGN.md) |
+| 8 | Camera & Gameplay Framework | **IN PROGRESS — 8.1 AND 8.2 ACCEPTED; 8.3 DESIGN RECORDED** | [Phase 8 architecture audit](development/PHASE-8-CAMERA-GAMEPLAY-AUDIT.md); [8.1 contract decision](development/PHASE-8-1-CAMERA-FRAMEWORK-CONTRACTS.md); [8.2 follow/obstruction design](development/PHASE-8-2-THIRD-PERSON-FOLLOW-OBSTRUCTION-DESIGN.md); [8.3 camera modes & aim](development/PHASE-8-3-CAMERA-MODES-AIM.md) |
 | 9 | Audio & Visual Effects | PLANNED | Not started |
 | 10 | ZYNE Studio | PLANNED | Not started |
 | 11 | Build, Optimization & Release | PLANNED | Not started |
@@ -69,7 +69,7 @@ Estimates are planning ranges, not guarantees. A tightly scoped first release is
 - **Phase 4:** See [Phase 4 — Assets & Resources](development/PHASE-4-ASSETS-RESOURCES.md).
 - **Phase 5:** Material and lighting foundation; 5.5.1 HDR; 5.5.2 Tone Mapping; 5.5.3 Exposure Control; 5.5.4 Material Texture Integration; directional lighting/shadow GPU pixel regressions and physical-GPU visual acceptance. Phase 5 closed 2026-12-01.
 - **Phase 6:** Physics and collision — **COMPLETED 2026-12-02**. The roadmap acceptance (collision and trigger detection work) passed CI #826 on Ubuntu and Windows and user-reported local/showcase validation. Scope includes AABB math, persistent scene colliders, deterministic overlap transitions, fixed-tick runtime integration, backward-compatible collision layers/masks, deterministic X-axis sweep-and-prune, and bounded axis-separated kinematic movement with solid blocking, wall sliding, and trigger pass-through. This does not claim rigid-body dynamics or a full character controller; those remain deferred. See [Phase 6 tracker](development/PHASE-6-PHYSICS-COLLISION.md) and [Collision Hardening Audit](development/PHASE-6-COLLISION-HARDENING-AUDIT.md).
-- **Phase 8:** Camera & Gameplay Framework — **IN PROGRESS**. 8.1 contract design is complete: retain game-owned controller state, validated `Camera3d` output, and `Engine::camera(context, aspect_ratio)`; no camera registry/rig/handle abstraction is justified. Next is 8.2 deterministic third-person follow and a proper physics obstruction query. See [Phase 8 architecture audit](development/PHASE-8-CAMERA-GAMEPLAY-AUDIT.md) and [8.1 contract decision](development/PHASE-8-1-CAMERA-FRAMEWORK-CONTRACTS.md).
+- **Phase 8:** Camera & Gameplay Framework — **IN PROGRESS**. 8.1 contracts and 8.2 third-person follow/obstruction are accepted. The user confirmed physical-GPU tests for orbit repositioning, smooth recovery, and zoom while obstructed. Next is 8.3 Follow/Aim shoulder modes with deterministic, interruptible transitions. See the [Phase 8 architecture audit](development/PHASE-8-CAMERA-GAMEPLAY-AUDIT.md), [8.2 tracker](development/PHASE-8-2-THIRD-PERSON-FOLLOW-OBSTRUCTION-DESIGN.md), and [8.3 design](development/PHASE-8-3-CAMERA-MODES-AIM.md).
 
 ## Milestones
 
