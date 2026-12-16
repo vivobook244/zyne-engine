@@ -307,6 +307,20 @@ mod tests {
     }
 
     #[test]
+    fn configured_follow_state_uses_custom_initial_parameters() {
+        let config = CameraModeConfig {
+            follow: CameraModeParameters {
+                vertical_fov_radians: 1.0,
+                ..CameraModeParameters::follow_default()
+            },
+            ..CameraModeConfig::default()
+        };
+        let state = CameraModeState::with_config(config).unwrap();
+        assert_eq!(state.parameters(), config.follow);
+        assert_eq!(state.current_mode(), ThirdPersonCameraMode::Follow);
+    }
+
+    #[test]
     fn follow_to_aim_and_back_are_continuous() {
         let config = CameraModeConfig::default();
         let mut state = CameraModeState::default();
