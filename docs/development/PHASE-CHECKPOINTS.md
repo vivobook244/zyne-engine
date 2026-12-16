@@ -619,3 +619,21 @@ Phase 8 scope is agreed, but **implementation has not started**. The immediate n
 - Compatibility requirements: preserve `ThirdPersonCameraConfig`, existing controller APIs, `Engine::camera`, Phase 8.2 obstruction, and Phase 7 camera-relative movement/input ordering.
 - Next implementation slice: add validated mode settings/state with deterministic, interruptible transitions and regression tests. Then integrate aim framing into the third-person controller and showcase.
 - No implementation or CI/user-local/physical-GPU acceptance is claimed for 8.3 yet.
+
+## Phase 8.3.1 — Follow/Aim mode state and transition contract (2026-12-16)
+
+- Added renderer-neutral Follow/Aim modes, validated framing configuration, and deterministic interruptible transition state.
+- Eight regression tests cover defaults, continuity, partition independence, interruption, idempotency, zero/large delta, invalid input, and immediate switching.
+- Final code head: `ad99db18db91665f7e94283bd5dc230d5f27c513` (`ad99db1`); CI #1409 succeeded.
+- User-confirmed local validation: fmt, strict Clippy, workspace tests (474 passed, 0 failed, 2 ignored), workspace check, and diff check all passed.
+- **8.3.1 ACCEPTED.**
+
+## Phase 8.3.2 — Third-person controller and showcase integration (2026-12-16)
+
+- Added controller mode requests and integrated interpolated shoulder framing, aim distance multiplier, and FOV into obstruction-aware camera placement.
+- Phase 8.2 obstruction sweeps remain active in Aim. Requested zoom and camera-relative movement basis remain independent of mode state.
+- Controllable-character showcase adds **E** to toggle Follow/Aim.
+- Added regressions for transition progression, zoom/movement-basis preservation, and Aim obstruction.
+- Implementation commits: `d47a644`, `7b17427`, `526827b`, `d2d4383`, `470c384`.
+- **Status: IMPLEMENTED; CI, user-local validation, and physical-GPU review PENDING.**
+- Next: resolve CI findings, then user runs all five local gates, then physical-GPU Follow/Aim and obstruction checklist. Do not accept 8.3.2 before all three gates pass.
