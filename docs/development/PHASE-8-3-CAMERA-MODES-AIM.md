@@ -99,6 +99,17 @@ Do not claim visual acceptance until the user confirms the physical-GPU review.
 - Weapon, reticle, recoil, inventory, or aiming/weapon gameplay systems.
 - Changes to Phase 7 character movement or animation ownership.
 
+## 10. Implementation checkpoint — 2026-12-16
+
+- Added `ThirdPersonCameraMode::{Follow, Aim}`, validated `CameraModeConfig`, interpolated `CameraModeParameters`, and `CameraModeState` in the renderer-neutral runtime API. The state transition is deterministic, interruptible from the current interpolated parameters, and preserves state on invalid input.
+- Integrated mode transitions into `ThirdPersonCameraController` through additive `request_mode` and `mode_state` methods. The existing public camera configuration layout, camera APIs, requested zoom, and yaw-based movement basis remain unchanged.
+- Aim framing applies a configurable shoulder offset, distance multiplier, and vertical FOV. The existing swept-AABB obstruction path remains active during mode changes and while Aim is active.
+- The controllable-character showcase now toggles Follow/Aim with **E**; it requests the mode before the fixed-update movement path and continues to use the existing camera-relative yaw basis.
+- Added controller regressions for Aim transition framing, requested zoom/movement-basis preservation, and obstruction while aiming. The standalone mode-state tests cover default mode, deterministic interpolation, interruption, idempotence, invalid inputs, and delta-time boundaries.
+- Commits: `d47a644` (controller integration), `7b17427` (Follow compatibility correction), `526827b` (apply active mode to camera construction), `e8bccb4` (rustfmt correction).
+- CI runs on the preceding integration heads failed only at the formatting gate; the latest formatting correction is committed at `e8bccb4`, and its CI result must be checked before local validation.
+- User-local validation and physical-GPU review have not yet been reported. Do not mark Phase 8.3 accepted until CI, all five local gates, and the Follow/Aim visual checklist pass.
+
 Phase 8.3 remains in progress until automated, user-local, and physical-GPU acceptance are recorded.
 
 
