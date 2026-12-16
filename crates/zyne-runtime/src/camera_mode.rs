@@ -31,13 +31,13 @@ impl CameraModeParameters {
         }
     }
 
-    /// Conservative over-the-shoulder aim framing.
+    /// Closer over-the-shoulder framing with a tighter field of view.
     #[must_use]
     pub const fn aim_default() -> Self {
         Self {
-            shoulder_offset: [0.6, 0.0],
-            distance_multiplier: 0.85,
-            vertical_fov_radians: 48.0_f32.to_radians(),
+            shoulder_offset: [0.78, 0.08],
+            distance_multiplier: 0.68,
+            vertical_fov_radians: 42.0_f32.to_radians(),
         }
     }
 
@@ -304,6 +304,18 @@ mod tests {
         assert_eq!(state.target_mode(), ThirdPersonCameraMode::Follow);
         assert!(!state.is_transitioning());
         assert_eq!(state.parameters(), CameraModeParameters::follow_default());
+    }
+
+    #[test]
+    fn aim_default_uses_tighter_over_the_shoulder_framing() {
+        let follow = CameraModeParameters::follow_default();
+        let aim = CameraModeParameters::aim_default();
+
+        assert!(aim.distance_multiplier < 0.75);
+        assert!(aim.distance_multiplier < follow.distance_multiplier);
+        assert!(aim.vertical_fov_radians < follow.vertical_fov_radians);
+        assert!(aim.shoulder_offset[0] > 0.7);
+        assert!(aim.shoulder_offset[1] > 0.0);
     }
 
     #[test]
