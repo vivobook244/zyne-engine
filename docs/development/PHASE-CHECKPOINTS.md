@@ -739,3 +739,5 @@ Phase 8 scope is agreed, but **implementation has not started**. The immediate n
 - Added initial unit tests covering default shoulder, invalid yaw limits, shoulder selection, Aim as a local behavior, and follow updates.
 - Commits: `7fe4ec7` controller implementation; `95812d5` runtime facade exports.
 - **Validation pending:** no claim is made yet for rustfmt, strict Clippy, workspace tests/check, or visual acceptance. Next: run the user's full local validation sequence, fix any failures, then integrate the controller into the controllable-character showcase for visual testing.
+
+- CI formatting follow-up: the initial run exposed rustfmt differences in the new controller and runtime facade exports. Both were corrected in subsequent commits (`55f1462`, `1c16f4e`); public API documentation was then expanded in `5a3f377`. The post-correction CI run is pending; no test or Clippy success is claimed yet.
