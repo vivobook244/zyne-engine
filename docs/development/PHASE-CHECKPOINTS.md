@@ -707,3 +707,13 @@ Phase 8 scope is agreed, but **implementation has not started**. The immediate n
 
 
 - Follow-up formatting-only correction: `c92278bfd95f4ada7d52d76b3de5fb3f459963e3`. CI #1450 caught one rustfmt line-wrap mismatch in the new test; this was corrected without changing behavior. CI #1453 is running against the corrected code head.
+
+
+## Phase 8.3 — Follow/Aim visual acceptance (2026-12-16)
+
+- User-confirmed physical-GPU review: **5/5 target checks passed**.
+- Confirmed: Aim character yaw follows horizontal camera direction even while stationary; the camera maintains fixed over-the-shoulder composition while turning; pitch affects view only and leaves the character upright; WASD strafes relative to camera while preserving aim-facing; switching back to Follow is smooth. The user also confirmed the planned obstruction test passed.
+- User-local validation at pulled head `c309059`: `cargo fmt --all -- --check`, strict locked workspace Clippy, locked workspace tests (**492 passed, 0 failed, 3 ignored**), locked workspace check, and `git diff --check` all passed.
+- **Phase 8.3 Follow/Aim foundation ACCEPTED.**
+- Scope boundary: this acceptance covers the implemented Follow/Aim foundation only. The separately approved First Person, Third Person Free, and Third Person Fixed Over-the-Shoulder perspective controllers remain future work.
+- Detailed evidence: [Phase 8.3 Camera Modes & Aim tracker](development/PHASE-8-3-CAMERA-MODES-AIM.md).
