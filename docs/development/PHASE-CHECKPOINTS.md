@@ -717,3 +717,14 @@ Phase 8 scope is agreed, but **implementation has not started**. The immediate n
 - **Phase 8.3 Follow/Aim foundation ACCEPTED.**
 - Scope boundary: this acceptance covers the implemented Follow/Aim foundation only. The separately approved First Person, Third Person Free, and Third Person Fixed Over-the-Shoulder perspective controllers remain future work.
 - Detailed evidence: [Phase 8.3 Camera Modes & Aim tracker](development/PHASE-8-3-CAMERA-MODES-AIM.md).
+
+
+## Phase 8.3 — Three-perspective implementation source audit (2026-12-16)
+
+- Audited the runtime facade, ThirdPersonCameraController, CameraModeState, and the controllable-character showcase on main.
+- **Third Person Free is already implemented by the existing ThirdPersonCameraController.** It provides free yaw orbit, bounded pitch, zoom limits, smoothed follow, swept-AABB obstruction with safe orbit recovery, viewport aspect-ratio support, and camera-relative movement basis.
+- OrbitCameraController is a separate scene-inspection controller; it is not the gameplay Third Person Free path.
+- Decision: preserve ThirdPersonCameraController and its legacy APIs; do not create a duplicate Free controller, alias, or wrapper. Keep Follow/Aim as behavior/framing state rather than treating Aim as a perspective.
+- Architecture decision updated in PHASE-8-3-CAMERA-PERSPECTIVES-DESIGN.md.
+- **Next implementation slice: dedicated Third Person Fixed Over-the-Shoulder controller** with constrained mouse look, persistent shoulder composition, left/right shoulder switching, and safe obstruction handling.
+- This is a source audit/design checkpoint only. No new camera controller code or new CI/local validation is claimed by this update.
