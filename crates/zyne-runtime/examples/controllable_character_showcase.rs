@@ -105,12 +105,12 @@ impl ControllableCharacterShowcase {
                 self.first_person_camera.movement_right(),
             )
         } else if self.use_over_shoulder_camera {
-            // Follow uses the character-local frame; Aim uses the world-space
-            // camera aim frame. Aim rotation is compensated to avoid feedback.
+            // Both OTS Follow and Aim use the camera's horizontal heading.
+            // Follow turns the character toward movement; Aim keeps the body
+            // aligned with the camera's aim direction.
             ots_movement_basis(
                 self.facing_yaw,
                 self.over_shoulder_camera.yaw_offset(),
-                self.over_shoulder_camera.mode_state().target_mode() == ThirdPersonCameraMode::Aim,
             )
         } else {
             (self.camera.movement_forward(), self.camera.movement_right())
@@ -127,10 +127,6 @@ impl ControllableCharacterShowcase {
         } else {
             self.camera.mode_state().target_mode() == ThirdPersonCameraMode::Aim
         };
-        // In Follow mode A/D are true strafing inputs and never rotate the body.
-        if self.use_over_shoulder_camera && !aim_mode {
-            return Ok(());
-        }
         let previous_yaw = self.facing_yaw;
         let direction = if self.use_first_person_camera {
             Some(self.first_person_camera.movement_forward())
@@ -868,13 +864,12 @@ fn normalize_clip_name(name: &str) -> String {
         .collect()
 }
 
-/// Builds an OTS movement frame without a Follow-mode camera feedback loop.
+/// Builds the horizontal movement basis from the OTS camera heading.
 fn ots_movement_basis(
     character_yaw: f32,
     camera_yaw_offset: f32,
-    aim_active: bool,
 ) -> ([f32; 3], [f32; 3]) {
-    let yaw = character_yaw + if aim_active { camera_yaw_offset } else { 0.0 };
+    let yaw = character_yaw + camera_yaw_offset;
     // Camera-right is opposite the character's local-right axis because
     // the camera looks toward the character from behind.
     ([yaw.sin(), 0.0, yaw.cos()], [-yaw.cos(), 0.0, yaw.sin()])
@@ -941,17 +936,18 @@ mod facing_tests {
     use zyne_core::InputState;
 
     #[test]
-    fn ots_follow_movement_uses_character_heading_not_camera_orbit() {
-        let (forward, right) = ots_movement_basis(0.0, 0.8, false);
-        assert!(forward[0].abs() < 1.0e-6);
-        assert!((forward[2] - 1.0).abs() < 1.0e-6);
-        assert!((right[0] + 1.0).abs() < 1.0e-6);
-        assert!(right[2].abs() < 1.0e-6);
+    fn ots_follow_movement_uses_camera_heading_including_orbit() {
+        let yaw: f32 = 0.8;
+        let (forward, right) = ots_movement_basis(0.0, yaw);
+        assert!((forward[0] - yaw.sin()).abs() < 1.0e-6);
+        assert!((forward[2] - yaw.cos()).abs() < 1.0e-6);
+        assert!((right[0] + yaw.cos()).abs() < 1.0e-6);
+        assert!((right[2] - yaw.sin()).abs() < 1.0e-6);
     }
 
     #[test]
     fn ots_aim_movement_uses_camera_aim_heading() {
-        let (forward, right) = ots_movement_basis(0.0, std::f32::consts::FRAC_PI_2, true);
+        let (forward, right) = ots_movement_basis(0.0, std::f32::consts::FRAC_PI_2);
         assert!((forward[0] - 1.0).abs() < 1.0e-6);
         assert!(forward[2].abs() < 1.0e-6);
         assert!(right[0].abs() < 1.0e-6);
