@@ -275,7 +275,7 @@ impl Engine for ControllableCharacterShowcase {
             match self.over_shoulder_camera.update_with_obstruction(
                 input,
                 target,
-                0.0,
+                self.facing_yaw,
                 delta_seconds,
                 &self.scene,
                 self.character_entity,
@@ -328,7 +328,7 @@ impl Engine for ControllableCharacterShowcase {
                 .ok()
         } else if self.use_over_shoulder_camera {
             self.over_shoulder_camera
-                .camera_with_aspect_ratio(0.0, aspect_ratio)
+                .camera_with_aspect_ratio(self.facing_yaw, aspect_ratio)
                 .ok()
         } else {
             self.camera.camera_at_follow_target(aspect_ratio).ok()
