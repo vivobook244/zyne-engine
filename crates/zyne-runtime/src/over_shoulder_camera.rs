@@ -565,7 +565,6 @@ impl OverShoulderCameraController {
     }
 }
 
-
 /// Selects the requested orbit when clear, otherwise the nearby orbit with
 /// the greatest safe boom length and the smallest angular deviation.
 fn find_safe_orbit(
@@ -595,8 +594,8 @@ fn find_safe_orbit(
     ];
     let mut best: Option<(f32, f32)> = None;
     for offset in candidate_offsets {
-        let candidate_offset = (requested_yaw_offset + offset)
-            .clamp(-config.max_yaw_offset, config.max_yaw_offset);
+        let candidate_offset =
+            (requested_yaw_offset + offset).clamp(-config.max_yaw_offset, config.max_yaw_offset);
         let safe_distance = swept_safe_distance(
             scene,
             look,
@@ -617,8 +616,7 @@ fn find_safe_orbit(
             None => true,
             Some((best_distance, best_cost)) => {
                 safe_distance > best_distance + 1.0e-4
-                    || ((safe_distance - best_distance).abs() <= 1.0e-4
-                        && angular_cost < best_cost)
+                    || ((safe_distance - best_distance).abs() <= 1.0e-4 && angular_cost < best_cost)
             }
         };
         if replace {
