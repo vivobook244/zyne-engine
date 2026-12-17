@@ -144,8 +144,7 @@ impl ControllableCharacterShowcase {
         } else {
             CHARACTER_TURN_RESPONSE
         };
-        self.facing_yaw =
-            smooth_angle(self.facing_yaw, target_yaw, delta_seconds, turn_response);
+        self.facing_yaw = smooth_angle(self.facing_yaw, target_yaw, delta_seconds, turn_response);
         if self.use_over_shoulder_camera && aim_mode {
             // Keep the camera's world-space aim stable while the character turns.
             let character_turn = self.facing_yaw - previous_yaw;
@@ -935,8 +934,8 @@ fn smooth_angle(current: f32, target: f32, delta_seconds: f32, response: f32) ->
 #[cfg(test)]
 mod facing_tests {
     use super::{
-        character_facing_direction, ots_movement_basis, smooth_angle, CHARACTER_TURN_RESPONSE,
-        OTS_CHARACTER_TURN_RESPONSE,
+        CHARACTER_TURN_RESPONSE, OTS_CHARACTER_TURN_RESPONSE, character_facing_direction,
+        ots_movement_basis, smooth_angle,
     };
     use zyne_core::InputState;
 
@@ -1014,7 +1013,10 @@ mod facing_tests {
     #[test]
     fn character_turning_does_not_change_without_elapsed_time() {
         let current = 0.75;
-        assert_eq!(smooth_angle(current, -2.0, 0.0, CHARACTER_TURN_RESPONSE), current);
+        assert_eq!(
+            smooth_angle(current, -2.0, 0.0, CHARACTER_TURN_RESPONSE),
+            current
+        );
     }
 }
 
