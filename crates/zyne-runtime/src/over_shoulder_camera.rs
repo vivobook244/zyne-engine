@@ -160,6 +160,7 @@ pub struct OverShoulderCameraController {
     aspect_ratio: f32,
     target: [f32; 3],
     yaw_offset: f32,
+    resolved_yaw_offset: f32,
     pitch: f32,
     distance: f32,
     shoulder: CameraShoulder,
@@ -196,6 +197,7 @@ impl OverShoulderCameraController {
             aspect_ratio,
             target,
             yaw_offset: 0.0,
+            resolved_yaw_offset: 0.0,
             pitch: config.initial_pitch,
             distance: config.distance,
             shoulder: CameraShoulder::Right,
@@ -272,6 +274,7 @@ impl OverShoulderCameraController {
         self.mode = next_mode;
         self.shoulder_sign = next_shoulder_sign;
         self.resolved_distance = requested;
+        self.resolved_yaw_offset = yaw;
         Ok(camera)
     }
 
@@ -290,10 +293,16 @@ impl OverShoulderCameraController {
         scene: &Scene,
         entity: SceneEntityId,
     ) -> Result<Camera3d, OverShoulderCameraError> {
+        let previous_distance = self.resolved_distance;
+        let previous_yaw_offset = self.resolved_yaw_offset;
         let _ = self.update(input, target, character_yaw, delta)?;
+        self.resolved_distance = previous_distance;
+        self.resolved_yaw_offset = previous_yaw_offset;
         validate_obstruction(self.obstruction)?;
+
         let params = self.mode.parameters();
-        let yaw = camera_yaw(character_yaw, self.yaw_offset);
+        let requested_distance = (self.distance * params.distance_multiplier)
+            .clamp(self.config.min_distance, self.config.max_distance);
         let shoulder_right = character_right(character_yaw);
         let look = [
             self.target[0]
@@ -307,36 +316,89 @@ impl OverShoulderCameraController {
                 + self.config.target_offset[2]
                 + shoulder_right[2] * self.shoulder_sign * self.config.shoulder_offset,
         ];
-        let h = self.resolved_distance * self.pitch.cos();
-        let displacement = [
-            h * yaw.sin(),
-            self.resolved_distance * self.pitch.sin(),
-            h * yaw.cos(),
+
+        // Prefer the requested shoulder orbit. If blocked, search nearby safe
+        // angles and select the one that preserves the greatest boom length.
+        let candidate_offsets = [
+            0.0_f32, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4, 1.55, -1.55,
+            std::f32::consts::PI,
         ];
-        let query = SweptAabbQuery::new(
-            look,
-            self.obstruction.half_extents,
-            displacement,
-            self.obstruction.collision_filter,
-        )
-        .ignoring(entity);
-        let hit = sweep_aabb(scene, query)?;
-        let safe = hit.map_or(self.resolved_distance, |h| {
-            self.resolved_distance * h.fraction() - self.obstruction.safety_margin
-        });
-        if !safe.is_finite() || safe < self.config.min_distance {
-            return Err(OverShoulderCameraError::NoValidCameraPlacement);
+        let mut best: Option<(f32, f32)> = None;
+        for offset in candidate_offsets {
+            let candidate_offset = (self.yaw_offset + offset)
+                .clamp(-self.config.max_yaw_offset, self.config.max_yaw_offset);
+            let safe_distance = swept_safe_distance(
+                scene,
+                look,
+                camera_yaw(character_yaw, candidate_offset),
+                self.pitch,
+                requested_distance,
+                self.obstruction,
+                entity,
+            )?;
+            if offset == 0.0 && safe_distance >= requested_distance - 1.0e-4 {
+                best = Some((requested_distance, self.yaw_offset));
+                break;
+            }
+            if safe_distance < self.config.min_distance {
+                continue;
+            }
+            let angular_cost = (candidate_offset - self.yaw_offset).abs();
+            let replace = match best {
+                None => true,
+                Some((best_distance, best_cost)) => {
+                    safe_distance > best_distance + 1.0e-4
+                        || ((safe_distance - best_distance).abs() <= 1.0e-4
+                            && angular_cost < best_cost)
+                }
+            };
+            if replace {
+                best = Some((safe_distance, candidate_offset));
+            }
         }
-        if safe < self.resolved_distance {
-            self.resolved_distance = safe;
+
+        let Some((mut safe_distance, selected_offset)) = best else {
+            // Keep the last committed safe camera placement until a valid
+            // location becomes available; do not invent a position inside geometry.
+            return Err(OverShoulderCameraError::NoValidCameraPlacement);
+        };
+
+        // Move the orbit only when the intermediate path is also clear.
+        let yaw_delta = shortest_angle_delta(self.resolved_yaw_offset, selected_offset);
+        if yaw_delta.abs() > 1.0e-4 {
+            let intermediate_offset = self.resolved_yaw_offset
+                + yaw_delta * alpha(self.obstruction.recovery_response, delta);
+            let intermediate_safe = swept_safe_distance(
+                scene,
+                look,
+                camera_yaw(character_yaw, intermediate_offset),
+                self.pitch,
+                requested_distance,
+                self.obstruction,
+                entity,
+            )?;
+            if intermediate_safe >= self.config.min_distance {
+                self.resolved_yaw_offset = intermediate_offset;
+                safe_distance = intermediate_safe;
+            }
+        } else {
+            self.resolved_yaw_offset = selected_offset;
+        }
+
+        // Retract immediately when required to avoid clipping. Recover outward
+        // gradually after clearance returns, so the camera never snaps back.
+        if safe_distance < self.resolved_distance {
+            self.resolved_distance = safe_distance;
         } else {
             self.resolved_distance +=
-                (safe - self.resolved_distance) * alpha(self.obstruction.recovery_response, delta);
+                (safe_distance - self.resolved_distance)
+                    * alpha(self.obstruction.recovery_response, delta);
         }
+
         self.build_camera_at(
             self.target,
             character_yaw,
-            self.yaw_offset,
+            self.resolved_yaw_offset,
             self.resolved_distance,
             self.shoulder_sign,
             params,
@@ -357,7 +419,7 @@ impl OverShoulderCameraController {
     ) -> Result<Camera3d, OverShoulderCameraError> {
         validate_frame(self.target, character_yaw, aspect_ratio, 0.0)?;
         let mode = self.mode.parameters();
-        let yaw = camera_yaw(character_yaw, self.yaw_offset);
+        let yaw = camera_yaw(character_yaw, self.resolved_yaw_offset);
         let shoulder_right = character_right(character_yaw);
         let look = [
             self.target[0]
@@ -518,6 +580,41 @@ impl OverShoulderCameraController {
             self.config.far,
         )?)
     }
+}
+
+
+/// Returns the collision-safe distance along a camera boom.
+fn swept_safe_distance(
+    scene: &Scene,
+    look: [f32; 3],
+    yaw: f32,
+    pitch: f32,
+    requested_distance: f32,
+    options: ThirdPersonObstructionOptions,
+    followed_entity: SceneEntityId,
+) -> Result<f32, OverShoulderCameraError> {
+    let horizontal = requested_distance * pitch.cos();
+    let displacement = [
+        horizontal * yaw.sin(),
+        requested_distance * pitch.sin(),
+        horizontal * yaw.cos(),
+    ];
+    let query = SweptAabbQuery::new(
+        look,
+        options.half_extents,
+        displacement,
+        options.collision_filter,
+    )
+    .ignoring(followed_entity);
+    let hit = sweep_aabb(scene, query)?;
+    Ok(hit.map_or(requested_distance, |hit| {
+        requested_distance * hit.fraction() - options.safety_margin
+    }))
+}
+
+fn shortest_angle_delta(current: f32, target: f32) -> f32 {
+    (target - current + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
+        - std::f32::consts::PI
 }
 
 fn validate_config(c: OverShoulderCameraConfig) -> Result<(), OverShoulderCameraError> {
