@@ -880,7 +880,9 @@ fn ots_movement_basis(
         } else {
             0.0
         };
-    ([yaw.sin(), 0.0, yaw.cos()], [yaw.cos(), 0.0, -yaw.sin()])
+    // Camera-right is opposite the character's local-right axis because
+    // the camera looks toward the character from behind.
+    ([yaw.sin(), 0.0, yaw.cos()], [-yaw.cos(), 0.0, yaw.sin()])
 }
 
 fn character_facing_direction(
@@ -948,7 +950,7 @@ mod facing_tests {
         let (forward, right) = ots_movement_basis(0.0, 0.8, false);
         assert!(forward[0].abs() < 1.0e-6);
         assert!((forward[2] - 1.0).abs() < 1.0e-6);
-        assert!((right[0] - 1.0).abs() < 1.0e-6);
+        assert!((right[0] + 1.0).abs() < 1.0e-6);
         assert!(right[2].abs() < 1.0e-6);
     }
 
@@ -958,7 +960,7 @@ mod facing_tests {
         assert!((forward[0] - 1.0).abs() < 1.0e-6);
         assert!(forward[2].abs() < 1.0e-6);
         assert!(right[0].abs() < 1.0e-6);
-        assert!((right[2] + 1.0).abs() < 1.0e-6);
+        assert!((right[2] - 1.0).abs() < 1.0e-6);
     }
 
     #[test]
