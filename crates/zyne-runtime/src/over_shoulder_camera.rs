@@ -317,56 +317,17 @@ impl OverShoulderCameraController {
                 + shoulder_right[2] * self.shoulder_sign * self.config.shoulder_offset,
         ];
 
-        // Prefer the requested shoulder orbit. If blocked, search nearby safe
-        // angles and select the one that preserves the greatest boom length.
-        let candidate_offsets = [
-            0.0_f32,
-            0.35,
-            -0.35,
-            0.7,
-            -0.7,
-            1.05,
-            -1.05,
-            1.4,
-            -1.4,
-            1.55,
-            -1.55,
-            std::f32::consts::PI,
-        ];
-        let mut best: Option<(f32, f32)> = None;
-        for offset in candidate_offsets {
-            let candidate_offset = (self.yaw_offset + offset)
-                .clamp(-self.config.max_yaw_offset, self.config.max_yaw_offset);
-            let safe_distance = swept_safe_distance(
-                scene,
-                look,
-                camera_yaw(character_yaw, candidate_offset),
-                self.pitch,
-                requested_distance,
-                self.obstruction,
-                entity,
-            )?;
-            if offset == 0.0 && safe_distance >= requested_distance - 1.0e-4 {
-                best = Some((requested_distance, self.yaw_offset));
-                break;
-            }
-            if safe_distance < self.config.min_distance {
-                continue;
-            }
-            let angular_cost = (candidate_offset - self.yaw_offset).abs();
-            let replace = match best {
-                None => true,
-                Some((best_distance, best_cost)) => {
-                    safe_distance > best_distance + 1.0e-4
-                        || ((safe_distance - best_distance).abs() <= 1.0e-4
-                            && angular_cost < best_cost)
-                }
-            };
-            if replace {
-                best = Some((safe_distance, candidate_offset));
-            }
-        }
-
+        let best = find_safe_orbit(
+            scene,
+            look,
+            character_yaw,
+            self.yaw_offset,
+            self.pitch,
+            requested_distance,
+            self.config,
+            self.obstruction,
+            entity,
+        )?;
         let Some((mut safe_distance, selected_offset)) = best else {
             // Keep the last committed safe camera placement until a valid
             // location becomes available; do not invent a position inside geometry.
@@ -602,6 +563,69 @@ impl OverShoulderCameraController {
             self.config.far,
         )?)
     }
+}
+
+
+/// Selects the requested orbit when clear, otherwise the nearby orbit with
+/// the greatest safe boom length and the smallest angular deviation.
+fn find_safe_orbit(
+    scene: &Scene,
+    look: [f32; 3],
+    character_yaw: f32,
+    requested_yaw_offset: f32,
+    pitch: f32,
+    requested_distance: f32,
+    config: OverShoulderCameraConfig,
+    obstruction: ThirdPersonObstructionOptions,
+    followed_entity: SceneEntityId,
+) -> Result<Option<(f32, f32)>, OverShoulderCameraError> {
+    let candidate_offsets = [
+        0.0_f32,
+        0.35,
+        -0.35,
+        0.7,
+        -0.7,
+        1.05,
+        -1.05,
+        1.4,
+        -1.4,
+        1.55,
+        -1.55,
+        std::f32::consts::PI,
+    ];
+    let mut best: Option<(f32, f32)> = None;
+    for offset in candidate_offsets {
+        let candidate_offset = (requested_yaw_offset + offset)
+            .clamp(-config.max_yaw_offset, config.max_yaw_offset);
+        let safe_distance = swept_safe_distance(
+            scene,
+            look,
+            camera_yaw(character_yaw, candidate_offset),
+            pitch,
+            requested_distance,
+            obstruction,
+            followed_entity,
+        )?;
+        if offset == 0.0 && safe_distance >= requested_distance - 1.0e-4 {
+            return Ok(Some((requested_distance, requested_yaw_offset)));
+        }
+        if safe_distance < config.min_distance {
+            continue;
+        }
+        let angular_cost = (candidate_offset - requested_yaw_offset).abs();
+        let replace = match best {
+            None => true,
+            Some((best_distance, best_cost)) => {
+                safe_distance > best_distance + 1.0e-4
+                    || ((safe_distance - best_distance).abs() <= 1.0e-4
+                        && angular_cost < best_cost)
+            }
+        };
+        if replace {
+            best = Some((safe_distance, candidate_offset));
+        }
+    }
+    Ok(best)
 }
 
 /// Returns the collision-safe distance along a camera boom.
