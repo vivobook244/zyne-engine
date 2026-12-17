@@ -320,7 +320,17 @@ impl OverShoulderCameraController {
         // Prefer the requested shoulder orbit. If blocked, search nearby safe
         // angles and select the one that preserves the greatest boom length.
         let candidate_offsets = [
-            0.0_f32, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4, 1.55, -1.55,
+            0.0_f32,
+            0.35,
+            -0.35,
+            0.7,
+            -0.7,
+            1.05,
+            -1.05,
+            1.4,
+            -1.4,
+            1.55,
+            -1.55,
             std::f32::consts::PI,
         ];
         let mut best: Option<(f32, f32)> = None;
@@ -380,6 +390,19 @@ impl OverShoulderCameraController {
             if intermediate_safe >= self.config.min_distance {
                 self.resolved_yaw_offset = intermediate_offset;
                 safe_distance = intermediate_safe;
+            } else {
+                safe_distance = swept_safe_distance(
+                    scene,
+                    look,
+                    camera_yaw(character_yaw, self.resolved_yaw_offset),
+                    self.pitch,
+                    requested_distance,
+                    self.obstruction,
+                    entity,
+                )?;
+                if safe_distance < self.config.min_distance {
+                    return Err(OverShoulderCameraError::NoValidCameraPlacement);
+                }
             }
         } else {
             self.resolved_yaw_offset = selected_offset;
@@ -390,9 +413,8 @@ impl OverShoulderCameraController {
         if safe_distance < self.resolved_distance {
             self.resolved_distance = safe_distance;
         } else {
-            self.resolved_distance +=
-                (safe_distance - self.resolved_distance)
-                    * alpha(self.obstruction.recovery_response, delta);
+            self.resolved_distance += (safe_distance - self.resolved_distance)
+                * alpha(self.obstruction.recovery_response, delta);
         }
 
         self.build_camera_at(
@@ -582,7 +604,6 @@ impl OverShoulderCameraController {
     }
 }
 
-
 /// Returns the collision-safe distance along a camera boom.
 fn swept_safe_distance(
     scene: &Scene,
@@ -723,6 +744,8 @@ mod tests {
     use super::{CameraShoulder, OverShoulderCameraConfig, OverShoulderCameraController};
     use crate::camera_mode::ThirdPersonCameraMode;
     use zyne_core::InputState;
+    use zyne_math::{Aabb3, Transform3d};
+    use zyne_scene::{Collider3d, ColliderKind, Scene};
     #[test]
     fn default_is_right_shoulder() {
         let c = OverShoulderCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
@@ -827,5 +850,50 @@ mod tests {
                 .is_ok()
         );
         assert!(c.yaw_offset().abs() <= OverShoulderCameraConfig::default().max_yaw_offset);
+    }
+
+    #[test]
+    fn obstruction_retracts_camera_and_recovers_smoothly() {
+        let mut camera = OverShoulderCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
+        let mut scene = Scene::new("OTS camera recovery").unwrap();
+        let followed = scene
+            .spawn_entity("Character", Transform3d::identity())
+            .unwrap();
+        let wall = scene
+            .spawn_entity(
+                "Wall",
+                Transform3d::new([0.0, 1.4, -1.8], [0.0, 0.0, 0.0, 1.0], [1.0; 3]).unwrap(),
+            )
+            .unwrap();
+        scene.set_entity_collider(
+            wall,
+            Some(Collider3d::new(
+                Aabb3::new([-2.0, -2.0, -0.1], [2.0, 2.0, 0.1]).unwrap(),
+                ColliderKind::Solid,
+            )),
+        );
+
+        let input = InputState::new();
+        let camera_view = camera
+            .update_with_obstruction(&input, [0.0; 3], 0.0, 1.0 / 60.0, &scene, followed)
+            .unwrap();
+        let obstructed_distance = camera.resolved_distance;
+        assert!(obstructed_distance < camera.distance());
+        assert!(camera_view.position()[2] > -camera.distance());
+
+        scene.set_entity_collider(wall, None);
+        camera
+            .update_with_obstruction(&input, [0.0; 3], 0.0, 1.0 / 60.0, &scene, followed)
+            .unwrap();
+        let first_recovery_distance = camera.resolved_distance;
+        assert!(first_recovery_distance > obstructed_distance);
+        assert!(first_recovery_distance < camera.distance());
+
+        for _ in 0..120 {
+            camera
+                .update_with_obstruction(&input, [0.0; 3], 0.0, 1.0 / 60.0, &scene, followed)
+                .unwrap();
+        }
+        assert!((camera.resolved_distance - camera.distance()).abs() < 1.0e-3);
     }
 }
