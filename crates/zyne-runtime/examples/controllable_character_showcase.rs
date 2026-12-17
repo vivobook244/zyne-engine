@@ -108,10 +108,7 @@ impl ControllableCharacterShowcase {
             // Both OTS Follow and Aim use the camera's horizontal heading.
             // Follow turns the character toward movement; Aim keeps the body
             // aligned with the camera's aim direction.
-            ots_movement_basis(
-                self.facing_yaw,
-                self.over_shoulder_camera.yaw_offset(),
-            )
+            ots_movement_basis(self.facing_yaw, self.over_shoulder_camera.yaw_offset())
         } else {
             (self.camera.movement_forward(), self.camera.movement_right())
         }
@@ -865,10 +862,7 @@ fn normalize_clip_name(name: &str) -> String {
 }
 
 /// Builds the horizontal movement basis from the OTS camera heading.
-fn ots_movement_basis(
-    character_yaw: f32,
-    camera_yaw_offset: f32,
-) -> ([f32; 3], [f32; 3]) {
+fn ots_movement_basis(character_yaw: f32, camera_yaw_offset: f32) -> ([f32; 3], [f32; 3]) {
     let yaw = character_yaw + camera_yaw_offset;
     // Camera-right is opposite the character's local-right axis because
     // the camera looks toward the character from behind.
