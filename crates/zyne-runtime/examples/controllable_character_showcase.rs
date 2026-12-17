@@ -874,12 +874,7 @@ fn ots_movement_basis(
     camera_yaw_offset: f32,
     aim_active: bool,
 ) -> ([f32; 3], [f32; 3]) {
-    let yaw = character_yaw
-        + if aim_active {
-            camera_yaw_offset
-        } else {
-            0.0
-        };
+    let yaw = character_yaw + if aim_active { camera_yaw_offset } else { 0.0 };
     // Camera-right is opposite the character's local-right axis because
     // the camera looks toward the character from behind.
     ([yaw.sin(), 0.0, yaw.cos()], [-yaw.cos(), 0.0, yaw.sin()])
