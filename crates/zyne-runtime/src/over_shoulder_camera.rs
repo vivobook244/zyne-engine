@@ -698,6 +698,23 @@ mod tests {
         assert_eq!(c.mode_state().target_mode(), ThirdPersonCameraMode::Aim);
     }
     #[test]
+    fn offset_yaw_applies_adjustments_within_configured_limits() {
+        let mut camera = OverShoulderCameraController::new([0.0; 3], 1.0).unwrap();
+        camera.offset_yaw(0.25);
+        assert!((camera.yaw_offset() - 0.25).abs() < 1.0e-6);
+
+        camera.offset_yaw(100.0);
+        assert!(
+            (camera.yaw_offset() - OverShoulderCameraConfig::default().max_yaw_offset).abs()
+                < 1.0e-6
+        );
+
+        let before = camera.yaw_offset();
+        camera.offset_yaw(f32::NAN);
+        assert_eq!(camera.yaw_offset(), before);
+    }
+
+    #[test]
     fn update_follows_target_and_keeps_bounded_yaw() {
         let mut c = OverShoulderCameraController::new([0.0; 3], 1.0).unwrap();
         assert!(
