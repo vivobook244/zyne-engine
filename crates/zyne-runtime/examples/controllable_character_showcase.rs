@@ -105,7 +105,10 @@ impl ControllableCharacterShowcase {
                 self.first_person_camera.movement_right(),
             )
         } else if self.use_over_shoulder_camera {
-            let yaw = self.facing_yaw + self.over_shoulder_camera.yaw_offset();
+            // OTS camera heading is independent from character facing. Feeding
+            // facing_yaw back into this basis makes movement rotate the camera,
+            // which changes the next movement direction and creates a spin loop.
+            let yaw = self.over_shoulder_camera.yaw_offset();
             ([-yaw.sin(), 0.0, -yaw.cos()], [yaw.cos(), 0.0, -yaw.sin()])
         } else {
             (self.camera.movement_forward(), self.camera.movement_right())
@@ -272,7 +275,7 @@ impl Engine for ControllableCharacterShowcase {
             match self.over_shoulder_camera.update_with_obstruction(
                 input,
                 target,
-                self.facing_yaw,
+                0.0,
                 delta_seconds,
                 &self.scene,
                 self.character_entity,
@@ -325,7 +328,7 @@ impl Engine for ControllableCharacterShowcase {
                 .ok()
         } else if self.use_over_shoulder_camera {
             self.over_shoulder_camera
-                .camera_with_aspect_ratio(self.facing_yaw, aspect_ratio)
+                .camera_with_aspect_ratio(0.0, aspect_ratio)
                 .ok()
         } else {
             self.camera.camera_at_follow_target(aspect_ratio).ok()
@@ -757,7 +760,7 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
 
 #[cfg(test)]
 mod tests {
-    use super::update_over_shoulder_input;
+    use super::{ControllableCharacterShowcase, update_over_shoulder_input};
     use zyne_core::{ButtonState, InputEvent, InputState, KeyCode};
     use zyne_runtime::{CameraShoulder, OverShoulderCameraController, ThirdPersonCameraMode};
 
