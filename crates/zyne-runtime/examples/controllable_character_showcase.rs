@@ -139,7 +139,13 @@ impl ControllableCharacterShowcase {
             .entity_transform(self.character_entity)
             .ok_or_else(|| subsystem_error("showcase character transform is missing"))?;
         let target_yaw = direction[0].atan2(direction[2]);
-        self.facing_yaw = smooth_angle(self.facing_yaw, target_yaw, delta_seconds);
+        let turn_response = if self.use_over_shoulder_camera {
+            OTS_CHARACTER_TURN_RESPONSE
+        } else {
+            CHARACTER_TURN_RESPONSE
+        };
+        self.facing_yaw =
+            smooth_angle(self.facing_yaw, target_yaw, delta_seconds, turn_response);
         if self.use_over_shoulder_camera && aim_mode {
             // Keep the camera's world-space aim stable while the character turns.
             let character_turn = self.facing_yaw - previous_yaw;
@@ -915,18 +921,23 @@ fn key_axis(input: &InputState, positive: KeyCode, negative: KeyCode) -> f32 {
 }
 
 const CHARACTER_TURN_RESPONSE: f32 = 12.0;
+const OTS_CHARACTER_TURN_RESPONSE: f32 = 3.5;
 
 /// Smoothly turns toward the requested heading using the shortest angular path.
-fn smooth_angle(current: f32, target: f32, delta_seconds: f32) -> f32 {
+/// A lower response gives OTS Follow/Aim a more deliberate, less twitchy turn.
+fn smooth_angle(current: f32, target: f32, delta_seconds: f32, response: f32) -> f32 {
     let delta = (target - current + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
         - std::f32::consts::PI;
-    let blend = 1.0 - (-CHARACTER_TURN_RESPONSE * delta_seconds).exp();
+    let blend = 1.0 - (-response * delta_seconds).exp();
     current + delta * blend
 }
 
 #[cfg(test)]
 mod facing_tests {
-    use super::{character_facing_direction, ots_movement_basis, smooth_angle};
+    use super::{
+        character_facing_direction, ots_movement_basis, smooth_angle, CHARACTER_TURN_RESPONSE,
+        OTS_CHARACTER_TURN_RESPONSE,
+    };
     use zyne_core::InputState;
 
     #[test]
@@ -970,7 +981,7 @@ mod facing_tests {
     fn character_turning_uses_the_shortest_path_across_angle_wrap() {
         let current = 179.0_f32.to_radians();
         let target = -179.0_f32.to_radians();
-        let next = smooth_angle(current, target, 1.0 / 60.0);
+        let next = smooth_angle(current, target, 1.0 / 60.0, CHARACTER_TURN_RESPONSE);
         let turned = (next - current + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
             - std::f32::consts::PI;
 
@@ -982,16 +993,28 @@ mod facing_tests {
     fn character_turning_smooths_large_direction_changes_without_overshooting() {
         let current = 0.0;
         let target = std::f32::consts::PI;
-        let next = smooth_angle(current, target, 1.0 / 60.0);
+        let next = smooth_angle(current, target, 1.0 / 60.0, CHARACTER_TURN_RESPONSE);
 
         assert!(next > current);
         assert!(next < target);
     }
 
     #[test]
+    fn ots_character_turning_is_deliberately_slower_than_standard_turning() {
+        let current = 0.0;
+        let target = std::f32::consts::PI;
+        let standard = smooth_angle(current, target, 1.0 / 60.0, CHARACTER_TURN_RESPONSE);
+        let ots = smooth_angle(current, target, 1.0 / 60.0, OTS_CHARACTER_TURN_RESPONSE);
+
+        assert!(ots > current);
+        assert!(ots < standard);
+        assert!((ots - current) < 0.1);
+    }
+
+    #[test]
     fn character_turning_does_not_change_without_elapsed_time() {
         let current = 0.75;
-        assert_eq!(smooth_angle(current, -2.0, 0.0), current);
+        assert_eq!(smooth_angle(current, -2.0, 0.0, CHARACTER_TURN_RESPONSE), current);
     }
 }
 
