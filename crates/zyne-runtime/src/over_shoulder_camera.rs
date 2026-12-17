@@ -642,8 +642,7 @@ mod tests {
                 position[1] - target[1],
                 position[2] - target[2],
             ];
-            let rearward_distance = camera_offset[0] * facing[0]
-                + camera_offset[2] * facing[2];
+            let rearward_distance = camera_offset[0] * facing[0] + camera_offset[2] * facing[2];
 
             assert!(
                 rearward_distance < 0.0,
