@@ -760,7 +760,7 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
 
 #[cfg(test)]
 mod tests {
-    use super::{ControllableCharacterShowcase, update_over_shoulder_input};
+    use super::update_over_shoulder_input;
     use zyne_core::{ButtonState, InputEvent, InputState, KeyCode};
     use zyne_runtime::{CameraShoulder, OverShoulderCameraController, ThirdPersonCameraMode};
 
