@@ -105,11 +105,13 @@ impl ControllableCharacterShowcase {
                 self.first_person_camera.movement_right(),
             )
         } else if self.use_over_shoulder_camera {
-            // OTS camera heading is independent from character facing. Feeding
-            // facing_yaw back into this basis makes movement rotate the camera,
-            // which changes the next movement direction and creates a spin loop.
-            let yaw = self.over_shoulder_camera.yaw_offset();
-            ([-yaw.sin(), 0.0, -yaw.cos()], [yaw.cos(), 0.0, -yaw.sin()])
+            // Follow uses the character-local frame; Aim uses the world-space
+            // camera aim frame. Aim rotation is compensated to avoid feedback.
+            ots_movement_basis(
+                self.facing_yaw,
+                self.over_shoulder_camera.yaw_offset(),
+                self.over_shoulder_camera.mode_state().target_mode() == ThirdPersonCameraMode::Aim,
+            )
         } else {
             (self.camera.movement_forward(), self.camera.movement_right())
         }
@@ -125,6 +127,11 @@ impl ControllableCharacterShowcase {
         } else {
             self.camera.mode_state().target_mode() == ThirdPersonCameraMode::Aim
         };
+        // In Follow mode A/D are true strafing inputs and never rotate the body.
+        if self.use_over_shoulder_camera && !aim_mode {
+            return Ok(());
+        }
+        let previous_yaw = self.facing_yaw;
         let direction = if self.use_first_person_camera {
             Some(self.first_person_camera.movement_forward())
         } else {
@@ -140,6 +147,11 @@ impl ControllableCharacterShowcase {
             .ok_or_else(|| subsystem_error("showcase character transform is missing"))?;
         let target_yaw = direction[0].atan2(direction[2]);
         self.facing_yaw = smooth_angle(self.facing_yaw, target_yaw, delta_seconds);
+        if self.use_over_shoulder_camera && aim_mode {
+            // Keep the camera's world-space aim stable while the character turns.
+            let character_turn = self.facing_yaw - previous_yaw;
+            self.over_shoulder_camera.offset_yaw(-character_turn);
+        }
         let half_yaw = self.facing_yaw * 0.5;
         let rotation = [0.0, half_yaw.sin(), 0.0, half_yaw.cos()];
         let rotated = Transform3d::new(transform.translation(), rotation, transform.scale())
@@ -856,6 +868,21 @@ fn normalize_clip_name(name: &str) -> String {
         .collect()
 }
 
+/// Builds an OTS movement frame without a Follow-mode camera feedback loop.
+fn ots_movement_basis(
+    character_yaw: f32,
+    camera_yaw_offset: f32,
+    aim_active: bool,
+) -> ([f32; 3], [f32; 3]) {
+    let yaw = character_yaw
+        + if aim_active {
+            camera_yaw_offset
+        } else {
+            0.0
+        };
+    ([yaw.sin(), 0.0, yaw.cos()], [yaw.cos(), 0.0, -yaw.sin()])
+}
+
 fn character_facing_direction(
     input: &InputState,
     camera_forward: [f32; 3],
@@ -913,8 +940,26 @@ fn smooth_angle(current: f32, target: f32, delta_seconds: f32) -> f32 {
 
 #[cfg(test)]
 mod facing_tests {
-    use super::{character_facing_direction, smooth_angle};
+    use super::{character_facing_direction, ots_movement_basis, smooth_angle};
     use zyne_core::InputState;
+
+    #[test]
+    fn ots_follow_movement_uses_character_heading_not_camera_orbit() {
+        let (forward, right) = ots_movement_basis(0.0, 0.8, false);
+        assert!(forward[0].abs() < 1.0e-6);
+        assert!((forward[2] - 1.0).abs() < 1.0e-6);
+        assert!((right[0] - 1.0).abs() < 1.0e-6);
+        assert!(right[2].abs() < 1.0e-6);
+    }
+
+    #[test]
+    fn ots_aim_movement_uses_camera_aim_heading() {
+        let (forward, right) = ots_movement_basis(0.0, std::f32::consts::FRAC_PI_2, true);
+        assert!((forward[0] - 1.0).abs() < 1.0e-6);
+        assert!(forward[2].abs() < 1.0e-6);
+        assert!(right[0].abs() < 1.0e-6);
+        assert!((right[2] + 1.0).abs() < 1.0e-6);
+    }
 
     #[test]
     fn aim_facing_tracks_camera_direction_without_movement_input() {
