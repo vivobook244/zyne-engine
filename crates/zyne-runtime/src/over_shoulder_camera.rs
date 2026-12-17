@@ -402,6 +402,14 @@ impl OverShoulderCameraController {
         config.follow.vertical_fov_radians = self.config.vertical_fov_radians;
         self.mode.request_mode(mode, config)
     }
+    /// Applies a finite yaw adjustment while keeping the camera offset within its configured bounds.
+    pub fn offset_yaw(&mut self, delta: f32) {
+        if delta.is_finite() {
+            self.yaw_offset = (self.yaw_offset + delta)
+                .clamp(-self.config.max_yaw_offset, self.config.max_yaw_offset);
+        }
+    }
+
     pub fn set_shoulder(&mut self, shoulder: CameraShoulder) {
         self.shoulder = shoulder;
     }
