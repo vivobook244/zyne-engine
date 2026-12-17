@@ -293,19 +293,19 @@ impl OverShoulderCameraController {
         let _ = self.update(input, target, character_yaw, delta)?;
         validate_obstruction(self.obstruction)?;
         let params = self.mode.parameters();
-        let yaw = character_yaw + self.yaw_offset;
-        let right = [yaw.cos(), 0.0, -yaw.sin()];
+        let yaw = camera_yaw(character_yaw, self.yaw_offset);
+        let shoulder_right = character_right(character_yaw);
         let look = [
             self.target[0]
                 + self.config.target_offset[0]
-                + right[0] * self.shoulder_sign * self.config.shoulder_offset,
+                + shoulder_right[0] * self.shoulder_sign * self.config.shoulder_offset,
             self.target[1]
                 + self.config.target_offset[1]
                 + self.config.shoulder_height
                 + params.shoulder_offset[1],
             self.target[2]
                 + self.config.target_offset[2]
-                + right[2] * self.shoulder_sign * self.config.shoulder_offset,
+                + shoulder_right[2] * self.shoulder_sign * self.config.shoulder_offset,
         ];
         let h = self.resolved_distance * self.pitch.cos();
         let displacement = [
@@ -357,19 +357,19 @@ impl OverShoulderCameraController {
     ) -> Result<Camera3d, OverShoulderCameraError> {
         validate_frame(self.target, character_yaw, aspect_ratio, 0.0)?;
         let mode = self.mode.parameters();
-        let yaw = character_yaw + self.yaw_offset;
-        let right = [yaw.cos(), 0.0, -yaw.sin()];
+        let yaw = camera_yaw(character_yaw, self.yaw_offset);
+        let shoulder_right = character_right(character_yaw);
         let look = [
             self.target[0]
                 + self.config.target_offset[0]
-                + right[0] * self.shoulder_sign * self.config.shoulder_offset,
+                + shoulder_right[0] * self.shoulder_sign * self.config.shoulder_offset,
             self.target[1]
                 + self.config.target_offset[1]
                 + self.config.shoulder_height
                 + mode.shoulder_offset[1],
             self.target[2]
                 + self.config.target_offset[2]
-                + right[2] * self.shoulder_sign * self.config.shoulder_offset,
+                + shoulder_right[2] * self.shoulder_sign * self.config.shoulder_offset,
         ];
         let distance = self.resolved_distance;
         let horizontal = distance * self.pitch.cos();
@@ -480,19 +480,19 @@ impl OverShoulderCameraController {
         side: f32,
         mode: CameraModeParameters,
     ) -> Result<Camera3d, OverShoulderCameraError> {
-        let yaw = heading + yaw_offset;
-        let right = [yaw.cos(), 0.0, -yaw.sin()];
+        let yaw = camera_yaw(heading, yaw_offset);
+        let shoulder_right = character_right(heading);
         let look = [
             target[0]
                 + self.config.target_offset[0]
-                + right[0] * side * self.config.shoulder_offset,
+                + shoulder_right[0] * side * self.config.shoulder_offset,
             target[1]
                 + self.config.target_offset[1]
                 + self.config.shoulder_height
                 + mode.shoulder_offset[1],
             target[2]
                 + self.config.target_offset[2]
-                + right[2] * side * self.config.shoulder_offset,
+                + shoulder_right[2] * side * self.config.shoulder_offset,
         ];
         let h = distance * self.pitch.cos();
         let position = [
@@ -599,6 +599,16 @@ fn validate_frame(
     }
     Ok(())
 }
+/// Converts character-facing yaw into the camera's rearward orbit heading.
+fn camera_yaw(character_yaw: f32, yaw_offset: f32) -> f32 {
+    character_yaw + yaw_offset + std::f32::consts::PI
+}
+
+/// Character-local right axis; unlike camera yaw, this does not orbit with mouse look.
+fn character_right(character_yaw: f32) -> [f32; 3] {
+    [character_yaw.cos(), 0.0, -character_yaw.sin()]
+}
+
 fn alpha(response: f32, dt: f32) -> f32 {
     (1.0 - (-response * dt).exp()).clamp(0.0, 1.0)
 }
@@ -613,6 +623,35 @@ mod tests {
         let c = OverShoulderCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
         assert_eq!(c.shoulder(), CameraShoulder::Right);
     }
+    #[test]
+    fn camera_boom_stays_behind_character_for_cardinal_headings() {
+        let c = OverShoulderCameraController::new([0.0; 3], 1.0).unwrap();
+
+        for heading in [
+            0.0,
+            std::f32::consts::FRAC_PI_2,
+            std::f32::consts::PI,
+            -std::f32::consts::FRAC_PI_2,
+        ] {
+            let camera = c.camera_with_aspect_ratio(heading, 1.0).unwrap();
+            let position = camera.position();
+            let target = camera.target();
+            let facing = [heading.sin(), 0.0, heading.cos()];
+            let camera_offset = [
+                position[0] - target[0],
+                position[1] - target[1],
+                position[2] - target[2],
+            ];
+            let rearward_distance = camera_offset[0] * facing[0]
+                + camera_offset[2] * facing[2];
+
+            assert!(
+                rearward_distance < 0.0,
+                "camera must remain behind character at heading {heading}; offset={camera_offset:?}"
+            );
+        }
+    }
+
     #[test]
     fn yaw_limit_must_be_valid() {
         let c = OverShoulderCameraConfig {
