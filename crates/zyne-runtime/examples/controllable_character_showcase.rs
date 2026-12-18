@@ -106,8 +106,9 @@ impl ControllableCharacterShowcase {
             )
         } else if self.use_over_shoulder_camera {
             // Both OTS Follow and Aim use the camera's horizontal heading.
-            // Follow turns the character toward movement; Aim keeps the body
-            // aligned with the camera's aim direction.
+            // Follow turns toward movement except for pure backward input,
+            // which is handled as a backpedal without changing body facing.
+            // Aim keeps the body aligned with the camera's aim direction.
             ots_movement_basis(self.facing_yaw, self.over_shoulder_camera.yaw_offset())
         } else {
             (self.camera.movement_forward(), self.camera.movement_right())
@@ -124,6 +125,16 @@ impl ControllableCharacterShowcase {
         } else {
             self.camera.mode_state().target_mode() == ThirdPersonCameraMode::Aim
         };
+        // In OTS Follow, pressing only S is a backpedal action. Keep the
+        // character's facing stable so the camera-relative movement basis does
+        // not rotate underneath the backward input and create a turning loop.
+        if self.use_over_shoulder_camera
+            && !aim_mode
+            && is_ots_follow_backpedal(input)
+        {
+            return Ok(());
+        }
+
         let previous_yaw = self.facing_yaw;
         let direction = if self.use_first_person_camera {
             Some(self.first_person_camera.movement_forward())
@@ -874,6 +885,13 @@ fn ots_movement_basis(character_yaw: f32, camera_yaw_offset: f32) -> ([f32; 3], 
     ([yaw.sin(), 0.0, yaw.cos()], [-yaw.cos(), 0.0, yaw.sin()])
 }
 
+fn is_ots_follow_backpedal(input: &InputState) -> bool {
+    input.is_key_pressed(KeyCode::S)
+        && !input.is_key_pressed(KeyCode::W)
+        && !input.is_key_pressed(KeyCode::A)
+        && !input.is_key_pressed(KeyCode::D)
+}
+
 fn character_facing_direction(
     input: &InputState,
     camera_forward: [f32; 3],
@@ -935,9 +953,35 @@ fn smooth_angle(current: f32, target: f32, delta_seconds: f32, response: f32) ->
 mod facing_tests {
     use super::{
         CHARACTER_TURN_RESPONSE, OTS_CHARACTER_TURN_RESPONSE, character_facing_direction,
-        ots_movement_basis, smooth_angle,
+        is_ots_follow_backpedal, ots_movement_basis, smooth_angle,
     };
-    use zyne_core::InputState;
+    use zyne_core::{ButtonState, InputEvent, InputState, KeyCode};
+
+    #[test]
+    fn ots_follow_s_only_is_backpedal_without_turning() {
+        let mut input = InputState::new();
+        input.process_event(InputEvent::Key {
+            code: KeyCode::S,
+            state: ButtonState::Pressed,
+            repeat: false,
+        });
+
+        assert!(is_ots_follow_backpedal(&input));
+    }
+
+    #[test]
+    fn ots_follow_diagonal_backward_input_is_not_treated_as_pure_backpedal() {
+        let mut input = InputState::new();
+        for code in [KeyCode::S, KeyCode::A] {
+            input.process_event(InputEvent::Key {
+                code,
+                state: ButtonState::Pressed,
+                repeat: false,
+            });
+        }
+
+        assert!(!is_ots_follow_backpedal(&input));
+    }
 
     #[test]
     fn ots_follow_movement_uses_camera_heading_including_orbit() {
