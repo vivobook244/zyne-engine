@@ -136,8 +136,8 @@ impl ControllableCharacterShowcase {
         let Some(mut turn) = self.quick_turn else {
             return Ok(());
         };
-        turn.elapsed_seconds = (turn.elapsed_seconds + delta_seconds)
-            .min(QUICK_TURN_DURATION_SECONDS);
+        turn.elapsed_seconds =
+            (turn.elapsed_seconds + delta_seconds).min(QUICK_TURN_DURATION_SECONDS);
         let progress = turn.elapsed_seconds / QUICK_TURN_DURATION_SECONDS;
         self.facing_yaw = quick_turn_yaw(turn, progress);
         self.apply_character_yaw()?;
@@ -162,7 +162,10 @@ impl ControllableCharacterShowcase {
         let rotation = [0.0, half_yaw.sin(), 0.0, half_yaw.cos()];
         let rotated = Transform3d::new(transform.translation(), rotation, transform.scale())
             .map_err(subsystem_error)?;
-        if !self.scene.set_entity_transform(self.character_entity, rotated) {
+        if !self
+            .scene
+            .set_entity_transform(self.character_entity, rotated)
+        {
             return Err(subsystem_error("failed to rotate showcase character"));
         }
         Ok(())
@@ -184,10 +187,7 @@ impl ControllableCharacterShowcase {
         // In OTS Follow, pressing only S is a backpedal action. Keep the
         // character's facing stable so the camera-relative movement basis does
         // not rotate underneath the backward input and create a turning loop.
-        if self.use_over_shoulder_camera
-            && !aim_mode
-            && is_ots_follow_backpedal(input)
-        {
+        if self.use_over_shoulder_camera && !aim_mode && is_ots_follow_backpedal(input) {
             return Ok(());
         }
 
@@ -903,14 +903,7 @@ mod tests {
             repeat: false,
         });
 
-        super::start_quick_turn(
-            &input,
-            false,
-            &mut use_ots,
-            &camera,
-            0.75,
-            &mut quick_turn,
-        );
+        super::start_quick_turn(&input, false, &mut use_ots, &camera, 0.75, &mut quick_turn);
 
         let turn = quick_turn.expect("X should start Quick Turn in OTS Follow");
         assert!(!use_ots);
@@ -947,14 +940,7 @@ mod tests {
             repeat: false,
         });
 
-        super::start_quick_turn(
-            &input,
-            false,
-            &mut use_ots,
-            &camera,
-            0.0,
-            &mut quick_turn,
-        );
+        super::start_quick_turn(&input, false, &mut use_ots, &camera, 0.0, &mut quick_turn);
 
         assert!(use_ots);
         assert!(quick_turn.is_none());
