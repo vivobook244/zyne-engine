@@ -217,12 +217,15 @@ impl ControllableCharacterShowcase {
             return Ok(());
         }
 
+        // First Person horizontal view heading owns character facing. Pitch
+        // remains camera-only, so looking up/down never tilts the body.
+        if self.use_first_person_camera {
+            self.facing_yaw = self.first_person_camera.yaw();
+            return self.apply_character_yaw();
+        }
+
         let previous_yaw = self.facing_yaw;
-        let direction = if self.use_first_person_camera {
-            Some(self.first_person_camera.movement_forward())
-        } else {
-            character_facing_direction(input, forward, right, aim_mode)
-        };
+        let direction = character_facing_direction(input, forward, right, aim_mode);
         let Some(direction) = direction else {
             return Ok(());
         };
