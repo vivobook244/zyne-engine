@@ -147,7 +147,8 @@ impl ControllableCharacterShowcase {
                 start_yaw: turn.camera_start_yaw,
                 target_yaw: turn.camera_target_yaw,
                 ..turn
-            },            progress,
+            },
+            progress,
         ));
         self.apply_character_yaw()?;
 
@@ -256,16 +257,12 @@ fn update_camera_perspective_input(
 ) {
     if input.just_key_pressed(KeyCode::V) {
         if *use_first_person_camera {
-            // Preserve the current first-person view when returning to a
-            // third-person perspective.
             let yaw = first_person_camera.yaw();
             *facing_yaw = yaw;
             free_camera.set_yaw(yaw);
             over_shoulder_camera.offset_yaw(-over_shoulder_camera.yaw_offset());
             *use_first_person_camera = false;
         } else {
-            // Enter First Person from the active third-person camera heading,
-            // not from a stale startup/default yaw.
             let yaw = if *use_over_shoulder_camera {
                 *facing_yaw + over_shoulder_camera.yaw_offset()
             } else {
@@ -288,8 +285,6 @@ fn update_camera_perspective_input(
     }
     if input.just_key_pressed(KeyCode::C) {
         if *use_first_person_camera {
-            // C also exits First Person, so transfer its view heading before
-            // activating the requested third-person perspective.
             let yaw = first_person_camera.yaw();
             *facing_yaw = yaw;
             free_camera.set_yaw(yaw);
@@ -327,7 +322,8 @@ fn start_quick_turn(
         || use_first_person_camera
         || !*use_over_shoulder_camera
         || camera.mode_state().target_mode() != ThirdPersonCameraMode::Follow
-        || quick_turn.is_some()    {
+        || quick_turn.is_some()
+    {
         return;
     }
 
@@ -480,7 +476,8 @@ impl Engine for ControllableCharacterShowcase {
                         );
                     }
                     self.camera_placement_blocked = true;
-                }                Err(error) => return Err(subsystem_error(error)),
+                }
+                Err(error) => return Err(subsystem_error(error)),
             }
         }
         self.update_facing(delta_seconds, input)
@@ -629,7 +626,8 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
     let mut material_cache = AssetCache::<BlinnPhongMaterial>::new_material();
     let texture_cache = AssetCache::<zyne_assets::TextureData>::new(ResourceKind::Texture);
 
-    let character_model_id = ResourceId::new();    register_imported_model(
+    let character_model_id = ResourceId::new();
+    register_imported_model(
         &mut asset_registry,
         &mut imported_asset_cache,
         character_model_id,
@@ -778,7 +776,8 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
             obstacle_material_id,
         )?;
         if !scene.set_entity_collider(
-            entity,            Some(Collider3d::new(
+            entity,
+            Some(Collider3d::new(
                 Aabb3::new([-0.5, -0.5, -0.5], [0.5, 0.5, 0.5]).map_err(subsystem_error)?,
                 ColliderKind::Solid,
             )),
@@ -927,7 +926,8 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
         use_over_shoulder_camera: false,
         camera_placement_blocked: false,
         character_entity,
-    })}
+    })
+}
 
 #[cfg(test)]
 mod tests {
@@ -968,21 +968,9 @@ mod tests {
         let mut use_first_person = false;
         let mut use_ots = false;
         let mut input = InputState::new();
-        input.process_event(InputEvent::Key {
-            code: KeyCode::V,
-            state: ButtonState::Pressed,
-            repeat: false,
-        });
+        input.process_event(InputEvent::Key { code: KeyCode::V, state: ButtonState::Pressed, repeat: false });
 
-        super::update_camera_perspective_input(
-            &input,
-            &mut use_first_person,
-            &mut use_ots,
-            &mut facing_yaw,
-            &mut first_person,
-            &mut ots,
-            &mut free,
-        );
+        super::update_camera_perspective_input(&input, &mut use_first_person, &mut use_ots, &mut facing_yaw, &mut first_person, &mut ots, &mut free);
 
         assert!(use_first_person);
         assert!((first_person.yaw() - 0.8).abs() < 1.0e-6);
@@ -991,32 +979,17 @@ mod tests {
 
     #[test]
     fn entering_first_person_inherits_ots_world_heading() {
-        let mut first_person = FirstPersonCameraController::new([0.0; 3], 16.0 / 9.0)
-            .expect("first-person camera should initialize");
-        let mut ots = OverShoulderCameraController::new([0.0; 3], 16.0 / 9.0)
-            .expect("OTS camera should initialize");
+        let mut first_person = FirstPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
+        let mut ots = OverShoulderCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
         ots.offset_yaw(0.35);
-        let mut free = ThirdPersonCameraController::new([0.0; 3], 16.0 / 9.0)
-            .expect("free camera should initialize");
+        let mut free = ThirdPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
         let mut facing_yaw = 1.1;
         let mut use_first_person = false;
         let mut use_ots = true;
         let mut input = InputState::new();
-        input.process_event(InputEvent::Key {
-            code: KeyCode::V,
-            state: ButtonState::Pressed,
-            repeat: false,
-        });
+        input.process_event(InputEvent::Key { code: KeyCode::V, state: ButtonState::Pressed, repeat: false });
 
-        super::update_camera_perspective_input(
-            &input,
-            &mut use_first_person,
-            &mut use_ots,
-            &mut facing_yaw,
-            &mut first_person,
-            &mut ots,
-            &mut free,
-        );
+        super::update_camera_perspective_input(&input, &mut use_first_person, &mut use_ots, &mut facing_yaw, &mut first_person, &mut ots, &mut free);
 
         assert!(use_first_person);
         assert!((first_person.yaw() - 1.45).abs() < 1.0e-6);
@@ -1025,32 +998,17 @@ mod tests {
 
     #[test]
     fn leaving_first_person_transfers_heading_to_free_camera() {
-        let mut first_person = FirstPersonCameraController::new([0.0; 3], 16.0 / 9.0)
-            .expect("first-person camera should initialize");
+        let mut first_person = FirstPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
         first_person.set_yaw(2.2);
-        let mut ots = OverShoulderCameraController::new([0.0; 3], 16.0 / 9.0)
-            .expect("OTS camera should initialize");
-        let mut free = ThirdPersonCameraController::new([0.0; 3], 16.0 / 9.0)
-            .expect("free camera should initialize");
+        let mut ots = OverShoulderCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
+        let mut free = ThirdPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
         let mut facing_yaw = 0.0;
         let mut use_first_person = true;
         let mut use_ots = false;
         let mut input = InputState::new();
-        input.process_event(InputEvent::Key {
-            code: KeyCode::V,
-            state: ButtonState::Pressed,
-            repeat: false,
-        });
+        input.process_event(InputEvent::Key { code: KeyCode::V, state: ButtonState::Pressed, repeat: false });
 
-        super::update_camera_perspective_input(
-            &input,
-            &mut use_first_person,
-            &mut use_ots,
-            &mut facing_yaw,
-            &mut first_person,
-            &mut ots,
-            &mut free,
-        );
+        super::update_camera_perspective_input(&input, &mut use_first_person, &mut use_ots, &mut facing_yaw, &mut first_person, &mut ots, &mut free);
 
         assert!(!use_first_person);
         assert!((free.yaw() - 2.2).abs() < 1.0e-6);
@@ -1059,33 +1017,18 @@ mod tests {
 
     #[test]
     fn c_exits_first_person_and_clears_ots_offset_for_continuous_handoff() {
-        let mut first_person = FirstPersonCameraController::new([0.0; 3], 16.0 / 9.0)
-            .expect("first-person camera should initialize");
+        let mut first_person = FirstPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
         first_person.set_yaw(2.4);
-        let mut ots = OverShoulderCameraController::new([0.0; 3], 16.0 / 9.0)
-            .expect("OTS camera should initialize");
+        let mut ots = OverShoulderCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
         ots.offset_yaw(0.4);
-        let mut free = ThirdPersonCameraController::new([0.0; 3], 16.0 / 9.0)
-            .expect("free camera should initialize");
+        let mut free = ThirdPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
         let mut facing_yaw = 0.0;
         let mut use_first_person = true;
         let mut use_ots = false;
         let mut input = InputState::new();
-        input.process_event(InputEvent::Key {
-            code: KeyCode::C,
-            state: ButtonState::Pressed,
-            repeat: false,
-        });
+        input.process_event(InputEvent::Key { code: KeyCode::C, state: ButtonState::Pressed, repeat: false });
 
-        super::update_camera_perspective_input(
-            &input,
-            &mut use_first_person,
-            &mut use_ots,
-            &mut facing_yaw,
-            &mut first_person,
-            &mut ots,
-            &mut free,
-        );
+        super::update_camera_perspective_input(&input, &mut use_first_person, &mut use_ots, &mut facing_yaw, &mut first_person, &mut ots, &mut free);
 
         assert!(!use_first_person);
         assert!(use_ots);
@@ -1218,7 +1161,8 @@ fn find_clip(asset: &ImportedAsset, accepted_names: &[&str]) -> ZyneResult<usize
         .iter()
         .filter(|animation| {
             animation
-                .name                .as_deref()
+                .name
+                .as_deref()
                 .is_some_and(|name| accepted.contains(&normalize_clip_name(name)))
         })
         .map(|animation| animation.index)
@@ -1367,7 +1311,8 @@ mod facing_tests {
         let (forward, right) = ots_movement_basis(0.0, std::f32::consts::FRAC_PI_2);
         assert!((forward[0] - 1.0).abs() < 1.0e-6);
         assert!(forward[2].abs() < 1.0e-6);
-        assert!(right[0].abs() < 1.0e-6);        assert!((right[2] - 1.0).abs() < 1.0e-6);
+        assert!(right[0].abs() < 1.0e-6);
+        assert!((right[2] - 1.0).abs() < 1.0e-6);
     }
 
     #[test]
@@ -1516,7 +1461,8 @@ fn environment_asset() -> ImportedAsset {
                 children: Vec::new(),
                 local_transform: IDENTITY,
                 mesh_index: Some(1),
-                skin_index: None,            },
+                skin_index: None,
+            },
             ImportedNode {
                 index: 3,
                 name: Some("Obstacle South".to_owned()),
@@ -1651,3 +1597,70 @@ fn register_imported_meshes(
             let id = ResourceId::new();
             let data = imported_primitive_to_mesh_data(primitive).map_err(subsystem_error)?;
             let name = format!("{prefix} mesh {} primitive {}", mesh.index, primitive.index);
+            let source_path = format!(
+                "generated/showcase/{prefix}/mesh_{}_primitive_{}.mesh",
+                mesh.index, primitive.index
+            );
+            register_mesh_data(registry, cache, id, &name, &source_path, data)?;
+            primitive_ids.push(id);
+        }
+        ids_by_mesh.insert(mesh.index, primitive_ids);
+    }
+    Ok(ids_by_mesh)
+}
+
+fn register_mesh_data(
+    registry: &mut AssetRegistry,
+    cache: &mut AssetCache<MeshData>,
+    id: ResourceId,
+    name: &str,
+    source_path: &str,
+    data: MeshData,
+) -> ZyneResult<()> {
+    register_asset(registry, id, name, ResourceKind::Mesh, source_path)?;
+    cache.begin_loading(registry, id).map_err(subsystem_error)?;
+    cache
+        .complete_loading(registry, id, data)
+        .map_err(subsystem_error)?;
+    Ok(())
+}
+
+fn register_material(
+    registry: &mut AssetRegistry,
+    cache: &mut AssetCache<BlinnPhongMaterial>,
+    name: &str,
+    source_path: &str,
+    material: BlinnPhongMaterial,
+) -> ZyneResult<ResourceId> {
+    let id = ResourceId::new();
+    register_asset(registry, id, name, ResourceKind::Material, source_path)?;
+    cache.begin_loading(registry, id).map_err(subsystem_error)?;
+    cache
+        .complete_loading(registry, id, material)
+        .map_err(subsystem_error)?;
+    Ok(id)
+}
+
+fn register_asset(
+    registry: &mut AssetRegistry,
+    id: ResourceId,
+    name: &str,
+    kind: ResourceKind,
+    source_path: &str,
+) -> ZyneResult<()> {
+    let metadata = AssetMetadata::new(
+        id,
+        name,
+        kind,
+        ProjectRelativePath::new(source_path).map_err(subsystem_error)?,
+        ImporterSettings::new("zyne-controllable-character-showcase", 1)
+            .map_err(subsystem_error)?,
+    )
+    .map_err(subsystem_error)?;
+    registry.register(metadata).map_err(subsystem_error)
+}
+
+fn subsystem_error(error: impl std::fmt::Display) -> ZyneError {
+    ZyneError::Subsystem(error.to_string())
+}
+
