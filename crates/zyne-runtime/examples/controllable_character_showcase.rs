@@ -1720,4 +1720,3 @@ fn register_asset(
 fn subsystem_error(error: impl std::fmt::Display) -> ZyneError {
     ZyneError::Subsystem(error.to_string())
 }
-
