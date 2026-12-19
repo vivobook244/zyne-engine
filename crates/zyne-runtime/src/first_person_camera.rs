@@ -399,7 +399,9 @@ mod tests {
         controller.update_input(&input).expect("input is valid");
         input.begin_frame();
         input.process_event(InputEvent::CursorMoved { x: 0.0, y: 100.0 });
-        controller.update_input(&input).expect("look input is valid");
+        controller
+            .update_input(&input)
+            .expect("look input is valid");
         let pitch = controller.pitch();
 
         controller.set_yaw(std::f32::consts::PI);
