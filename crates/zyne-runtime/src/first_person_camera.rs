@@ -256,6 +256,17 @@ impl FirstPersonCameraController {
         self.pitch
     }
 
+    /// Synchronizes the horizontal view heading with an externally controlled
+    /// character heading without changing the independent vertical look angle.
+    ///
+    /// Non-finite values are ignored so invalid game state cannot poison the
+    /// camera controller.
+    pub fn set_yaw(&mut self, yaw: f32) {
+        if yaw.is_finite() {
+            self.yaw = yaw.rem_euclid(std::f32::consts::TAU);
+        }
+    }
+
     /// Returns the horizontal look direction for character movement.
     #[must_use]
     pub fn movement_forward(&self) -> [f32; 3] {
@@ -373,6 +384,36 @@ mod tests {
             .expect("look input is valid");
         assert!(controller.yaw() < 0.0);
         assert_eq!(controller.pitch(), 1.45);
+    }
+
+    #[test]
+    fn set_yaw_synchronizes_heading_without_changing_pitch() {
+        let mut controller =
+            FirstPersonCameraController::new([0.0; 3], 1.0).expect("controller should be valid");
+        let mut input = InputState::new();
+        input.process_event(InputEvent::CursorMoved { x: 0.0, y: 0.0 });
+        input.process_event(InputEvent::MouseButton {
+            button: MouseButton::Right,
+            state: ButtonState::Pressed,
+        });
+        controller.update_input(&input).expect("input is valid");
+        input.begin_frame();
+        input.process_event(InputEvent::CursorMoved { x: 0.0, y: 100.0 });
+        controller.update_input(&input).expect("look input is valid");
+        let pitch = controller.pitch();
+
+        controller.set_yaw(std::f32::consts::PI);
+
+        assert!((controller.yaw() - std::f32::consts::PI).abs() < 1.0e-6);
+        assert_eq!(controller.pitch(), pitch);
+    }
+
+    #[test]
+    fn set_yaw_ignores_non_finite_heading() {
+        let mut controller =
+            FirstPersonCameraController::new([0.0; 3], 1.0).expect("controller should be valid");
+        controller.set_yaw(f32::NAN);
+        assert_eq!(controller.yaw(), 0.0);
     }
 
     #[test]
