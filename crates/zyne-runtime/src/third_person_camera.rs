@@ -798,6 +798,14 @@ impl ThirdPersonCameraController {
         self.distance
     }
 
+    /// Replaces the requested orbit yaw. Collision-resolved yaw continues to
+    /// converge toward this heading during the next obstruction-aware update.
+    pub fn set_yaw(&mut self, yaw: f32) {
+        if yaw.is_finite() {
+            self.yaw = yaw.rem_euclid(std::f32::consts::TAU);
+        }
+    }
+
     /// Returns the current yaw in radians.
     #[must_use]
     pub const fn yaw(&self) -> f32 {
