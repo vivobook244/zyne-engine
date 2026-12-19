@@ -59,6 +59,7 @@ struct ControllableCharacterShowcase {
     movement_snapshots: HashMap<SceneEntityId, CharacterMovementSnapshot>,
     movement: CharacterMovementController,
     facing_yaw: f32,
+    quick_turn: Option<QuickTurnState>,
     camera: ThirdPersonCameraController,
     over_shoulder_camera: OverShoulderCameraController,
     first_person_camera: FirstPersonCameraController,
@@ -67,6 +68,15 @@ struct ControllableCharacterShowcase {
     camera_placement_blocked: bool,
     character_entity: SceneEntityId,
 }
+
+#[derive(Clone, Copy, Debug)]
+struct QuickTurnState {
+    start_yaw: f32,
+    target_yaw: f32,
+    elapsed_seconds: f32,
+}
+
+const QUICK_TURN_DURATION_SECONDS: f32 = 0.45;
 
 impl ControllableCharacterShowcase {
     fn character_target(&self) -> ZyneResult<[f32; 3]> {
@@ -82,6 +92,13 @@ impl ControllableCharacterShowcase {
         input: &InputState,
         physics: &PhysicsWorld,
     ) -> ZyneResult<()> {
+        let neutral_input;
+        let movement_input = if self.quick_turn.is_some() {
+            neutral_input = InputState::new();
+            &neutral_input
+        } else {
+            input
+        };
         let (forward, right) = self.movement_basis();
         let snapshot = self
             .movement
@@ -89,7 +106,7 @@ impl ControllableCharacterShowcase {
                 &mut self.scene,
                 physics,
                 self.character_entity,
-                CharacterMovementFrame::new(input, forward, right, delta_seconds),
+                CharacterMovementFrame::new(movement_input, forward, right, delta_seconds),
             )
             .map_err(subsystem_error)?;
 
@@ -115,7 +132,47 @@ impl ControllableCharacterShowcase {
         }
     }
 
+    fn update_quick_turn(&mut self, delta_seconds: f32) -> ZyneResult<()> {
+        let Some(mut turn) = self.quick_turn else {
+            return Ok(());
+        };
+        turn.elapsed_seconds = (turn.elapsed_seconds + delta_seconds)
+            .min(QUICK_TURN_DURATION_SECONDS);
+        let progress = turn.elapsed_seconds / QUICK_TURN_DURATION_SECONDS;
+        let eased = progress * progress * (3.0 - 2.0 * progress);
+        self.facing_yaw = turn.start_yaw + (turn.target_yaw - turn.start_yaw) * eased;
+        self.apply_character_yaw()?;
+
+        if progress >= 1.0 {
+            self.facing_yaw = turn.target_yaw;
+            self.apply_character_yaw()?;
+            self.quick_turn = None;
+            tracing::info!("Quick Turn completed");
+        } else {
+            self.quick_turn = Some(turn);
+        }
+        Ok(())
+    }
+
+    fn apply_character_yaw(&mut self) -> ZyneResult<()> {
+        let transform = self
+            .scene
+            .entity_transform(self.character_entity)
+            .ok_or_else(|| subsystem_error("showcase character transform is missing"))?;
+        let half_yaw = self.facing_yaw * 0.5;
+        let rotation = [0.0, half_yaw.sin(), 0.0, half_yaw.cos()];
+        let rotated = Transform3d::new(transform.translation(), rotation, transform.scale())
+            .map_err(subsystem_error)?;
+        if !self.scene.set_entity_transform(self.character_entity, rotated) {
+            return Err(subsystem_error("failed to rotate showcase character"));
+        }
+        Ok(())
+    }
+
     fn update_facing(&mut self, delta_seconds: f32, input: &InputState) -> ZyneResult<()> {
+        if self.quick_turn.is_some() {
+            return Ok(());
+        }
         // In Aim mode the camera's horizontal look direction owns character
         // facing, even while stationary. Movement remains camera-relative, so
         // WASD naturally becomes strafing/forward movement around the aim axis.
@@ -161,17 +218,7 @@ impl ControllableCharacterShowcase {
             let character_turn = self.facing_yaw - previous_yaw;
             self.over_shoulder_camera.offset_yaw(-character_turn);
         }
-        let half_yaw = self.facing_yaw * 0.5;
-        let rotation = [0.0, half_yaw.sin(), 0.0, half_yaw.cos()];
-        let rotated = Transform3d::new(transform.translation(), rotation, transform.scale())
-            .map_err(subsystem_error)?;
-        if !self
-            .scene
-            .set_entity_transform(self.character_entity, rotated)
-        {
-            return Err(subsystem_error("failed to rotate showcase character"));
-        }
-        Ok(())
+        self.apply_character_yaw()
     }
 }
 
@@ -207,6 +254,32 @@ fn update_camera_perspective_input(
     }
 }
 
+fn start_quick_turn(
+    input: &InputState,
+    use_first_person_camera: bool,
+    use_over_shoulder_camera: &mut bool,
+    camera: &OverShoulderCameraController,
+    facing_yaw: f32,
+    quick_turn: &mut Option<QuickTurnState>,
+) {
+    if !input.just_key_pressed(KeyCode::X)
+        || use_first_person_camera
+        || !*use_over_shoulder_camera
+        || camera.mode_state().target_mode() != ThirdPersonCameraMode::Follow
+        || quick_turn.is_some()
+    {
+        return;
+    }
+
+    *quick_turn = Some(QuickTurnState {
+        start_yaw: facing_yaw,
+        target_yaw: facing_yaw + std::f32::consts::PI,
+        elapsed_seconds: 0.0,
+    });
+    *use_over_shoulder_camera = false;
+    tracing::info!("Quick Turn started; camera perspective: Third Person Free");
+}
+
 fn update_over_shoulder_input(
     camera: &mut OverShoulderCameraController,
     input: &InputState,
@@ -239,6 +312,7 @@ impl Engine for ControllableCharacterShowcase {
         tracing::info!("ZYNE controllable character showcase started");
         tracing::info!("W/A/S/D move | Left Shift run | Space jump");
         tracing::info!("Hold right mouse to look | Mouse wheel to zoom | E toggle Aim/Follow");
+        tracing::info!("X quick turn 180 degrees in OTS Follow");
         tracing::info!(
             "V switch First Person/Third Person | C switch Free/OTS | Q switch OTS shoulder"
         );
@@ -259,6 +333,14 @@ impl Engine for ControllableCharacterShowcase {
             input,
             &mut self.use_first_person_camera,
             &mut self.use_over_shoulder_camera,
+        );
+        start_quick_turn(
+            input,
+            self.use_first_person_camera,
+            &mut self.use_over_shoulder_camera,
+            &self.over_shoulder_camera,
+            self.facing_yaw,
+            &mut self.quick_turn,
         );
         if self.use_first_person_camera {
             self.first_person_camera
@@ -288,6 +370,10 @@ impl Engine for ControllableCharacterShowcase {
         input: &InputState,
     ) -> ZyneResult<()> {
         let target = self.character_target()?;
+        if self.quick_turn.is_some() {
+            self.update_quick_turn(delta_seconds)?;
+            return Ok(());
+        }
         if self.use_first_person_camera {
             self.update_facing(delta_seconds, input)?;
             return Ok(());
@@ -769,6 +855,7 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
         movement_snapshots,
         movement: CharacterMovementController::new(),
         facing_yaw: std::f32::consts::PI,
+        quick_turn: None,
         camera,
         over_shoulder_camera,
         first_person_camera,
