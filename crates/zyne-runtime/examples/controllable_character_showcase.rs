@@ -940,6 +940,13 @@ mod tests {
 
     #[test]
     fn c_key_toggles_ots_perspective() {
+        let mut first_person =
+            FirstPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
+        let mut ots =
+            OverShoulderCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
+        let mut free =
+            ThirdPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
+        let mut facing_yaw = 0.0;
         let mut use_first_person = true;
         let mut use_ots = false;
         let mut input = InputState::new();
@@ -949,7 +956,15 @@ mod tests {
             repeat: false,
         });
 
-        super::update_camera_perspective_input(&input, &mut use_first_person, &mut use_ots);
+        super::update_camera_perspective_input(
+            &input,
+            &mut use_first_person,
+            &mut use_ots,
+            &mut facing_yaw,
+            &mut first_person,
+            &mut ots,
+            &mut free,
+        );
 
         assert!(!use_first_person);
         assert!(use_ots);
@@ -957,20 +972,32 @@ mod tests {
 
     #[test]
     fn entering_first_person_inherits_free_camera_heading() {
-        let mut first_person = FirstPersonCameraController::new([0.0; 3], 16.0 / 9.0)
-            .expect("first-person camera should initialize");
-        let mut ots = OverShoulderCameraController::new([0.0; 3], 16.0 / 9.0)
-            .expect("OTS camera should initialize");
-        let mut free = ThirdPersonCameraController::new([0.0; 3], 16.0 / 9.0)
-            .expect("free camera should initialize");
+        let mut first_person =
+            FirstPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
+        let mut ots =
+            OverShoulderCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
+        let mut free =
+            ThirdPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
         free.set_yaw(0.8);
         let mut facing_yaw = 0.0;
         let mut use_first_person = false;
         let mut use_ots = false;
         let mut input = InputState::new();
-        input.process_event(InputEvent::Key { code: KeyCode::V, state: ButtonState::Pressed, repeat: false });
+        input.process_event(InputEvent::Key {
+            code: KeyCode::V,
+            state: ButtonState::Pressed,
+            repeat: false,
+        });
 
-        super::update_camera_perspective_input(&input, &mut use_first_person, &mut use_ots, &mut facing_yaw, &mut first_person, &mut ots, &mut free);
+        super::update_camera_perspective_input(
+            &input,
+            &mut use_first_person,
+            &mut use_ots,
+            &mut facing_yaw,
+            &mut first_person,
+            &mut ots,
+            &mut free,
+        );
 
         assert!(use_first_person);
         assert!((first_person.yaw() - 0.8).abs() < 1.0e-6);
@@ -979,17 +1006,32 @@ mod tests {
 
     #[test]
     fn entering_first_person_inherits_ots_world_heading() {
-        let mut first_person = FirstPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
-        let mut ots = OverShoulderCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
+        let mut first_person =
+            FirstPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
+        let mut ots =
+            OverShoulderCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
         ots.offset_yaw(0.35);
-        let mut free = ThirdPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
+        let mut free =
+            ThirdPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
         let mut facing_yaw = 1.1;
         let mut use_first_person = false;
         let mut use_ots = true;
         let mut input = InputState::new();
-        input.process_event(InputEvent::Key { code: KeyCode::V, state: ButtonState::Pressed, repeat: false });
+        input.process_event(InputEvent::Key {
+            code: KeyCode::V,
+            state: ButtonState::Pressed,
+            repeat: false,
+        });
 
-        super::update_camera_perspective_input(&input, &mut use_first_person, &mut use_ots, &mut facing_yaw, &mut first_person, &mut ots, &mut free);
+        super::update_camera_perspective_input(
+            &input,
+            &mut use_first_person,
+            &mut use_ots,
+            &mut facing_yaw,
+            &mut first_person,
+            &mut ots,
+            &mut free,
+        );
 
         assert!(use_first_person);
         assert!((first_person.yaw() - 1.45).abs() < 1.0e-6);
@@ -998,17 +1040,32 @@ mod tests {
 
     #[test]
     fn leaving_first_person_transfers_heading_to_free_camera() {
-        let mut first_person = FirstPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
+        let mut first_person =
+            FirstPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
         first_person.set_yaw(2.2);
-        let mut ots = OverShoulderCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
-        let mut free = ThirdPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
+        let mut ots =
+            OverShoulderCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
+        let mut free =
+            ThirdPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
         let mut facing_yaw = 0.0;
         let mut use_first_person = true;
         let mut use_ots = false;
         let mut input = InputState::new();
-        input.process_event(InputEvent::Key { code: KeyCode::V, state: ButtonState::Pressed, repeat: false });
+        input.process_event(InputEvent::Key {
+            code: KeyCode::V,
+            state: ButtonState::Pressed,
+            repeat: false,
+        });
 
-        super::update_camera_perspective_input(&input, &mut use_first_person, &mut use_ots, &mut facing_yaw, &mut first_person, &mut ots, &mut free);
+        super::update_camera_perspective_input(
+            &input,
+            &mut use_first_person,
+            &mut use_ots,
+            &mut facing_yaw,
+            &mut first_person,
+            &mut ots,
+            &mut free,
+        );
 
         assert!(!use_first_person);
         assert!((free.yaw() - 2.2).abs() < 1.0e-6);
@@ -1017,18 +1074,33 @@ mod tests {
 
     #[test]
     fn c_exits_first_person_and_clears_ots_offset_for_continuous_handoff() {
-        let mut first_person = FirstPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
+        let mut first_person =
+            FirstPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
         first_person.set_yaw(2.4);
-        let mut ots = OverShoulderCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
+        let mut ots =
+            OverShoulderCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
         ots.offset_yaw(0.4);
-        let mut free = ThirdPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
+        let mut free =
+            ThirdPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
         let mut facing_yaw = 0.0;
         let mut use_first_person = true;
         let mut use_ots = false;
         let mut input = InputState::new();
-        input.process_event(InputEvent::Key { code: KeyCode::C, state: ButtonState::Pressed, repeat: false });
+        input.process_event(InputEvent::Key {
+            code: KeyCode::C,
+            state: ButtonState::Pressed,
+            repeat: false,
+        });
 
-        super::update_camera_perspective_input(&input, &mut use_first_person, &mut use_ots, &mut facing_yaw, &mut first_person, &mut ots, &mut free);
+        super::update_camera_perspective_input(
+            &input,
+            &mut use_first_person,
+            &mut use_ots,
+            &mut facing_yaw,
+            &mut first_person,
+            &mut ots,
+            &mut free,
+        );
 
         assert!(!use_first_person);
         assert!(use_ots);
