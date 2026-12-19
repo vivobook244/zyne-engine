@@ -139,8 +139,7 @@ impl ControllableCharacterShowcase {
         turn.elapsed_seconds = (turn.elapsed_seconds + delta_seconds)
             .min(QUICK_TURN_DURATION_SECONDS);
         let progress = turn.elapsed_seconds / QUICK_TURN_DURATION_SECONDS;
-        let eased = progress * progress * (3.0 - 2.0 * progress);
-        self.facing_yaw = turn.start_yaw + (turn.target_yaw - turn.start_yaw) * eased;
+        self.facing_yaw = quick_turn_yaw(turn, progress);
         self.apply_character_yaw()?;
 
         if progress >= 1.0 {
@@ -202,10 +201,6 @@ impl ControllableCharacterShowcase {
             return Ok(());
         };
 
-        let transform = self
-            .scene
-            .entity_transform(self.character_entity)
-            .ok_or_else(|| subsystem_error("showcase character transform is missing"))?;
         let target_yaw = direction[0].atan2(direction[2]);
         let turn_response = if self.use_over_shoulder_camera {
             OTS_CHARACTER_TURN_RESPONSE
@@ -252,6 +247,12 @@ fn update_camera_perspective_input(
             }
         );
     }
+}
+
+fn quick_turn_yaw(turn: QuickTurnState, progress: f32) -> f32 {
+    let progress = progress.clamp(0.0, 1.0);
+    let eased = progress * progress * (3.0 - 2.0 * progress);
+    turn.start_yaw + (turn.target_yaw - turn.start_yaw) * eased
 }
 
 fn start_quick_turn(
@@ -887,6 +888,76 @@ mod tests {
 
         assert!(!use_first_person);
         assert!(use_ots);
+    }
+
+    #[test]
+    fn x_starts_one_quick_turn_and_exits_ots_follow() {
+        let camera = OverShoulderCameraController::new([0.0, 1.0, 0.0], 16.0 / 9.0)
+            .expect("OTS camera should initialize");
+        let mut use_ots = true;
+        let mut quick_turn = None;
+        let mut input = InputState::new();
+        input.process_event(InputEvent::Key {
+            code: KeyCode::X,
+            state: ButtonState::Pressed,
+            repeat: false,
+        });
+
+        super::start_quick_turn(
+            &input,
+            false,
+            &mut use_ots,
+            &camera,
+            0.75,
+            &mut quick_turn,
+        );
+
+        let turn = quick_turn.expect("X should start Quick Turn in OTS Follow");
+        assert!(!use_ots);
+        assert!((turn.target_yaw - turn.start_yaw - std::f32::consts::PI).abs() < 1.0e-6);
+        assert_eq!(turn.elapsed_seconds, 0.0);
+    }
+
+    #[test]
+    fn quick_turn_interpolates_once_and_reaches_exact_180_degree_target() {
+        let turn = super::QuickTurnState {
+            start_yaw: -0.4,
+            target_yaw: -0.4 + std::f32::consts::PI,
+            elapsed_seconds: 0.0,
+        };
+        let halfway = super::quick_turn_yaw(turn, 0.5);
+        assert!((halfway - (turn.start_yaw + std::f32::consts::FRAC_PI_2)).abs() < 1.0e-6);
+        assert!((super::quick_turn_yaw(turn, 1.0) - turn.target_yaw).abs() < 1.0e-6);
+        assert_eq!(super::quick_turn_yaw(turn, 2.0), turn.target_yaw);
+    }
+
+    #[test]
+    fn x_does_not_start_quick_turn_in_ots_aim_mode() {
+        let mut camera = OverShoulderCameraController::new([0.0, 1.0, 0.0], 16.0 / 9.0)
+            .expect("OTS camera should initialize");
+        camera
+            .request_mode(ThirdPersonCameraMode::Aim, Default::default())
+            .expect("Aim mode should be accepted");
+        let mut use_ots = true;
+        let mut quick_turn = None;
+        let mut input = InputState::new();
+        input.process_event(InputEvent::Key {
+            code: KeyCode::X,
+            state: ButtonState::Pressed,
+            repeat: false,
+        });
+
+        super::start_quick_turn(
+            &input,
+            false,
+            &mut use_ots,
+            &camera,
+            0.0,
+            &mut quick_turn,
+        );
+
+        assert!(use_ots);
+        assert!(quick_turn.is_none());
     }
 
     #[test]
