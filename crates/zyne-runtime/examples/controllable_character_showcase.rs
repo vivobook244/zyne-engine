@@ -73,6 +73,8 @@ struct ControllableCharacterShowcase {
 struct QuickTurnState {
     start_yaw: f32,
     target_yaw: f32,
+    camera_start_yaw: f32,
+    camera_target_yaw: f32,
     elapsed_seconds: f32,
 }
 
@@ -140,7 +142,31 @@ impl ControllableCharacterShowcase {
             (turn.elapsed_seconds + delta_seconds).min(QUICK_TURN_DURATION_SECONDS);
         let progress = turn.elapsed_seconds / QUICK_TURN_DURATION_SECONDS;
         self.facing_yaw = quick_turn_yaw(turn, progress);
+        self.camera.set_yaw(quick_turn_yaw(
+            QuickTurnState {
+                start_yaw: turn.camera_start_yaw,
+                target_yaw: turn.camera_target_yaw,
+                ..turn
+            },
+            progress,
+        ));
         self.apply_character_yaw()?;
+
+        // Keep the free camera following and collision-resolving throughout
+        // the turn instead of leaving its target/orbit stale until it ends.
+        let target = self.character_target()?;
+        match self.camera.update_follow_with_obstruction(
+            target,
+            delta_seconds,
+            &self.scene,
+            self.character_entity,
+        ) {
+            Ok(_) => self.camera_placement_blocked = false,
+            Err(ThirdPersonCameraError::NoValidCameraPlacement) => {
+                self.camera_placement_blocked = true;
+            }
+            Err(error) => return Err(subsystem_error(error)),
+        }
 
         if progress >= 1.0 {
             self.facing_yaw = turn.target_yaw;
@@ -260,6 +286,7 @@ fn start_quick_turn(
     use_first_person_camera: bool,
     use_over_shoulder_camera: &mut bool,
     camera: &OverShoulderCameraController,
+    free_camera: &ThirdPersonCameraController,
     facing_yaw: f32,
     quick_turn: &mut Option<QuickTurnState>,
 ) {
@@ -275,6 +302,8 @@ fn start_quick_turn(
     *quick_turn = Some(QuickTurnState {
         start_yaw: facing_yaw,
         target_yaw: facing_yaw + std::f32::consts::PI,
+        camera_start_yaw: free_camera.yaw(),
+        camera_target_yaw: free_camera.yaw() + std::f32::consts::PI,
         elapsed_seconds: 0.0,
     });
     *use_over_shoulder_camera = false;
@@ -340,6 +369,7 @@ impl Engine for ControllableCharacterShowcase {
             self.use_first_person_camera,
             &mut self.use_over_shoulder_camera,
             &self.over_shoulder_camera,
+            &self.camera,
             self.facing_yaw,
             &mut self.quick_turn,
         );
@@ -903,7 +933,17 @@ mod tests {
             repeat: false,
         });
 
-        super::start_quick_turn(&input, false, &mut use_ots, &camera, 0.75, &mut quick_turn);
+        let free_camera = ThirdPersonCameraController::new([0.0, 1.0, 0.0], 16.0 / 9.0)
+            .expect("free camera should initialize");
+        super::start_quick_turn(
+            &input,
+            false,
+            &mut use_ots,
+            &camera,
+            &free_camera,
+            0.75,
+            &mut quick_turn,
+        );
 
         let turn = quick_turn.expect("X should start Quick Turn in OTS Follow");
         assert!(!use_ots);
@@ -916,6 +956,8 @@ mod tests {
         let turn = super::QuickTurnState {
             start_yaw: -0.4,
             target_yaw: -0.4 + std::f32::consts::PI,
+            camera_start_yaw: 0.2,
+            camera_target_yaw: 0.2 + std::f32::consts::PI,
             elapsed_seconds: 0.0,
         };
         let halfway = super::quick_turn_yaw(turn, 0.5);
@@ -940,7 +982,17 @@ mod tests {
             repeat: false,
         });
 
-        super::start_quick_turn(&input, false, &mut use_ots, &camera, 0.0, &mut quick_turn);
+        let free_camera = ThirdPersonCameraController::new([0.0, 1.0, 0.0], 16.0 / 9.0)
+            .expect("free camera should initialize");
+        super::start_quick_turn(
+            &input,
+            false,
+            &mut use_ots,
+            &camera,
+            &free_camera,
+            0.0,
+            &mut quick_turn,
+        );
 
         assert!(use_ots);
         assert!(quick_turn.is_none());
