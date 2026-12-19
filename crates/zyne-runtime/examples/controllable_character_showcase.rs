@@ -933,7 +933,10 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
 mod tests {
     use super::update_over_shoulder_input;
     use zyne_core::{ButtonState, InputEvent, InputState, KeyCode};
-    use zyne_runtime::{CameraShoulder, OverShoulderCameraController, ThirdPersonCameraMode};
+    use zyne_runtime::{
+        CameraShoulder, FirstPersonCameraController, OverShoulderCameraController,
+        ThirdPersonCameraController, ThirdPersonCameraMode,
+    };
 
     #[test]
     fn c_key_toggles_ots_perspective() {
@@ -1648,68 +1651,3 @@ fn register_imported_meshes(
             let id = ResourceId::new();
             let data = imported_primitive_to_mesh_data(primitive).map_err(subsystem_error)?;
             let name = format!("{prefix} mesh {} primitive {}", mesh.index, primitive.index);
-            let source_path = format!(
-                "generated/showcase/{prefix}/mesh_{}_primitive_{}.mesh",
-                mesh.index, primitive.index
-            );
-            register_mesh_data(registry, cache, id, &name, &source_path, data)?;
-            primitive_ids.push(id);
-        }
-        ids_by_mesh.insert(mesh.index, primitive_ids);
-    }
-    Ok(ids_by_mesh)
-}
-
-fn register_mesh_data(
-    registry: &mut AssetRegistry,
-    cache: &mut AssetCache<MeshData>,    id: ResourceId,
-    name: &str,
-    source_path: &str,
-    data: MeshData,
-) -> ZyneResult<()> {
-    register_asset(registry, id, name, ResourceKind::Mesh, source_path)?;
-    cache.begin_loading(registry, id).map_err(subsystem_error)?;
-    cache
-        .complete_loading(registry, id, data)
-        .map_err(subsystem_error)?;
-    Ok(())
-}
-
-fn register_material(
-    registry: &mut AssetRegistry,
-    cache: &mut AssetCache<BlinnPhongMaterial>,
-    name: &str,
-    source_path: &str,
-    material: BlinnPhongMaterial,
-) -> ZyneResult<ResourceId> {
-    let id = ResourceId::new();
-    register_asset(registry, id, name, ResourceKind::Material, source_path)?;
-    cache.begin_loading(registry, id).map_err(subsystem_error)?;
-    cache
-        .complete_loading(registry, id, material)
-        .map_err(subsystem_error)?;
-    Ok(id)
-}
-
-fn register_asset(
-    registry: &mut AssetRegistry,
-    id: ResourceId,
-    name: &str,
-    kind: ResourceKind,
-    source_path: &str,
-) -> ZyneResult<()> {
-    let metadata = AssetMetadata::new(
-        id,
-        name,
-        kind,
-        ProjectRelativePath::new(source_path).map_err(subsystem_error)?,
-        ImporterSettings::new("zyne-controllable-character-showcase", 1)
-            .map_err(subsystem_error)?,
-    )
-    .map_err(subsystem_error)?;
-    registry.register(metadata).map_err(subsystem_error)
-}
-
-fn subsystem_error(error: impl std::fmt::Display) -> ZyneError {
-    ZyneError::Subsystem(error.to_string())
-}
