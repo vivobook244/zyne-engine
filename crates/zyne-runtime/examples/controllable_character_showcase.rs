@@ -940,12 +940,9 @@ mod tests {
 
     #[test]
     fn c_key_toggles_ots_perspective() {
-        let mut first_person =
-            FirstPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
-        let mut ots =
-            OverShoulderCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
-        let mut free =
-            ThirdPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
+        let mut first_person = FirstPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
+        let mut ots = OverShoulderCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
+        let mut free = ThirdPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
         let mut facing_yaw = 0.0;
         let mut use_first_person = true;
         let mut use_ots = false;
@@ -972,12 +969,9 @@ mod tests {
 
     #[test]
     fn entering_first_person_inherits_free_camera_heading() {
-        let mut first_person =
-            FirstPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
-        let mut ots =
-            OverShoulderCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
-        let mut free =
-            ThirdPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
+        let mut first_person = FirstPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
+        let mut ots = OverShoulderCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
+        let mut free = ThirdPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
         free.set_yaw(0.8);
         let mut facing_yaw = 0.0;
         let mut use_first_person = false;
@@ -1006,13 +1000,10 @@ mod tests {
 
     #[test]
     fn entering_first_person_inherits_ots_world_heading() {
-        let mut first_person =
-            FirstPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
-        let mut ots =
-            OverShoulderCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
+        let mut first_person = FirstPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
+        let mut ots = OverShoulderCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
         ots.offset_yaw(0.35);
-        let mut free =
-            ThirdPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
+        let mut free = ThirdPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
         let mut facing_yaw = 1.1;
         let mut use_first_person = false;
         let mut use_ots = true;
@@ -1040,13 +1031,10 @@ mod tests {
 
     #[test]
     fn leaving_first_person_transfers_heading_to_free_camera() {
-        let mut first_person =
-            FirstPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
+        let mut first_person = FirstPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
         first_person.set_yaw(2.2);
-        let mut ots =
-            OverShoulderCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
-        let mut free =
-            ThirdPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
+        let mut ots = OverShoulderCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
+        let mut free = ThirdPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
         let mut facing_yaw = 0.0;
         let mut use_first_person = true;
         let mut use_ots = false;
@@ -1074,14 +1062,11 @@ mod tests {
 
     #[test]
     fn c_exits_first_person_and_clears_ots_offset_for_continuous_handoff() {
-        let mut first_person =
-            FirstPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
+        let mut first_person = FirstPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
         first_person.set_yaw(2.4);
-        let mut ots =
-            OverShoulderCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
+        let mut ots = OverShoulderCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
         ots.offset_yaw(0.4);
-        let mut free =
-            ThirdPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
+        let mut free = ThirdPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
         let mut facing_yaw = 0.0;
         let mut use_first_person = true;
         let mut use_ots = false;
