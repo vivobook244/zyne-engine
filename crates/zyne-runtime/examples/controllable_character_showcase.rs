@@ -267,7 +267,9 @@ impl ControllableCharacterShowcase {
         // First Person horizontal view heading owns character facing. Pitch
         // remains camera-only, so looking up/down never tilts the body.
         if self.use_first_person_camera {
-            self.facing_yaw = self.first_person_camera.yaw();
+            // FP yaw is the view direction; the character's local +Z body
+            // heading is the opposite angle in this showcase's transform convention.
+            self.facing_yaw = third_person_orbit_yaw(self.first_person_camera.yaw());
             return self.apply_character_yaw();
         }
 
