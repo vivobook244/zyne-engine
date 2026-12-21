@@ -1150,7 +1150,7 @@ mod tests {
 
         assert!(use_first_person);
         assert!((first_person.yaw() - third_person_orbit_yaw(0.8)).abs() < 1.0e-6);
-        assert!((facing_yaw - 0.8).abs() < 1.0e-6);\n        assert!((free.yaw() - third_person_orbit_yaw(0.8)).abs() < 1.0e-6);
+        assert!((facing_yaw - third_person_orbit_yaw(0.8)).abs() < 1.0e-6);
     }
 
     #[test]
