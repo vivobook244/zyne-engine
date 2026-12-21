@@ -760,3 +760,15 @@ The three-perspective source implementation is now reconciled with the design:
 **Validation evidence:** CI #1524 passed all three jobs: Ubuntu workspace validation, Windows workspace validation, and Mesa lavapipe GPU pixel regressions (joint-palette isolation, animated glTF instance output, and independently skinned directional shadows). [CI #1524](https://github.com/vivobook244/zyne-engine/actions/runs/50740164390).
 
 **Status:** perspective implementation is present and CI is green. Do not mark the three-perspective feature or Phase 8 accepted yet. User-local latest-head gates and physical-GPU visual review remain pending, especially First Person body/mesh obstruction, mouse look, movement alignment, and seamless V/C transitions. The prior Aim framing physical-GPU review also remains open. Next: user pulls `main`, runs the five Rust/diff gates, then reviews the showcase on the physical GPU and reports any visual defects.
+
+
+## Phase 8.3 — First Person visual feedback and transition defects (2026-12-21)
+
+User-confirmed physical-GPU visual review found two defects in the First Person perspective handoff:
+
+1. **Third Person → First Person transition is abrupt, not smooth.** The perspective flag switches immediately and `Engine::camera()` begins returning the First Person camera directly; there is no cross-perspective pose interpolation.
+2. **First Person → Third Person restores stale third-person placement.** Source audit confirms `on_update_with_input()` returns early while First Person is active, so the inactive Third Person controller is not following the character or synchronizing its yaw. On exit, `Engine::camera()` resumes rendering that controller's old target/orbit state.
+
+**Required correction:** introduce a deterministic, interruptible camera-pose transition for perspective changes (interpolate camera position and view target, preserving valid projection/aspect parameters); continue updating the inactive third-person controller while First Person is active so its follow target and yaw remain synchronized with the moving/turning character. On exit, Third Person must be behind the character using the character's current position and heading, not its pre-First-Person snapshot. Apply the same state-coherence rule to OTS if the active third-person subtype is OTS; retain obstruction-safe placement.
+
+**Status:** visual test completed; two defects confirmed and traced to source. Fix and regression tests are pending. Do not mark First Person handoff or the three-perspective showcase accepted. Next implementation slice: smooth perspective pose transitions plus live third-person follow/yaw synchronization during First Person, then CI, user-local gates, and repeat physical-GPU review.
