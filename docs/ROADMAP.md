@@ -305,3 +305,8 @@ The three target perspectives are now source-implemented on `main` at [`de5dfa8d
 CI #1524 passed Ubuntu, Windows, and Mesa lavapipe GPU regression jobs ([run](https://github.com/vivobook244/zyne-engine/actions/runs/50740164390)). This confirms CI validation, not physical-GPU visual acceptance.
 
 **Status: implementation present; acceptance pending.** User-local latest-head formatting, strict Clippy, workspace tests/check, and diff check have not yet been reported. Physical-GPU review remains open for First Person body/head visibility, mouse look, movement/facing alignment, model restoration, V/C handoffs, OTS shoulder/obstruction, and the stronger Aim framing. Phase 8 remains in progress.
+
+
+### Phase 8.3 — First Person handoff visual defects (2026-12-21)
+
+The user's physical-GPU review confirmed two remaining defects: Third Person → First Person switches abruptly rather than transitioning smoothly, and First Person → Third Person resumes the stale third-person camera placement instead of following behind the character's current position/heading. Source audit traced these to immediate perspective-source switching without pose interpolation and early return from the update loop while First Person is active, which leaves the inactive third-person controller stale. Next: implement interruptible camera-pose blending and keep the relevant third-person follow/orbit state synchronized during First Person; add regressions, rerun CI/local gates, and repeat visual review. First Person handoff and Phase 8.3 remain unaccepted.
