@@ -1249,8 +1249,8 @@ mod tests {
 
         assert!(!use_first_person);
         assert!(use_ots);
-        assert!((free.yaw() - third_person_orbit_yaw(2.4)).abs() < 1.0e-6);
-        assert!((facing_yaw - 2.4).abs() < 1.0e-6);
+        assert!((free.yaw() - 2.4).abs() < 1.0e-6);
+        assert!((facing_yaw - third_person_orbit_yaw(2.4)).abs() < 1.0e-6);
         assert!(ots.yaw_offset().abs() < 1.0e-6);
     }
 
