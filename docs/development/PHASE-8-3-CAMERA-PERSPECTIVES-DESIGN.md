@@ -158,3 +158,17 @@ The source implementation is now present on `main` at [`de5dfa8d403ea9ce4923f73d
 **CI:** [#1524](https://github.com/vivobook244/zyne-engine/actions/runs/50740164390) passed Ubuntu workspace validation, Windows workspace validation, and Mesa lavapipe GPU pixel regressions.
 
 **Status: IMPLEMENTED; ACCEPTANCE PENDING.** Latest-head user-local validation and physical-GPU review are not yet recorded. Visual acceptance must verify no body/head obstruction in First Person, stable mouse look, movement/facing alignment, model restoration, and seamless perspective transitions. Also retain the pending physical-GPU review of the stronger Aim framing and OTS behavior. Do not mark Phase 8.3 or Phase 8 complete until these gates are confirmed.
+
+
+## 6.4. User visual review — First Person handoff defects (2026-12-21)
+
+The user tested the showcase on a physical GPU and reported that Third Person → First Person switches correctly but is not smooth, and that returning to Third Person restores the old camera placement rather than staying behind the character after the character has moved in First Person.
+
+Source audit identifies both causes:
+
+- `update_camera_perspective_input()` flips `use_first_person_camera` immediately; the camera callback immediately switches camera sources. There is no interpolated camera-pose transition between the two perspectives.
+- `on_update_with_input()` exits early in First Person before updating either third-person controller. Their target/orbit/follow state therefore becomes stale while the character moves and turns. The switch back simply exposes the stale controller state.
+
+**Required implementation:** add a smooth, interruptible camera-pose handoff; keep the relevant Third Person controller's target, heading, and obstruction-resolved placement current during First Person; and ensure return placement is derived from the character's current world position and heading. The OTS path must preserve its own constrained heading/shoulder behavior while staying synchronized.
+
+**Status: USER VISUAL REVIEW FOUND DEFECTS; FIX PENDING.** The previous CI result does not validate these newly observed runtime behaviors. Re-run CI and user-local validation after the correction, then repeat the physical-GPU perspective-switch checklist.
