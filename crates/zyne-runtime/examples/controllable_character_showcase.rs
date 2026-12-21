@@ -345,7 +345,7 @@ fn update_camera_perspective_input(
         if *use_first_person_camera {
             let yaw = first_person_camera.yaw();
             *facing_yaw = yaw;
-            free_camera.set_yaw(yaw);
+            free_camera.set_yaw(third_person_orbit_yaw(yaw));
             over_shoulder_camera.offset_yaw(-over_shoulder_camera.yaw_offset());
             *use_first_person_camera = false;
         }
