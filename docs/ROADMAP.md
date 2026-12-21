@@ -290,3 +290,18 @@ The Follow/Aim mode state and controller integration are implemented on `main` a
 The target camera perspective set is now explicitly three modes: **First Person** (Call of Duty-style), **Third Person Free** (DMC 4/5-style), and **Third Person Fixed Over-the-Shoulder** (RE4 Remake / RE5 / RE6-style). Over-the-Shoulder remains anchored behind a configurable shoulder while mouse look adjusts the view within controlled limits. Aim is a behavior within Over-the-Shoulder, not a separate perspective. Shared collision, transition, input, and settings infrastructure should be reused; perspective-specific controller behavior remains distinct. See [Phase 8.3 Camera Perspective Architecture Decision](development/PHASE-8-3-CAMERA-PERSPECTIVES-DESIGN.md).
 
 The stronger Aim framing correction has passed CI #1442 on Ubuntu, Windows, and Mesa lavapipe, and user-local gates passed at `ddef6fb` (492 passed, 0 failed, 3 ignored). Physical-GPU visual acceptance is still pending. The three-perspective design decision does not claim implementation or acceptance.
+
+
+## Phase 8.3 — Three camera perspectives implementation update (2026-12-21)
+
+The three target perspectives are now source-implemented on `main` at [`de5dfa8d403ea9ce4923f73dd3e3f66d93ad2ea0`](https://github.com/vivobook244/zyne-engine/commit/de5dfa8d403ea9ce4923f73dd3e3f66d93ad2ea0):
+
+- **Third Person Free:** existing `ThirdPersonCameraController` provides free orbit, follow, zoom, and obstruction behavior.
+- **Third Person Fixed Over-the-Shoulder:** separate `OverShoulderCameraController` provides constrained character-relative look, shoulder selection/blending, optional Follow/Aim framing, and obstruction-aware placement.
+- **First Person:** `FirstPersonCameraController` provides eye-anchored look and bounded pitch; the controllable-character showcase synchronizes facing/movement with camera yaw and transfers heading across perspective switches.
+- **First Person model visibility:** the controlled character's imported model is hidden only in First Person and restored when returning to Third Person; the application render loop applies this per-entity policy before mesh rendering.
+- **Showcase controls:** `V` switches First Person/Third Person, `C` switches Free/Over-the-Shoulder, and `Q` switches OTS shoulder. `E` remains the Follow/Aim toggle where applicable.
+
+CI #1524 passed Ubuntu, Windows, and Mesa lavapipe GPU regression jobs ([run](https://github.com/vivobook244/zyne-engine/actions/runs/50740164390)). This confirms CI validation, not physical-GPU visual acceptance.
+
+**Status: implementation present; acceptance pending.** User-local latest-head formatting, strict Clippy, workspace tests/check, and diff check have not yet been reported. Physical-GPU review remains open for First Person body/head visibility, mouse look, movement/facing alignment, model restoration, V/C handoffs, OTS shoulder/obstruction, and the stronger Aim framing. Phase 8 remains in progress.
