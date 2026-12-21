@@ -538,6 +538,10 @@ impl SceneTextureEngine for ControllableCharacterShowcase {
 }
 
 impl SceneAnimatedModelEngine for ControllableCharacterShowcase {
+    fn is_imported_model_render_visible(&self, entity_id: SceneEntityId) -> bool {
+        entity_id != self.character_entity || !self.use_first_person_camera
+    }
+
     fn imported_model_assets(&self) -> &HashMap<ResourceId, ImportedAsset> {
         &self.imported_assets
     }
