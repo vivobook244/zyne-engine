@@ -126,6 +126,14 @@ pub trait SceneTextureEngine: SceneMaterialEngine {
 /// The animation update path separately uses the typed imported-asset cache exposed
 /// by the engine's `SceneAnimationData`.
 pub trait SceneAnimatedModelEngine: SceneAnimationEngine + SceneTextureEngine {
+    /// Returns whether an imported-model entity should contribute geometry to this frame.
+    ///
+    /// Returning false affects rendering only; animation, scene transforms, and physics
+    /// continue to update normally.
+    fn is_imported_model_render_visible(&self, _entity_id: SceneEntityId) -> bool {
+        true
+    }
+
     /// Returns imported CPU model data keyed by persistent model resource identity.
     fn imported_model_assets(&self) -> &HashMap<ResourceId, ImportedAsset>;
 
@@ -268,6 +276,7 @@ fn sync_revisioned_resources_inner<T, E>(
 #[derive(Default)]
 pub struct SceneMeshRenderer {
     meshes: HashMap<ResourceId, RevisionedGpu<GpuMesh>>,
+    hidden_imported_entities: HashSet<SceneEntityId>,
 }
 
 /// Owns GPU material uploads referenced by a scene.
@@ -457,6 +466,17 @@ impl SceneMaterialRenderer {
 }
 
 impl SceneMeshRenderer {
+    /// Replaces the imported-model entities omitted from subsequent render extraction.
+    ///
+    /// This is a render-only filter. It does not mutate the scene or animation state.
+    pub fn set_hidden_imported_entities(
+        &mut self,
+        entities: impl IntoIterator<Item = SceneEntityId>,
+    ) {
+        self.hidden_imported_entities.clear();
+        self.hidden_imported_entities.extend(entities);
+    }
+
     /// Creates an empty scene mesh renderer.
     #[must_use]
     pub fn new() -> Self {
@@ -743,6 +763,9 @@ impl SceneMeshRenderer {
 
         let mut prepared = Vec::new();
         for entity_id in scene.entity_ids() {
+            if self.hidden_imported_entities.contains(&entity_id) {
+                continue;
+            }
             let Some(binding) = bindings.get(entity_id) else {
                 continue;
             };
