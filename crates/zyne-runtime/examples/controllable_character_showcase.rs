@@ -96,7 +96,9 @@ impl ControllableCharacterShowcase {
                 .scene
                 .entity_transform(self.character_entity)?
                 .translation();
-            self.first_person_camera.camera_at(position, aspect_ratio).ok()
+            self.first_person_camera
+                .camera_at(position, aspect_ratio)
+                .ok()
         } else if self.use_over_shoulder_camera {
             self.over_shoulder_camera
                 .camera_with_aspect_ratio(self.facing_yaw, aspect_ratio)
@@ -111,8 +113,8 @@ impl ControllableCharacterShowcase {
         let Some(transition) = self.camera_transition else {
             return Some(destination);
         };
-        let progress = (transition.elapsed_seconds / CAMERA_PERSPECTIVE_TRANSITION_SECONDS)
-            .clamp(0.0, 1.0);
+        let progress =
+            (transition.elapsed_seconds / CAMERA_PERSPECTIVE_TRANSITION_SECONDS).clamp(0.0, 1.0);
         let eased = progress * progress * (3.0 - 2.0 * progress);
         let from_position = transition.from.position();
         let from_target = transition.from.target();
@@ -120,7 +122,11 @@ impl ControllableCharacterShowcase {
         let to_target = destination.target();
         let position = lerp_vec3(from_position, to_position, eased);
         let target = lerp_vec3(from_target, to_target, eased);
-        Some(destination.with_pose(position, target).unwrap_or(destination))
+        Some(
+            destination
+                .with_pose(position, target)
+                .unwrap_or(destination),
+        )
     }
     fn character_target(&self) -> ZyneResult<[f32; 3]> {
         self.scene
@@ -496,9 +502,8 @@ impl Engine for ControllableCharacterShowcase {
         input: &InputState,
     ) -> ZyneResult<()> {
         if let Some(transition) = &mut self.camera_transition {
-            transition.elapsed_seconds =
-                (transition.elapsed_seconds + delta_seconds.max(0.0))
-                    .min(CAMERA_PERSPECTIVE_TRANSITION_SECONDS);
+            transition.elapsed_seconds = (transition.elapsed_seconds + delta_seconds.max(0.0))
+                .min(CAMERA_PERSPECTIVE_TRANSITION_SECONDS);
             if transition.elapsed_seconds >= CAMERA_PERSPECTIVE_TRANSITION_SECONDS {
                 self.camera_transition = None;
             }
