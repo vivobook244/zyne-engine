@@ -6,6 +6,8 @@ use zyne_core::{InputState, MouseButton};
 use zyne_math::{Camera3d, CameraError};
 
 const DEFAULT_FOV: f32 = 75.0_f32.to_radians();
+// Keep the eye point just in front of the character's head geometry.
+const DEFAULT_EYE_FORWARD_OFFSET: f32 = 0.25;
 
 /// Validated settings for a first-person eye camera.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -217,10 +219,15 @@ impl FirstPersonCameraController {
             return Err(FirstPersonCameraError::InvalidAspectRatio);
         }
 
+        let horizontal_forward = self.movement_forward();
         let position = [
-            character_position[0] + self.config.eye_offset[0],
+            character_position[0]
+                + self.config.eye_offset[0]
+                + horizontal_forward[0] * DEFAULT_EYE_FORWARD_OFFSET,
             character_position[1] + self.config.eye_offset[1],
-            character_position[2] + self.config.eye_offset[2],
+            character_position[2]
+                + self.config.eye_offset[2]
+                + horizontal_forward[2] * DEFAULT_EYE_FORWARD_OFFSET,
         ];
         if !position.iter().all(|value| value.is_finite()) {
             return Err(FirstPersonCameraError::InvalidCharacterPosition);
@@ -343,7 +350,16 @@ mod tests {
         let camera = controller
             .camera_at([2.0, 3.0, 4.0], 16.0 / 9.0)
             .expect("camera should be valid");
-        assert_eq!(camera.position(), [2.0, 4.58, 4.08]);
+        assert_eq!(camera.position(), [2.0, 4.58, 3.83]);
+    }
+
+    #[test]
+    fn camera_eye_anchor_is_offset_in_front_of_the_head_without_pitch_drift() {
+        let controller = FirstPersonCameraController::new([0.0; 3], 1.0)
+            .expect("controller should be valid");
+        let camera = controller.camera_at([0.0; 3], 1.0).expect("camera should be valid");
+        assert!((camera.position()[2] + 0.17).abs() < 1.0e-6);
+        assert!((camera.position()[1] - 1.58).abs() < 1.0e-6);
     }
 
     #[test]
