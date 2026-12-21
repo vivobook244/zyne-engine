@@ -89,19 +89,9 @@ This is a logical separation, not an instruction to create a generic trait hiera
 
 ## 6. Implementation sequence
 
-The current physical-GPU review of the stronger Aim framing remains a prerequisite to closing the existing Phase 8.3 validation checkpoint. Do not mark Phase 8.3 accepted based on documentation or CI alone.
+Implementation status has since advanced beyond this original plan; see §6.3 below. The stronger Aim framing physical-GPU review is still open and remains part of Phase 8.3 acceptance. CI or source presence alone does not close the feature.
 
-After that review:
-
-1. Close or correct the current Follow/Aim visual validation based on user feedback.
-2. Refactor the public camera state concept so perspective selection is distinct from perspective-local Aim behavior, while preserving compatibility.
-3. Formalize ThirdPersonFree as the DMC-style free-orbit follow perspective.
-4. Implement ThirdPersonFixedOverShoulder as a persistent perspective with constrained mouse look and shoulder switching; migrate existing Aim framing into an optional behavior within it.
-5. Implement FirstPerson using a character eye/head anchor and explicit look/movement orientation rules.
-6. Add transition, obstruction, movement-basis, resize, focus-loss, and showcase regression coverage for all three.
-7. Validate in CI, then on the user's local machine, then with physical-GPU visual review.
-
-The implementation order may be adjusted if a source audit reveals a safer dependency order, but the three perspective contracts must remain distinct.
+The remaining sequence is: (1) user-local latest-head validation; (2) physical-GPU review of First Person visibility/look/movement and V/C perspective handoffs, plus Follow/Aim and OTS shoulder/obstruction behavior; (3) fix any reported visual defects; (4) update acceptance only after the user confirms the review. The three perspective contracts remain distinct.
 
 ## 6.1. Source audit — Third Person Free reuse (2026-12-16)
 
@@ -152,3 +142,19 @@ The runtime facade already exports the controller and its configuration/options.
 
 
 Formatting and public API documentation corrections are recorded in the Phase Checkpoints tracker. Runtime validation remains pending.
+
+
+## 6.3. Three-perspective implementation reconciliation (2026-12-21)
+
+The source implementation is now present on `main` at [`de5dfa8d403ea9ce4923f73dd3e3f66d93ad2ea0`](https://github.com/vivobook244/zyne-engine/commit/de5dfa8d403ea9ce4923f73dd3e3f66d93ad2ea0):
+
+- **Third Person Free:** implemented by the existing `ThirdPersonCameraController` and its follow/orbit/obstruction behavior; no duplicate controller is needed.
+- **Third Person Fixed Over-the-Shoulder:** implemented by `OverShoulderCameraController` as a separate persistent perspective, with constrained character-relative yaw, pitch limits, shoulder switching/blending, optional Follow/Aim framing, and obstruction-aware placement.
+- **First Person:** implemented by `FirstPersonCameraController`, with configurable eye anchor, mouse look, bounded pitch, and yaw-based movement/facing orientation in the controllable-character showcase.
+- **Perspective handoff:** entering First Person inherits the current free/OTS world heading; leaving First Person transfers its heading back to the third-person controller to avoid a direction snap.
+- **Character model visibility:** `SceneAnimatedModelEngine` exposes per-entity visibility policy; the showcase hides its own imported character model in First Person; the application loop applies hidden imported entities to `SceneMeshRenderer` before rendering. The model is restored when leaving First Person.
+- **Showcase controls:** `V` toggles First Person/Third Person; `C` toggles Free/Over-the-Shoulder; `Q` switches OTS shoulder; `E` toggles Follow/Aim where supported.
+
+**CI:** [#1524](https://github.com/vivobook244/zyne-engine/actions/runs/50740164390) passed Ubuntu workspace validation, Windows workspace validation, and Mesa lavapipe GPU pixel regressions.
+
+**Status: IMPLEMENTED; ACCEPTANCE PENDING.** Latest-head user-local validation and physical-GPU review are not yet recorded. Visual acceptance must verify no body/head obstruction in First Person, stable mouse look, movement/facing alignment, model restoration, and seamless perspective transitions. Also retain the pending physical-GPU review of the stronger Aim framing and OTS behavior. Do not mark Phase 8.3 or Phase 8 complete until these gates are confirmed.
