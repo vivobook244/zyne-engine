@@ -316,18 +316,22 @@ fn update_camera_perspective_input(
             // free third-person controller stores the camera's rearward orbit
             // heading. Convert between those conventions at the handoff.
             let yaw = first_person_camera.yaw();
-            *facing_yaw = yaw;
-            free_camera.set_yaw(third_person_orbit_yaw(yaw));
+            *facing_yaw = third_person_orbit_yaw(yaw);
+            // FP yaw already points along the rearward third-person orbit.
+            free_camera.set_yaw(yaw);
             over_shoulder_camera.offset_yaw(-over_shoulder_camera.yaw_offset());
             *use_first_person_camera = false;
         } else {
             let yaw = if *use_over_shoulder_camera {
-                *facing_yaw + over_shoulder_camera.yaw_offset()
+                third_person_orbit_yaw(*facing_yaw + over_shoulder_camera.yaw_offset())
             } else {
                 first_person_forward_yaw(free_camera.yaw())
             };
             first_person_camera.set_yaw(yaw);
-            *facing_yaw = yaw;
+            // The FP view heading is opposite the character's body yaw.
+            if !*use_over_shoulder_camera {
+                *facing_yaw = third_person_orbit_yaw(yaw);
+            }
             *use_first_person_camera = true;
         }
         tracing::info!(
@@ -344,8 +348,9 @@ fn update_camera_perspective_input(
     if input.just_key_pressed(KeyCode::C) {
         if *use_first_person_camera {
             let yaw = first_person_camera.yaw();
-            *facing_yaw = yaw;
-            free_camera.set_yaw(third_person_orbit_yaw(yaw));
+            *facing_yaw = third_person_orbit_yaw(yaw);
+            // FP yaw already points along the rearward third-person orbit.
+            free_camera.set_yaw(yaw);
             over_shoulder_camera.offset_yaw(-over_shoulder_camera.yaw_offset());
             *use_first_person_camera = false;
         }
@@ -366,9 +371,9 @@ fn third_person_orbit_yaw(character_yaw: f32) -> f32 {
     (character_yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
 }
 
-/// Converts the third-person camera's rearward orbit yaw to a forward view heading.
+/// The FP camera and free third-person camera share the same rearward-orbit yaw.
 fn first_person_forward_yaw(orbit_yaw: f32) -> f32 {
-    third_person_orbit_yaw(orbit_yaw)
+    orbit_yaw.rem_euclid(std::f32::consts::TAU)
 }
 
 fn quick_turn_yaw(turn: QuickTurnState, progress: f32) -> f32 {
@@ -1149,7 +1154,7 @@ mod tests {
         );
 
         assert!(use_first_person);
-        assert!((first_person.yaw() - third_person_orbit_yaw(0.8)).abs() < 1.0e-6);
+        assert!((first_person.yaw() - 0.8).abs() < 1.0e-6);
         assert!((facing_yaw - third_person_orbit_yaw(0.8)).abs() < 1.0e-6);
     }
 
@@ -1180,8 +1185,8 @@ mod tests {
         );
 
         assert!(use_first_person);
-        assert!((first_person.yaw() - 1.45).abs() < 1.0e-6);
-        assert!((facing_yaw - 1.45).abs() < 1.0e-6);
+        assert!((first_person.yaw() - third_person_orbit_yaw(1.45)).abs() < 1.0e-6);
+        assert!((facing_yaw - 1.1).abs() < 1.0e-6);
     }
 
     #[test]
@@ -1211,8 +1216,8 @@ mod tests {
         );
 
         assert!(!use_first_person);
-        assert!((free.yaw() - third_person_orbit_yaw(2.2)).abs() < 1.0e-6);
-        assert!((facing_yaw - 2.2).abs() < 1.0e-6);
+        assert!((free.yaw() - 2.2).abs() < 1.0e-6);
+        assert!((facing_yaw - third_person_orbit_yaw(2.2)).abs() < 1.0e-6);
     }
 
     #[test]
