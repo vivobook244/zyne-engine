@@ -329,6 +329,12 @@ impl Application {
         let mut mesh_renderer = SceneMeshRenderer::new();
         let mut material_renderer = SceneMaterialRenderer::new();
         let render_hook: SceneRenderHook<E> = Box::new(move |engine, graphics, camera| {
+            let hidden_entities = engine
+                .scene()
+                .entity_ids()
+                .into_iter()
+                .filter(|entity_id| !engine.is_imported_model_render_visible(*entity_id));
+            mesh_renderer.set_hidden_imported_entities(hidden_entities);
             material_renderer
                 .sync_materials(
                     graphics,
