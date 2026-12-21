@@ -124,11 +124,7 @@ impl Camera3d {
     ///
     /// # Errors
     /// Returns a camera validation error when the requested view pose is invalid.
-    pub fn with_pose(
-        &self,
-        position: [f32; 3],
-        target: [f32; 3],
-    ) -> Result<Self, CameraError> {
+    pub fn with_pose(&self, position: [f32; 3], target: [f32; 3]) -> Result<Self, CameraError> {
         Self::new(
             position,
             target,
