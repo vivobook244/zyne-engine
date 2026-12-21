@@ -312,16 +312,19 @@ fn update_camera_perspective_input(
 ) {
     if input.just_key_pressed(KeyCode::V) {
         if *use_first_person_camera {
+            // First-person yaw is the character's forward heading, while the
+            // free third-person controller stores the camera's rearward orbit
+            // heading. Convert between those conventions at the handoff.
             let yaw = first_person_camera.yaw();
             *facing_yaw = yaw;
-            free_camera.set_yaw(yaw);
+            free_camera.set_yaw(third_person_orbit_yaw(yaw));
             over_shoulder_camera.offset_yaw(-over_shoulder_camera.yaw_offset());
             *use_first_person_camera = false;
         } else {
             let yaw = if *use_over_shoulder_camera {
                 *facing_yaw + over_shoulder_camera.yaw_offset()
             } else {
-                free_camera.yaw()
+                first_person_forward_yaw(free_camera.yaw())
             };
             first_person_camera.set_yaw(yaw);
             *facing_yaw = yaw;
@@ -356,6 +359,16 @@ fn update_camera_perspective_input(
             }
         );
     }
+}
+
+/// Converts a character's forward heading to the rearward third-person orbit yaw.
+fn third_person_orbit_yaw(character_yaw: f32) -> f32 {
+    (character_yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
+}
+
+/// Converts the third-person camera's rearward orbit yaw to a forward view heading.
+fn first_person_forward_yaw(orbit_yaw: f32) -> f32 {
+    third_person_orbit_yaw(orbit_yaw)
 }
 
 fn quick_turn_yaw(turn: QuickTurnState, progress: f32) -> f32 {
@@ -1137,7 +1150,7 @@ mod tests {
 
         assert!(use_first_person);
         assert!((first_person.yaw() - 0.8).abs() < 1.0e-6);
-        assert!((facing_yaw - 0.8).abs() < 1.0e-6);
+        assert!((facing_yaw - 0.8).abs() < 1.0e-6);\n        assert!((free.yaw() - third_person_orbit_yaw(0.8)).abs() < 1.0e-6);
     }
 
     #[test]
@@ -1198,7 +1211,7 @@ mod tests {
         );
 
         assert!(!use_first_person);
-        assert!((free.yaw() - 2.2).abs() < 1.0e-6);
+        assert!((free.yaw() - third_person_orbit_yaw(2.2)).abs() < 1.0e-6);
         assert!((facing_yaw - 2.2).abs() < 1.0e-6);
     }
 
@@ -1231,7 +1244,7 @@ mod tests {
 
         assert!(!use_first_person);
         assert!(use_ots);
-        assert!((free.yaw() - 2.4).abs() < 1.0e-6);
+        assert!((free.yaw() - third_person_orbit_yaw(2.4)).abs() < 1.0e-6);
         assert!((facing_yaw - 2.4).abs() < 1.0e-6);
         assert!(ots.yaw_offset().abs() < 1.0e-6);
     }
