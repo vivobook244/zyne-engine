@@ -355,9 +355,11 @@ mod tests {
 
     #[test]
     fn camera_eye_anchor_is_offset_in_front_of_the_head_without_pitch_drift() {
-        let controller = FirstPersonCameraController::new([0.0; 3], 1.0)
-            .expect("controller should be valid");
-        let camera = controller.camera_at([0.0; 3], 1.0).expect("camera should be valid");
+        let controller =
+            FirstPersonCameraController::new([0.0; 3], 1.0).expect("controller should be valid");
+        let camera = controller
+            .camera_at([0.0; 3], 1.0)
+            .expect("camera should be valid");
         assert!((camera.position()[2] + 0.17).abs() < 1.0e-6);
         assert!((camera.position()[1] - 1.58).abs() < 1.0e-6);
     }
