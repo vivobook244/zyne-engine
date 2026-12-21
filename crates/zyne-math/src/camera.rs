@@ -119,6 +119,27 @@ impl Camera3d {
         Ok(())
     }
 
+    /// Rebuilds this camera with a new world-space position and target while
+    /// preserving its projection and up-vector settings.
+    ///
+    /// # Errors
+    /// Returns a camera validation error when the requested view pose is invalid.
+    pub fn with_pose(
+        &self,
+        position: [f32; 3],
+        target: [f32; 3],
+    ) -> Result<Self, CameraError> {
+        Self::new(
+            position,
+            target,
+            self.up,
+            self.vertical_fov_radians,
+            self.aspect_ratio,
+            self.near,
+            self.far,
+        )
+    }
+
     /// Returns the camera's view matrix in column-major layout.
     #[must_use]
     pub fn view_matrix(&self) -> [[f32; 4]; 4] {
@@ -420,5 +441,17 @@ mod tests {
             Err(CameraError::InvalidAspectRatio)
         );
         assert_eq!(camera.aspect_ratio(), 2.0);
+    }
+
+    #[test]
+    fn with_pose_preserves_projection_and_up_settings() {
+        let original = camera();
+        let moved = original
+            .with_pose([1.0, 3.0, 5.0], [0.0, 1.0, 0.0])
+            .expect("new pose should remain valid");
+        assert_eq!(moved.position(), [1.0, 3.0, 5.0]);
+        assert_eq!(moved.target(), [0.0, 1.0, 0.0]);
+        assert_eq!(moved.aspect_ratio(), original.aspect_ratio());
+        assert_eq!(moved.projection_matrix(), original.projection_matrix());
     }
 }

@@ -63,6 +63,7 @@ struct ControllableCharacterShowcase {
     camera: ThirdPersonCameraController,
     over_shoulder_camera: OverShoulderCameraController,
     first_person_camera: FirstPersonCameraController,
+    camera_transition: Option<CameraPerspectiveTransition>,
     use_first_person_camera: bool,
     use_over_shoulder_camera: bool,
     camera_placement_blocked: bool,
@@ -79,8 +80,48 @@ struct QuickTurnState {
 }
 
 const QUICK_TURN_DURATION_SECONDS: f32 = 0.45;
+const CAMERA_PERSPECTIVE_TRANSITION_SECONDS: f32 = 0.28;
+const CAMERA_TRANSITION_ASPECT_RATIO: f32 = 16.0 / 9.0;
+
+#[derive(Clone, Copy, Debug)]
+struct CameraPerspectiveTransition {
+    from: zyne_runtime::Camera3d,
+    elapsed_seconds: f32,
+}
 
 impl ControllableCharacterShowcase {
+    fn active_camera(&self, aspect_ratio: f32) -> Option<zyne_runtime::Camera3d> {
+        if self.use_first_person_camera {
+            let position = self
+                .scene
+                .entity_transform(self.character_entity)?
+                .translation();
+            self.first_person_camera.camera_at(position, aspect_ratio).ok()
+        } else if self.use_over_shoulder_camera {
+            self.over_shoulder_camera
+                .camera_with_aspect_ratio(self.facing_yaw, aspect_ratio)
+                .ok()
+        } else {
+            self.camera.camera_at_follow_target(aspect_ratio).ok()
+        }
+    }
+
+    fn rendered_camera(&self, aspect_ratio: f32) -> Option<zyne_runtime::Camera3d> {
+        let destination = self.active_camera(aspect_ratio)?;
+        let Some(transition) = self.camera_transition else {
+            return Some(destination);
+        };
+        let progress = (transition.elapsed_seconds / CAMERA_PERSPECTIVE_TRANSITION_SECONDS)
+            .clamp(0.0, 1.0);
+        let eased = progress * progress * (3.0 - 2.0 * progress);
+        let from_position = transition.from.position();
+        let from_target = transition.from.target();
+        let to_position = destination.position();
+        let to_target = destination.target();
+        let position = lerp_vec3(from_position, to_position, eased);
+        let target = lerp_vec3(from_target, to_target, eased);
+        Some(destination.with_pose(position, target).unwrap_or(destination))
+    }
     fn character_target(&self) -> ZyneResult<[f32; 3]> {
         self.scene
             .entity_transform(self.character_entity)
@@ -246,6 +287,14 @@ impl ControllableCharacterShowcase {
     }
 }
 
+fn lerp_vec3(from: [f32; 3], to: [f32; 3], progress: f32) -> [f32; 3] {
+    [
+        from[0] + (to[0] - from[0]) * progress,
+        from[1] + (to[1] - from[1]) * progress,
+        from[2] + (to[2] - from[2]) * progress,
+    ]
+}
+
 fn update_camera_perspective_input(
     input: &InputState,
     use_first_person_camera: &mut bool,
@@ -387,6 +436,14 @@ impl Engine for ControllableCharacterShowcase {
         _context: &EngineContext,
         input: &InputState,
     ) -> ZyneResult<()> {
+        let changes_first_person_perspective = input.just_key_pressed(KeyCode::V)
+            || (input.just_key_pressed(KeyCode::C) && self.use_first_person_camera);
+        let transition_start = if changes_first_person_perspective {
+            self.rendered_camera(CAMERA_TRANSITION_ASPECT_RATIO)
+        } else {
+            None
+        };
+
         update_camera_perspective_input(
             input,
             &mut self.use_first_person_camera,
@@ -396,6 +453,12 @@ impl Engine for ControllableCharacterShowcase {
             &mut self.over_shoulder_camera,
             &mut self.camera,
         );
+        if let Some(from) = transition_start {
+            self.camera_transition = Some(CameraPerspectiveTransition {
+                from,
+                elapsed_seconds: 0.0,
+            });
+        }
         start_quick_turn(
             input,
             self.use_first_person_camera,
@@ -432,6 +495,15 @@ impl Engine for ControllableCharacterShowcase {
         delta_seconds: f32,
         input: &InputState,
     ) -> ZyneResult<()> {
+        if let Some(transition) = &mut self.camera_transition {
+            transition.elapsed_seconds =
+                (transition.elapsed_seconds + delta_seconds.max(0.0))
+                    .min(CAMERA_PERSPECTIVE_TRANSITION_SECONDS);
+            if transition.elapsed_seconds >= CAMERA_PERSPECTIVE_TRANSITION_SECONDS {
+                self.camera_transition = None;
+            }
+        }
+
         let target = self.character_target()?;
         if self.quick_turn.is_some() {
             self.update_quick_turn(delta_seconds)?;
@@ -439,6 +511,39 @@ impl Engine for ControllableCharacterShowcase {
         }
         if self.use_first_person_camera {
             self.update_facing(delta_seconds, input)?;
+            // Keep both third-person controllers following the live character
+            // pose while FP is active. This prevents a stale camera target from
+            // being exposed when the player switches back to a third-person view.
+            let neutral_input = InputState::new();
+            if self.use_over_shoulder_camera {
+                match self.over_shoulder_camera.update_with_obstruction(
+                    &neutral_input,
+                    target,
+                    self.facing_yaw,
+                    delta_seconds,
+                    &self.scene,
+                    self.character_entity,
+                ) {
+                    Ok(_) => self.camera_placement_blocked = false,
+                    Err(OverShoulderCameraError::NoValidCameraPlacement) => {
+                        self.camera_placement_blocked = true;
+                    }
+                    Err(error) => return Err(subsystem_error(error)),
+                }
+            } else {
+                match self.camera.update_follow_with_obstruction(
+                    target,
+                    delta_seconds,
+                    &self.scene,
+                    self.character_entity,
+                ) {
+                    Ok(_) => self.camera_placement_blocked = false,
+                    Err(ThirdPersonCameraError::NoValidCameraPlacement) => {
+                        self.camera_placement_blocked = true;
+                    }
+                    Err(error) => return Err(subsystem_error(error)),
+                }
+            }
             return Ok(());
         }
         if self.use_over_shoulder_camera {
@@ -488,21 +593,7 @@ impl Engine for ControllableCharacterShowcase {
         _context: &EngineContext,
         aspect_ratio: f32,
     ) -> Option<zyne_runtime::Camera3d> {
-        if self.use_first_person_camera {
-            let character_position = self
-                .scene
-                .entity_transform(self.character_entity)?
-                .translation();
-            self.first_person_camera
-                .camera_at(character_position, aspect_ratio)
-                .ok()
-        } else if self.use_over_shoulder_camera {
-            self.over_shoulder_camera
-                .camera_with_aspect_ratio(self.facing_yaw, aspect_ratio)
-                .ok()
-        } else {
-            self.camera.camera_at_follow_target(aspect_ratio).ok()
-        }
+        self.rendered_camera(aspect_ratio)
     }
 
     fn on_shutdown(&mut self, _context: &EngineContext) -> ZyneResult<()> {
@@ -926,6 +1017,7 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
         camera,
         over_shoulder_camera,
         first_person_camera,
+        camera_transition: None,
         use_first_person_camera: false,
         use_over_shoulder_camera: false,
         camera_placement_blocked: false,
@@ -941,6 +1033,47 @@ mod tests {
         CameraShoulder, FirstPersonCameraController, OverShoulderCameraController,
         ThirdPersonCameraController, ThirdPersonCameraMode,
     };
+
+    #[test]
+    fn camera_pose_interpolation_reaches_destination_without_snapping() {
+        let from = zyne_runtime::Camera3d::new(
+            [0.0, 2.0, 5.0],
+            [0.0, 1.0, 0.0],
+            [0.0, 1.0, 0.0],
+            55.0_f32.to_radians(),
+            16.0 / 9.0,
+            0.1,
+            100.0,
+        )
+        .unwrap();
+        let to = zyne_runtime::Camera3d::new(
+            [1.0, 1.7, 0.2],
+            [1.0, 1.7, 1.2],
+            [0.0, 1.0, 0.0],
+            55.0_f32.to_radians(),
+            16.0 / 9.0,
+            0.1,
+            100.0,
+        )
+        .unwrap();
+        let halfway = to
+            .with_pose(
+                lerp_vec3(from.position(), to.position(), 0.5),
+                lerp_vec3(from.target(), to.target(), 0.5),
+            )
+            .unwrap();
+        assert_eq!(halfway.position(), [0.5, 1.85, 2.6]);
+        assert_eq!(halfway.target(), [0.5, 1.35, 0.5]);
+
+        let complete = to
+            .with_pose(
+                lerp_vec3(from.position(), to.position(), 1.0),
+                lerp_vec3(from.target(), to.target(), 1.0),
+            )
+            .unwrap();
+        assert_eq!(complete.position(), to.position());
+        assert_eq!(complete.target(), to.target());
+    }
 
     #[test]
     fn c_key_toggles_ots_perspective() {
