@@ -837,3 +837,14 @@ User-confirmed physical-GPU visual review found two defects in the First Person 
 - Added regression tests for gradual convergence, no overshoot, invalid/zero delta handling, and activation by each WASD key.
 - Code commit: `36814bdf3b77f6ad488a7db51cc8de1adcec6475`.
 - **Status: implementation committed; CI, latest-head local validation, and physical-GPU visual review pending.** Verify that moving with W/A/S/D returns OTS Follow behind the character smoothly, stationary camera orbit remains user-controlled, OTS Aim does not recenter, and Third Person Free / First Person remain unchanged.
+
+
+## OTS Follow — camera look-around and idle recenter (2026-12-22)
+
+- Follow-up to the accepted visual result for WASD-triggered OTS Follow recentering: user requested that camera look-around remain available while the character moves in any direction, with recentering triggered by camera-look inactivity instead of movement input.
+- Replaced WASD-based recenter activation with right-mouse cursor-activity tracking. Cursor movement while right mouse is held resets the idle timer, including while WASD movement is active.
+- After 0.65 seconds without active camera-look input, OTS Follow smoothly returns its yaw offset toward zero (default rear camera position) using the existing exponential smoothing response.
+- OTS Aim, Third Person Free, First Person, and character-relative WASD movement are unchanged.
+- Regression test covers active mouse-look detection and idle detection; recenter convergence/no-overshoot tests remain in place.
+- Code commit: `2f4f6dbe718b237ee80c158307fadf8fddeec5a8`.
+- **Status: code/docs committed; CI and user-local validation pending.** Physical-GPU review must verify free camera look-around during W/A/S/D movement, recenter after mouse-look stops, and no recenter in OTS Aim.
