@@ -814,3 +814,9 @@ User-confirmed physical-GPU visual review found two defects in the First Person 
 - Third Person Free controls and third-person right-mouse orbit behavior are unchanged.
 - Code commits: `cb288a8` (FP mouse look), `9f84c70` and `5fac38c` (OTS movement/facing separation). Documentation commit: `8cdcec1`.
 - **Status:** CI and latest-head user-local validation pending. Physical-GPU review must confirm OTS Follow/Aim movement remains aligned with character heading while the camera is orbited, Aim still turns the character toward the aim direction, and FP mouse look plus WASD work without right-click. Do not mark the broader Phase 8.3 integration accepted yet.
+
+
+### Phase 8.3 CI follow-up — First Person mouse-look fixture (2026-12-22)
+
+- CI #1553 caught a stale right-mouse event in the `set_yaw` pitch-preservation test; this was test-fixture-only, not a controller logic failure.
+- Removed that event in `478633d`. CI #1556 is running against the corrected code. No green CI or local validation is claimed yet.
