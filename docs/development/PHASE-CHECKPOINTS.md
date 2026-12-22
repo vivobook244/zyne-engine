@@ -826,3 +826,12 @@ User-confirmed physical-GPU visual review found two defects in the First Person 
 
 - CI #1556: GPU pixel regressions passed; formatting and Clippy passed on Ubuntu/Windows. Workspace tests failed on both platforms because `cursor_motion_without_right_mouse_changes_view` supplied two cursor positions in the same input frame. The controller samples cursor position once per frame, so the first sample was a baseline and no delta was expected yet.
 - Corrected the regression test to use two separate input frames in commit `e06f4db`. CI #1559 is queued. Do not claim the camera-control fix green until CI #1559 passes.
+
+## OTS Follow — automatic camera recenter while moving (2026-12-22)
+
+- User approved automatic recentering for **OTS Follow only**. When any WASD movement key is held, the camera's horizontal yaw offset smoothly converges toward zero, returning the view behind the character.
+- Recenter uses frame-time-based exponential smoothing; it does not snap. It is inactive while stationary and is not applied in OTS Aim, Third Person Free, or First Person.
+- Existing OTS Follow/Aim movement basis and Aim-facing behavior are preserved. Right-mouse camera input remains available; the recenter runs alongside normal OTS obstruction-safe camera updates.
+- Added regression tests for gradual convergence, no overshoot, invalid/zero delta handling, and activation by each WASD key.
+- Code commit: `36814bdf3b77f6ad488a7db51cc8de1adcec6475`.
+- **Status: implementation committed; CI, latest-head local validation, and physical-GPU visual review pending.** Verify that moving with W/A/S/D returns OTS Follow behind the character smoothly, stationary camera orbit remains user-controlled, OTS Aim does not recenter, and Third Person Free / First Person remain unchanged.
