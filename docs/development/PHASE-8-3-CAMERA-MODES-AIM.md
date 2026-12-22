@@ -198,3 +198,15 @@ The user identified that the existing Aim mode still felt like a zoomed Follow c
 - **First Person perspective handoff visual check: ACCEPTED.**
 - Scope boundary: this acceptance covers the reported First Person forward-view and V-key handoff behavior. It does not independently certify every remaining Phase 8.3 item or the full Phase 8 integration acceptance.
 - Latest-head user-local five-gate validation has not yet been explicitly confirmed after the yaw corrections; do not claim it passed.
+
+## Phase 8.3 — latest-head user-local validation (2026-12-22)
+
+- User pulled `main` from `48300d1` to documentation head `22a2022` and ran all five required gates.
+- `cargo fmt --all -- --check`: PASS.
+- `cargo clippy --locked --workspace --all-targets -- -D warnings`: PASS.
+- `cargo test --locked --workspace`: PASS — **511 passed, 0 failed, 3 ignored**. The ignored tests require a headless GPU adapter.
+- `cargo check --locked --workspace`: PASS.
+- `git diff --check`: PASS.
+- **Latest-head user-local five-gate validation: ACCEPTED.**
+- Scope boundary: this confirms the local Rust/diff gates only. It does not by itself complete the remaining physical-GPU showcase checklist or accept the full three-perspective feature / Phase 8 integration.
+- Next: continue the remaining Phase 8.3 physical-GPU showcase acceptance checks; record each visual result before declaring the broader feature complete.
