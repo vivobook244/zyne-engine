@@ -210,3 +210,11 @@ The user identified that the existing Aim mode still felt like a zoomed Follow c
 - **Latest-head user-local five-gate validation: ACCEPTED.**
 - Scope boundary: this confirms the local Rust/diff gates only. It does not by itself complete the remaining physical-GPU showcase checklist or accept the full three-perspective feature / Phase 8 integration.
 - Next: continue the remaining Phase 8.3 physical-GPU showcase acceptance checks; record each visual result before declaring the broader feature complete.
+
+## Phase 8.3 — Third Person Free to First Person heading handoff fix (2026-12-22)
+
+- User visual review found that entering First Person while the character had turned independently of the stationary Third Person Free camera inherited the camera orbit heading instead of the character's actual forward heading.
+- Updated `crates/zyne-runtime/examples/controllable_character_showcase.rs` so Free-to-FP handoff derives the FP yaw from `facing_yaw` using the existing character/orbit convention. OTS-to-FP handoff remains based on the OTS character heading plus its yaw offset.
+- Updated the regression test to deliberately set different character and free-camera headings and assert that First Person inherits the character heading.
+- Fix commit: `119f48dd7df55408090017039f81cc8df9adb76a`.
+- Automated CI and user-local validation are pending. Recheck FP entry from Free mode, FP-to-TP handoff, and OTS-to-FP behavior before accepting the camera handoff.
