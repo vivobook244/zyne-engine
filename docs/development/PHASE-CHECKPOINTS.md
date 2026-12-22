@@ -795,3 +795,11 @@ User-confirmed physical-GPU visual review found two defects in the First Person 
 - **Latest-head user-local five-gate validation: ACCEPTED.**
 - Scope boundary: this confirms automated local validation only. It does not independently accept the remaining physical-GPU showcase checklist, the complete three-perspective feature, or Phase 8 integration.
 - Next: continue the remaining Phase 8.3 physical-GPU showcase acceptance checks and record the user's results.
+
+## Phase 8.3 — Third Person Free to First Person heading handoff fix (2026-12-22)
+
+- User visual review found that entering First Person while the character had turned independently of the stationary Third Person Free camera inherited the camera orbit heading instead of the character's actual forward heading.
+- Updated `crates/zyne-runtime/examples/controllable_character_showcase.rs` so Free-to-FP handoff derives FP yaw from `facing_yaw` using the existing character/orbit convention. OTS-to-FP handoff remains based on the OTS character heading plus its yaw offset.
+- Updated the regression test to deliberately set different character and free-camera headings and assert that First Person inherits the character heading.
+- Fix commit: `119f48dd7df55408090017039f81cc8df9adb76a`.
+- Automated CI and user-local validation are pending. Recheck FP entry from Free mode, FP-to-TP handoff, and OTS-to-FP behavior before accepting the camera handoff.
