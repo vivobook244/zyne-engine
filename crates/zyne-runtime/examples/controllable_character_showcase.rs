@@ -247,14 +247,17 @@ impl ControllableCharacterShowcase {
         if self.quick_turn.is_some() {
             return Ok(());
         }
-        // In Aim mode the camera's horizontal look direction owns character
-        // facing, even while stationary. Movement remains camera-relative, so
-        // WASD naturally becomes strafing/forward movement around the aim axis.
-        let (forward, right) = self.movement_basis();
         let aim_mode = if self.use_over_shoulder_camera {
             self.over_shoulder_camera.mode_state().target_mode() == ThirdPersonCameraMode::Aim
         } else {
             self.camera.mode_state().target_mode() == ThirdPersonCameraMode::Aim
+        };
+        // OTS Aim still turns the character toward the camera's aim direction,
+        // but the WASD movement basis itself remains character-relative.
+        let (forward, right) = if self.use_over_shoulder_camera && aim_mode {
+            ots_movement_basis(self.facing_yaw + self.over_shoulder_camera.yaw_offset())
+        } else {
+            self.movement_basis()
         };
         // In OTS Follow, pressing only S is a backpedal action. Keep the
         // character's facing stable so the camera-relative movement basis does
