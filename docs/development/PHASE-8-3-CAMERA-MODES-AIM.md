@@ -187,3 +187,14 @@ The user identified that the existing Aim mode still felt like a zoomed Follow c
 - User-local validation at pulled head `c309059`: formatting, strict locked Clippy, locked workspace tests (**492 passed, 0 failed, 3 ignored**), workspace check, and `git diff --check` all passed.
 - **Follow/Aim foundation and current Aim visual acceptance: ACCEPTED.**
 - Scope boundary: the accepted work is the existing third-person Follow/Aim foundation. The separately agreed First Person, Third Person Free, and Third Person Fixed Over-the-Shoulder perspectives are a future implementation scope; they are not claimed complete by this acceptance.
+
+
+## Phase 8.3 — First Person handoff visual acceptance (2026-12-22)
+
+- Latest implementation head reviewed: `48300d1205e2f2eab2bb3e90b954f2c67e175544`.
+- CI #1542 passed all three jobs: Ubuntu workspace validation, Windows workspace validation, and Mesa lavapipe GPU pixel regressions ([CI #1542](https://github.com/vivobook244/zyne-engine/actions/runs/50776111152)).
+- User-confirmed physical-GPU review: the First Person view faces forward; WASD follows the view direction; returning to Third Person places the camera behind the character; and switching perspective without movement input does not rotate the character unexpectedly.
+- The yaw handoff correction is covered by commits `09d3726`, `78b6ae3`, and `48300d1`.
+- **First Person perspective handoff visual check: ACCEPTED.**
+- Scope boundary: this acceptance covers the reported First Person forward-view and V-key handoff behavior. It does not independently certify every remaining Phase 8.3 item or the full Phase 8 integration acceptance.
+- Latest-head user-local five-gate validation has not yet been explicitly confirmed after the yaw corrections; do not claim it passed.
