@@ -820,3 +820,9 @@ User-confirmed physical-GPU visual review found two defects in the First Person 
 
 - CI #1553 caught a stale right-mouse event in the `set_yaw` pitch-preservation test; this was test-fixture-only, not a controller logic failure.
 - Removed that event in `478633d`. CI #1556 is running against the corrected code. No green CI or local validation is claimed yet.
+
+
+### Phase 8.3 CI follow-up — cursor sample test correction (2026-12-22)
+
+- CI #1556: GPU pixel regressions passed; formatting and Clippy passed on Ubuntu/Windows. Workspace tests failed on both platforms because `cursor_motion_without_right_mouse_changes_view` supplied two cursor positions in the same input frame. The controller samples cursor position once per frame, so the first sample was a baseline and no delta was expected yet.
+- Corrected the regression test to use two separate input frames in commit `e06f4db`. CI #1559 is queued. Do not claim the camera-control fix green until CI #1559 passes.
