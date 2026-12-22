@@ -275,3 +275,9 @@ The user confirmed the previous OTS Follow recenter-on-WASD behavior worked, the
 - Added regression coverage for active mouse-look detection and the idle transition; existing exponential recenter smoothing/no-overshoot tests remain applicable.
 - Implementation commit: `2f4f6dbe718b237ee80c158307fadf8fddeec5a8`.
 - **Status: implementation committed; CI, user-local five-gate validation, and physical-GPU visual verification pending.** Verify camera orbit while moving in all WASD directions, pause mouse-look while still moving and while stationary, confirm smooth return behind the character, and ensure OTS Aim does not recenter.
+
+
+### OTS Follow idle-recenter formatting correction — 2026-12-22
+
+- CI run `51004387588` caught a formatting-only failure in the OTS Follow idle-recenter branch; the formatter requested the opening brace on its own line. No compiler, Clippy, or test failure was reached in the Ubuntu job.
+- Applied the exact rustfmt layout in commit `84f6b3d25d18001bfb093278f807c0f4bf6b75bb`. Fresh CI is required before validation can be considered green.
