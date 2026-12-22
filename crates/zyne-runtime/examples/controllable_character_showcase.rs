@@ -511,10 +511,8 @@ impl Engine for ControllableCharacterShowcase {
                 .map_err(subsystem_error)?;
         } else if self.use_over_shoulder_camera {
             update_over_shoulder_input(&mut self.over_shoulder_camera, input)?;
-            self.ots_look.camera_look_input_active = update_ots_camera_look_activity(
-                input,
-                &mut self.ots_look.last_cursor_position,
-            );
+            self.ots_look.camera_look_input_active =
+                update_ots_camera_look_activity(input, &mut self.ots_look.last_cursor_position);
         } else {
             self.ots_look.camera_look_input_active = false;
             self.ots_look.last_cursor_position = input.cursor_position();
