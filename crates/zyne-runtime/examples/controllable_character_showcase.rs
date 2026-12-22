@@ -574,8 +574,7 @@ impl Engine for ControllableCharacterShowcase {
             return Ok(());
         }
         if self.use_over_shoulder_camera {
-            if self.over_shoulder_camera.mode_state().target_mode()
-                == ThirdPersonCameraMode::Follow
+            if self.over_shoulder_camera.mode_state().target_mode() == ThirdPersonCameraMode::Follow
                 && is_ots_follow_moving(input)
             {
                 let recenter_delta = ots_follow_recenter_delta(
