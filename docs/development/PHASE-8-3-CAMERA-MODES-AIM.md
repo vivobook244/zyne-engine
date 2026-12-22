@@ -281,3 +281,10 @@ The user confirmed the previous OTS Follow recenter-on-WASD behavior worked, the
 
 - CI run `51004387588` caught a formatting-only failure in the OTS Follow idle-recenter branch; the formatter requested the opening brace on its own line. No compiler, Clippy, or test failure was reached in the Ubuntu job.
 - Applied the exact rustfmt layout in commit `84f6b3d25d18001bfb093278f807c0f4bf6b75bb`. Fresh CI is required before validation can be considered green.
+
+
+### OTS Follow idle-recenter Clippy correction (2026-12-22)
+
+- CI runs `51004512426` and `51004545684` reached workspace Clippy and failed on two issues: strict floating-point cursor-position comparisons, and the showcase update method exceeding the `too_many_lines` threshold after the new logic.
+- Replaced strict float equality with bitwise cursor-coordinate change detection (cursor movement is an event/sample comparison, not numeric measurement), and extracted OTS Follow recenter timing into `update_ots_follow_recenter` to keep the scene update method focused.
+- Fix commit: `bb88108f105ae1890b18e99be00fc05f54fe26cc`. CI and local validation are pending.
