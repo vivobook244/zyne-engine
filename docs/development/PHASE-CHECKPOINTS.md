@@ -873,3 +873,10 @@ User-confirmed physical-GPU visual review found two defects in the First Person 
 
 - CI runs `51010974033`, `51010994798`, and `51011009290` failed at `cargo fmt --all -- --check`; GPU regression jobs were still running at inspection time.
 - Rustfmt requires the closing brace of the cursor-position match arm to align without the extra indentation. Corrected in code commit `32ce0d0`; fresh CI is required before pulling.
+
+
+### OTS Follow camera look-around and idle recenter — CI result (2026-12-22)
+
+- Final code commit: `6f9c057c4c5a0b77354046c239183759223ef90f` (`6f9c057`).
+- GitHub Actions run `51014113498` passed Windows validation, Ubuntu validation, and Mesa lavapipe GPU pixel regressions. Formatting, strict Clippy, workspace tests, workspace check, headless lifecycle smoke test, and GPU regression checks all passed.
+- **Automated CI: GREEN.** Latest-head user-local five-gate validation and physical-GPU visual review remain pending; visual acceptance is not claimed.
