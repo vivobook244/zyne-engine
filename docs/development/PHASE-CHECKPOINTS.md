@@ -782,3 +782,16 @@ User-confirmed physical-GPU visual review found two defects in the First Person 
 - **First Person handoff visual check: ACCEPTED.**
 - Latest-head user-local five-gate validation after these yaw corrections is not yet confirmed. Do not mark the full Phase 8.3 or Phase 8 integration accepted on this evidence alone.
 - Next: confirm the five local gates on the latest main head, then continue the remaining Phase 8.3 showcase acceptance checklist and update the checkpoint with its exact evidence.
+
+## Phase 8.3 — latest-head user-local validation (2026-12-22)
+
+- User pulled `main` to documentation head `22a2022` and confirmed all five local gates passed:
+  - `cargo fmt --all -- --check` — PASS.
+  - `cargo clippy --locked --workspace --all-targets -- -D warnings` — PASS.
+  - `cargo test --locked --workspace` — **511 passed, 0 failed, 3 ignored**.
+  - `cargo check --locked --workspace` — PASS.
+  - `git diff --check` — PASS.
+- The three ignored tests require a headless GPU adapter; they are not failures.
+- **Latest-head user-local five-gate validation: ACCEPTED.**
+- Scope boundary: this confirms automated local validation only. It does not independently accept the remaining physical-GPU showcase checklist, the complete three-perspective feature, or Phase 8 integration.
+- Next: continue the remaining Phase 8.3 physical-GPU showcase acceptance checks and record the user's results.
