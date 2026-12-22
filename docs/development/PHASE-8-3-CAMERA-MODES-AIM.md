@@ -262,3 +262,16 @@ Corrections committed:
 - Added regression tests for gradual convergence, no overshoot, invalid/zero delta handling, and activation by each WASD key.
 - Code commit: `36814bdf3b77f6ad488a7db51cc8de1adcec6475`.
 - **Status: implementation committed; CI, latest-head local validation, and physical-GPU visual review pending.** Verify that moving with W/A/S/D returns OTS Follow behind the character smoothly, stationary camera orbit remains user-controlled, OTS Aim does not recenter, and Third Person Free / First Person remain unchanged.
+
+
+## OTS Follow — recenter after camera-look input becomes idle (2026-12-22)
+
+The user confirmed the previous OTS Follow recenter-on-WASD behavior worked, then requested a more flexible camera rule: keep looking around the character while moving in any direction, and return to the default behind-character view when camera-look input stops.
+
+- Replaced the previous WASD-triggered recenter with mouse-look-idle recentering in the controllable-character showcase.
+- OTS Follow continues to accept right-mouse + cursor movement while the character moves forward, backward, or sideways. Camera input resets the idle timer.
+- After 0.65 seconds without active right-mouse cursor movement, the camera smoothly converges its yaw offset toward zero (default behind-character framing).
+- Recenter remains restricted to OTS Follow. OTS Aim, Third Person Free, and First Person are unchanged. WASD movement remains character-heading-relative.
+- Added regression coverage for active mouse-look detection and the idle transition; existing exponential recenter smoothing/no-overshoot tests remain applicable.
+- Implementation commit: `2f4f6dbe718b237ee80c158307fadf8fddeec5a8`.
+- **Status: implementation committed; CI, user-local five-gate validation, and physical-GPU visual verification pending.** Verify camera orbit while moving in all WASD directions, pause mouse-look while still moving and while stationary, confirm smooth return behind the character, and ensure OTS Aim does not recenter.
