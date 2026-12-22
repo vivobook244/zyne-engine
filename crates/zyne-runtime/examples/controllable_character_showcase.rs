@@ -25,7 +25,7 @@ use zyne_assets::{
     ImportedNode, ImportedPrimitive, ImporterSettings, ProjectRelativePath, ResourceKind,
     import_gltf,
 };
-use zyne_core::ResourceId;
+use zyne_core::{MouseButton, ResourceId};
 use zyne_graphics::MeshData;
 use zyne_math::Aabb3;
 use zyne_physics::PhysicsWorld;
@@ -67,6 +67,9 @@ struct ControllableCharacterShowcase {
     use_first_person_camera: bool,
     use_over_shoulder_camera: bool,
     camera_placement_blocked: bool,
+    ots_last_cursor_position: Option<(f64, f64)>,
+    ots_camera_look_input_active: bool,
+    ots_follow_look_idle_seconds: f32,
     character_entity: SceneEntityId,
 }
 
@@ -82,6 +85,7 @@ struct QuickTurnState {
 const QUICK_TURN_DURATION_SECONDS: f32 = 0.45;
 const CAMERA_PERSPECTIVE_TRANSITION_SECONDS: f32 = 0.28;
 const OTS_FOLLOW_RECENTER_RESPONSE: f32 = 5.5;
+const OTS_FOLLOW_LOOK_IDLE_DELAY_SECONDS: f32 = 0.65;
 const CAMERA_TRANSITION_ASPECT_RATIO: f32 = 16.0 / 9.0;
 
 #[derive(Clone, Copy, Debug)]
@@ -502,7 +506,11 @@ impl Engine for ControllableCharacterShowcase {
                 .map_err(subsystem_error)?;
         } else if self.use_over_shoulder_camera {
             update_over_shoulder_input(&mut self.over_shoulder_camera, input)?;
+            self.ots_camera_look_input_active =
+                update_ots_camera_look_activity(input, &mut self.ots_last_cursor_position);
         } else {
+            self.ots_camera_look_input_active = false;
+            self.ots_last_cursor_position = input.cursor_position();
             if input.just_key_pressed(KeyCode::E) {
                 let next_mode = match self.camera.mode_state().target_mode() {
                     ThirdPersonCameraMode::Follow => ThirdPersonCameraMode::Aim,
@@ -574,14 +582,21 @@ impl Engine for ControllableCharacterShowcase {
             return Ok(());
         }
         if self.use_over_shoulder_camera {
-            if self.over_shoulder_camera.mode_state().target_mode() == ThirdPersonCameraMode::Follow
-                && is_ots_follow_moving(input)
-            {
-                let recenter_delta = ots_follow_recenter_delta(
-                    self.over_shoulder_camera.yaw_offset(),
-                    delta_seconds,
-                );
-                self.over_shoulder_camera.offset_yaw(recenter_delta);
+            if self.over_shoulder_camera.mode_state().target_mode() == ThirdPersonCameraMode::Follow {
+                if self.ots_camera_look_input_active {
+                    self.ots_follow_look_idle_seconds = 0.0;
+                } else if delta_seconds.is_finite() && delta_seconds > 0.0 {
+                    self.ots_follow_look_idle_seconds += delta_seconds;
+                }
+                if self.ots_follow_look_idle_seconds >= OTS_FOLLOW_LOOK_IDLE_DELAY_SECONDS {
+                    let recenter_delta = ots_follow_recenter_delta(
+                        self.over_shoulder_camera.yaw_offset(),
+                        delta_seconds,
+                    );
+                    self.over_shoulder_camera.offset_yaw(recenter_delta);
+                }
+            } else {
+                self.ots_follow_look_idle_seconds = 0.0;
             }
             match self.over_shoulder_camera.update_with_obstruction(
                 input,
@@ -1057,6 +1072,9 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
         use_first_person_camera: false,
         use_over_shoulder_camera: false,
         camera_placement_blocked: false,
+        ots_last_cursor_position: None,
+        ots_camera_look_input_active: false,
+        ots_follow_look_idle_seconds: 0.0,
         character_entity,
     })
 }
@@ -1436,10 +1454,19 @@ fn is_ots_follow_backpedal(input: &InputState) -> bool {
         && !input.is_key_pressed(KeyCode::D)
 }
 
-fn is_ots_follow_moving(input: &InputState) -> bool {
-    [KeyCode::W, KeyCode::A, KeyCode::S, KeyCode::D]
-        .into_iter()
-        .any(|key| input.is_key_pressed(key))
+fn update_ots_camera_look_activity(
+    input: &InputState,
+    last_cursor_position: &mut Option<(f64, f64)>,
+) -> bool {
+    let cursor = input.cursor_position();
+    let moved = match (cursor, *last_cursor_position) {
+        (Some((x, y)), Some((last_x, last_y))) => x != last_x || y != last_y,
+        _ => false,
+    };
+    *last_cursor_position = cursor;
+    input.is_mouse_pressed(MouseButton::Right)
+        && !input.just_mouse_pressed(MouseButton::Right)
+        && moved
 }
 
 /// Returns a smooth yaw-offset adjustment that recenters OTS Follow behind the character.
@@ -1552,17 +1579,27 @@ mod facing_tests {
     }
 
     #[test]
-    fn ots_follow_recenter_activates_for_wasd_movement() {
-        for code in [KeyCode::W, KeyCode::A, KeyCode::S, KeyCode::D] {
-            let mut input = InputState::new();
-            input.process_event(InputEvent::Key {
-                code,
-                state: ButtonState::Pressed,
-                repeat: false,
-            });
-            assert!(is_ots_follow_moving(&input));
-        }
-        assert!(!is_ots_follow_moving(&InputState::new()));
+    fn ots_follow_recenter_waits_for_mouse_look_to_become_idle() {
+        use zyne_core::MouseButton;
+
+        let mut input = InputState::new();
+        let mut last_cursor = None;
+        input.process_event(InputEvent::CursorMoved { x: 10.0, y: 10.0 });
+        assert!(!update_ots_camera_look_activity(&input, &mut last_cursor));
+
+        input.process_event(InputEvent::MouseButton {
+            button: MouseButton::Right,
+            state: ButtonState::Pressed,
+        });
+        input.process_event(InputEvent::CursorMoved { x: 14.0, y: 10.0 });
+        assert!(!update_ots_camera_look_activity(&input, &mut last_cursor));
+
+        input.begin_frame();
+        input.process_event(InputEvent::CursorMoved { x: 18.0, y: 10.0 });
+        assert!(update_ots_camera_look_activity(&input, &mut last_cursor));
+
+        input.begin_frame();
+        assert!(!update_ots_camera_look_activity(&input, &mut last_cursor));
     }
 
     #[test]
