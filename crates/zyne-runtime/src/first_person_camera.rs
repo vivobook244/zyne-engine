@@ -402,10 +402,6 @@ mod tests {
             FirstPersonCameraController::new([0.0; 3], 1.0).expect("controller should be valid");
         let mut input = InputState::new();
         input.process_event(InputEvent::CursorMoved { x: 0.0, y: 0.0 });
-        input.process_event(InputEvent::MouseButton {
-            button: MouseButton::Right,
-            state: ButtonState::Pressed,
-        });
         controller.update_input(&input).expect("input is valid");
         input.begin_frame();
         input.process_event(InputEvent::CursorMoved { x: 0.0, y: 100.0 });
