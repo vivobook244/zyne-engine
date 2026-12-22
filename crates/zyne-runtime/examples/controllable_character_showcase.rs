@@ -582,23 +582,12 @@ impl Engine for ControllableCharacterShowcase {
             return Ok(());
         }
         if self.use_over_shoulder_camera {
-            if self.over_shoulder_camera.mode_state().target_mode() == ThirdPersonCameraMode::Follow
-            {
-                if self.ots_camera_look_input_active {
-                    self.ots_follow_look_idle_seconds = 0.0;
-                } else if delta_seconds.is_finite() && delta_seconds > 0.0 {
-                    self.ots_follow_look_idle_seconds += delta_seconds;
-                }
-                if self.ots_follow_look_idle_seconds >= OTS_FOLLOW_LOOK_IDLE_DELAY_SECONDS {
-                    let recenter_delta = ots_follow_recenter_delta(
-                        self.over_shoulder_camera.yaw_offset(),
-                        delta_seconds,
-                    );
-                    self.over_shoulder_camera.offset_yaw(recenter_delta);
-                }
-            } else {
-                self.ots_follow_look_idle_seconds = 0.0;
-            }
+            update_ots_follow_recenter(
+                &mut self.over_shoulder_camera,
+                self.ots_camera_look_input_active,
+                &mut self.ots_follow_look_idle_seconds,
+                delta_seconds,
+            );
             match self.over_shoulder_camera.update_with_obstruction(
                 input,
                 target,
@@ -1455,13 +1444,36 @@ fn is_ots_follow_backpedal(input: &InputState) -> bool {
         && !input.is_key_pressed(KeyCode::D)
 }
 
+fn update_ots_follow_recenter(
+    camera: &mut OverShoulderCameraController,
+    look_input_active: bool,
+    idle_seconds: &mut f32,
+    delta_seconds: f32,
+) {
+    if camera.mode_state().target_mode() != ThirdPersonCameraMode::Follow {
+        *idle_seconds = 0.0;
+        return;
+    }
+
+    if look_input_active {
+        *idle_seconds = 0.0;
+    } else if delta_seconds.is_finite() && delta_seconds > 0.0 {
+        *idle_seconds += delta_seconds;
+    }
+
+    if *idle_seconds >= OTS_FOLLOW_LOOK_IDLE_DELAY_SECONDS {
+        let recenter_delta = ots_follow_recenter_delta(camera.yaw_offset(), delta_seconds);
+        camera.offset_yaw(recenter_delta);
+    }
+}
+
 fn update_ots_camera_look_activity(
     input: &InputState,
     last_cursor_position: &mut Option<(f64, f64)>,
 ) -> bool {
     let cursor = input.cursor_position();
     let moved = match (cursor, *last_cursor_position) {
-        (Some((x, y)), Some((last_x, last_y))) => x != last_x || y != last_y,
+        (Some((x, y)), Some((last_x, last_y))) => x.to_bits() != last_x.to_bits() || y.to_bits() != last_y.to_bits(),
         _ => false,
     };
     *last_cursor_position = cursor;
