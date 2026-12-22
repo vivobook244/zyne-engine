@@ -376,11 +376,6 @@ fn third_person_orbit_yaw(character_yaw: f32) -> f32 {
     (character_yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
 }
 
-/// The FP camera and free third-person camera share the same rearward-orbit yaw.
-fn first_person_forward_yaw(orbit_yaw: f32) -> f32 {
-    orbit_yaw.rem_euclid(std::f32::consts::TAU)
-}
-
 fn quick_turn_yaw(turn: QuickTurnState, progress: f32) -> f32 {
     let progress = progress.clamp(0.0, 1.0);
     let eased = progress * progress * (3.0 - 2.0 * progress);
