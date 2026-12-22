@@ -1473,7 +1473,9 @@ fn update_ots_camera_look_activity(
 ) -> bool {
     let cursor = input.cursor_position();
     let moved = match (cursor, *last_cursor_position) {
-        (Some((x, y)), Some((last_x, last_y))) => x.to_bits() != last_x.to_bits() || y.to_bits() != last_y.to_bits(),
+        (Some((x, y)), Some((last_x, last_y))) => {
+            x.to_bits() != last_x.to_bits() || y.to_bits() != last_y.to_bits()
+        },
         _ => false,
     };
     *last_cursor_position = cursor;
