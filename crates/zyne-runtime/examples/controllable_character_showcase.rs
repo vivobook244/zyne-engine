@@ -67,10 +67,15 @@ struct ControllableCharacterShowcase {
     use_first_person_camera: bool,
     use_over_shoulder_camera: bool,
     camera_placement_blocked: bool,
-    ots_last_cursor_position: Option<(f64, f64)>,
-    ots_camera_look_input_active: bool,
-    ots_follow_look_idle_seconds: f32,
+    ots_look: OtsFollowLookState,
     character_entity: SceneEntityId,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+struct OtsFollowLookState {
+    last_cursor_position: Option<(f64, f64)>,
+    camera_look_input_active: bool,
+    idle_seconds: f32,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -506,11 +511,13 @@ impl Engine for ControllableCharacterShowcase {
                 .map_err(subsystem_error)?;
         } else if self.use_over_shoulder_camera {
             update_over_shoulder_input(&mut self.over_shoulder_camera, input)?;
-            self.ots_camera_look_input_active =
-                update_ots_camera_look_activity(input, &mut self.ots_last_cursor_position);
+            self.ots_look.camera_look_input_active = update_ots_camera_look_activity(
+                input,
+                &mut self.ots_look.last_cursor_position,
+            );
         } else {
-            self.ots_camera_look_input_active = false;
-            self.ots_last_cursor_position = input.cursor_position();
+            self.ots_look.camera_look_input_active = false;
+            self.ots_look.last_cursor_position = input.cursor_position();
             if input.just_key_pressed(KeyCode::E) {
                 let next_mode = match self.camera.mode_state().target_mode() {
                     ThirdPersonCameraMode::Follow => ThirdPersonCameraMode::Aim,
@@ -584,8 +591,8 @@ impl Engine for ControllableCharacterShowcase {
         if self.use_over_shoulder_camera {
             update_ots_follow_recenter(
                 &mut self.over_shoulder_camera,
-                self.ots_camera_look_input_active,
-                &mut self.ots_follow_look_idle_seconds,
+                self.ots_look.camera_look_input_active,
+                &mut self.ots_look.idle_seconds,
                 delta_seconds,
             );
             match self.over_shoulder_camera.update_with_obstruction(
@@ -1062,9 +1069,7 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
         use_first_person_camera: false,
         use_over_shoulder_camera: false,
         camera_placement_blocked: false,
-        ots_last_cursor_position: None,
-        ots_camera_look_input_active: false,
-        ots_follow_look_idle_seconds: 0.0,
+        ots_look: OtsFollowLookState::default(),
         character_entity,
     })
 }
