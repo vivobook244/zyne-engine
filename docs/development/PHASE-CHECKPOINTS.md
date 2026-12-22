@@ -772,3 +772,13 @@ User-confirmed physical-GPU visual review found two defects in the First Person 
 **Required correction:** introduce a deterministic, interruptible camera-pose transition for perspective changes (interpolate camera position and view target, preserving valid projection/aspect parameters); continue updating the inactive third-person controller while First Person is active so its follow target and yaw remain synchronized with the moving/turning character. On exit, Third Person must be behind the character using the character's current position and heading, not its pre-First-Person snapshot. Apply the same state-coherence rule to OTS if the active third-person subtype is OTS; retain obstruction-safe placement.
 
 **Status:** visual test completed; two defects confirmed and traced to source. Fix and regression tests are pending. Do not mark First Person handoff or the three-perspective showcase accepted. Next implementation slice: smooth perspective pose transitions plus live third-person follow/yaw synchronization during First Person, then CI, user-local gates, and repeat physical-GPU review.
+
+
+## Phase 8.3 — First Person handoff visual acceptance (2026-12-22)
+
+- Latest implementation head: `48300d1205e2f2eab2bb3e90b954f2c67e175544`; camera handoff corrections are in `09d3726`, `78b6ae3`, and `48300d1`.
+- CI #1542 passed Ubuntu workspace validation, Windows workspace validation, and Mesa lavapipe GPU pixel regressions ([workflow #1542](https://github.com/vivobook244/zyne-engine/actions/runs/50776111152)).
+- User-confirmed physical-GPU checks: First Person faces forward; WASD follows the view; exiting with V restores a rear third-person view; and V toggling without movement does not cause unintended character rotation.
+- **First Person handoff visual check: ACCEPTED.**
+- Latest-head user-local five-gate validation after these yaw corrections is not yet confirmed. Do not mark the full Phase 8.3 or Phase 8 integration accepted on this evidence alone.
+- Next: confirm the five local gates on the latest main head, then continue the remaining Phase 8.3 showcase acceptance checklist and update the checkpoint with its exact evidence.
