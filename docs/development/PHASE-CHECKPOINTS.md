@@ -867,3 +867,9 @@ User-confirmed physical-GPU visual review found two defects in the First Person 
 
 - CI run `51010033422` and the code-fix run `51010001653` both stopped at `cargo fmt --all -- --check`; Clippy/tests were skipped, while the GPU pixel-regression job passed.
 - Corrected the long `to_bits()` cursor-movement match arm formatting in `controllable_character_showcase.rs` (commit `d08600a`). Await fresh CI before pulling or accepting this feature.
+
+
+### OTS Follow recenter rustfmt follow-up (second correction)
+
+- CI runs `51010974033`, `51010994798`, and `51011009290` failed at `cargo fmt --all -- --check`; GPU regression jobs were still running at inspection time.
+- Rustfmt requires the closing brace of the cursor-position match arm to align without the extra indentation. Corrected in code commit `32ce0d0`; fresh CI is required before pulling.
