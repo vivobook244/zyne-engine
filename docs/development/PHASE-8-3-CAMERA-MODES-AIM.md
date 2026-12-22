@@ -218,3 +218,22 @@ The user identified that the existing Aim mode still felt like a zoomed Follow c
 - Updated the regression test to deliberately set different character and free-camera headings and assert that First Person inherits the character heading.
 - Fix commit: `119f48dd7df55408090017039f81cc8df9adb76a`.
 - Automated CI and user-local validation are pending. Recheck FP entry from Free mode, FP-to-TP handoff, and OTS-to-FP behavior before accepting the camera handoff.
+
+
+## Phase 8.3 — OTS movement basis and First Person mouse-look correction (2026-12-22)
+
+User feedback identified two control issues in the controllable-character showcase:
+
+1. OTS Follow and OTS Aim were deriving WASD movement from the camera yaw offset, so orbiting the camera could skew movement independently of the character's heading.
+2. First Person mouse-look was gated behind holding the right mouse button, even though First Person should use direct mouse look.
+
+Corrections committed:
+
+- OTS Follow and OTS Aim now build their WASD movement basis from the character's current heading only. The camera yaw offset is excluded from the movement basis.
+- OTS Aim continues to derive character facing from the camera's aim direction. This preserves aim-facing behavior while keeping the movement basis character-relative.
+- First Person camera input now applies cursor deltas without requiring a mouse button. The first cursor sample establishes the baseline; subsequent cursor movement changes yaw and pitch.
+- Regression tests were updated for character-relative OTS movement in both modes and First Person mouse-look without right-click.
+
+**Scope:** Third Person Free input behavior is unchanged. Third-person orbit/Aim mouse input remains right-mouse controlled; the no-button mouse-look change applies to First Person.
+
+**Status:** Code and regression tests committed; CI, user-local five-gate validation, and physical-GPU visual verification are pending. Recheck OTS Follow and Aim while orbiting the camera, OTS Aim facing, and First Person mouse-look/WASD alignment before accepting this correction.
