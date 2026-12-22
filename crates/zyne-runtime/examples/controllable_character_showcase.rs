@@ -327,7 +327,10 @@ fn update_camera_perspective_input(
             let yaw = if *use_over_shoulder_camera {
                 third_person_orbit_yaw(*facing_yaw + over_shoulder_camera.yaw_offset())
             } else {
-                first_person_forward_yaw(free_camera.yaw())
+                // In Third Person Free, the character can turn independently
+                // while the orbit camera remains still. First Person must inherit
+                // the character's actual forward heading, not the camera orbit.
+                third_person_orbit_yaw(*facing_yaw)
             };
             first_person_camera.set_yaw(yaw);
             // The FP view heading is opposite the character's body yaw.
@@ -1130,12 +1133,13 @@ mod tests {
     }
 
     #[test]
-    fn entering_first_person_inherits_free_camera_heading() {
+    fn entering_first_person_inherits_character_heading_not_free_camera_heading() {
         let mut first_person = FirstPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
         let mut ots = OverShoulderCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
         let mut free = ThirdPersonCameraController::new([0.0; 3], 16.0 / 9.0).unwrap();
         free.set_yaw(0.8);
-        let mut facing_yaw = 0.0;
+        // Simulate the character having turned while the free camera stayed put.
+        let mut facing_yaw = 1.7;
         let mut use_first_person = false;
         let mut use_ots = false;
         let mut input = InputState::new();
@@ -1156,8 +1160,8 @@ mod tests {
         );
 
         assert!(use_first_person);
-        assert!((first_person.yaw() - 0.8).abs() < 1.0e-6);
-        assert!((facing_yaw - third_person_orbit_yaw(0.8)).abs() < 1.0e-6);
+        assert!((first_person.yaw() - third_person_orbit_yaw(1.7)).abs() < 1.0e-6);
+        assert!((facing_yaw - 1.7).abs() < 1.0e-6);
     }
 
     #[test]
