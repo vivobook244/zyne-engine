@@ -861,3 +861,9 @@ User-confirmed physical-GPU visual review found two defects in the First Person 
 - CI runs `51004512426` and `51004545684` reached workspace Clippy and failed on two issues: strict floating-point cursor-position comparisons, and the showcase update method exceeding the `too_many_lines` threshold after the new logic.
 - Replaced strict float equality with bitwise cursor-coordinate change detection (cursor movement is an event/sample comparison, not numeric measurement), and extracted OTS Follow recenter timing into `update_ots_follow_recenter` to keep the scene update method focused.
 - Fix commit: `bb88108f105ae1890b18e99be00fc05f54fe26cc`. CI and local validation are pending.
+
+
+### OTS Follow mouse-idle recenter formatting follow-up
+
+- CI run `51010033422` and the code-fix run `51010001653` both stopped at `cargo fmt --all -- --check`; Clippy/tests were skipped, while the GPU pixel-regression job passed.
+- Corrected the long `to_bits()` cursor-movement match arm formatting in `controllable_character_showcase.rs` (commit `d08600a`). Await fresh CI before pulling or accepting this feature.
