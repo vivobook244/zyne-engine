@@ -244,3 +244,10 @@ Corrections committed:
 - Initial CI run #1553 caught one stale unit-test fixture that still synthesized a right-mouse press in the `set_yaw` pitch-preservation test after the controller no longer required mouse buttons.
 - Removed the obsolete button event; the test now exercises cursor movement directly. Fix: `478633d`.
 - CI #1556 is running against the corrected code. User-local validation and physical-GPU review remain pending.
+
+
+### CI follow-up — cursor sample test correction (2026-12-22)
+
+- CI #1556 completed with GPU regressions passing, formatting passing, and Clippy passing on Ubuntu and Windows. Workspace tests failed on both platforms in `cursor_motion_without_right_mouse_changes_view` because the test sent two cursor events in one frame; `InputState` exposes the final cursor position for that frame, so the controller correctly treated it as the initial baseline rather than a delta.
+- Corrected the test to submit the initial cursor position, begin a new input frame, and then submit the moved cursor position. Commit: `e06f4db`.
+- CI #1559 is queued for this corrected test. User-local validation and visual verification remain pending.
