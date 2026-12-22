@@ -81,6 +81,7 @@ struct QuickTurnState {
 
 const QUICK_TURN_DURATION_SECONDS: f32 = 0.45;
 const CAMERA_PERSPECTIVE_TRANSITION_SECONDS: f32 = 0.28;
+const OTS_FOLLOW_RECENTER_RESPONSE: f32 = 5.5;
 const CAMERA_TRANSITION_ASPECT_RATIO: f32 = 16.0 / 9.0;
 
 #[derive(Clone, Copy, Debug)]
@@ -573,6 +574,16 @@ impl Engine for ControllableCharacterShowcase {
             return Ok(());
         }
         if self.use_over_shoulder_camera {
+            if self.over_shoulder_camera.mode_state().target_mode()
+                == ThirdPersonCameraMode::Follow
+                && is_ots_follow_moving(input)
+            {
+                let recenter_delta = ots_follow_recenter_delta(
+                    self.over_shoulder_camera.yaw_offset(),
+                    delta_seconds,
+                );
+                self.over_shoulder_camera.offset_yaw(recenter_delta);
+            }
             match self.over_shoulder_camera.update_with_obstruction(
                 input,
                 target,
@@ -1426,6 +1437,21 @@ fn is_ots_follow_backpedal(input: &InputState) -> bool {
         && !input.is_key_pressed(KeyCode::D)
 }
 
+fn is_ots_follow_moving(input: &InputState) -> bool {
+    [KeyCode::W, KeyCode::A, KeyCode::S, KeyCode::D]
+        .into_iter()
+        .any(|key| input.is_key_pressed(key))
+}
+
+/// Returns a smooth yaw-offset adjustment that recenters OTS Follow behind the character.
+fn ots_follow_recenter_delta(yaw_offset: f32, delta_seconds: f32) -> f32 {
+    if !yaw_offset.is_finite() || !delta_seconds.is_finite() || delta_seconds <= 0.0 {
+        return 0.0;
+    }
+    let blend = 1.0 - (-OTS_FOLLOW_RECENTER_RESPONSE * delta_seconds).exp();
+    -yaw_offset * blend
+}
+
 fn character_facing_direction(
     input: &InputState,
     camera_forward: [f32; 3],
@@ -1487,7 +1513,8 @@ fn smooth_angle(current: f32, target: f32, delta_seconds: f32, response: f32) ->
 mod facing_tests {
     use super::{
         CHARACTER_TURN_RESPONSE, OTS_CHARACTER_TURN_RESPONSE, character_facing_direction,
-        is_ots_follow_backpedal, ots_movement_basis, smooth_angle,
+        is_ots_follow_backpedal, is_ots_follow_moving, ots_follow_recenter_delta,
+        ots_movement_basis, smooth_angle,
     };
     use zyne_core::{ButtonState, InputEvent, InputState, KeyCode};
 
@@ -1501,6 +1528,42 @@ mod facing_tests {
         });
 
         assert!(is_ots_follow_backpedal(&input));
+    }
+
+    #[test]
+    fn ots_follow_recenter_moves_camera_yaw_offset_toward_character_heading() {
+        let current = 0.8;
+        let delta = ots_follow_recenter_delta(current, 1.0 / 60.0);
+        let next = current + delta;
+
+        assert!(delta < 0.0);
+        assert!(next > 0.0);
+        assert!(next < current);
+    }
+
+    #[test]
+    fn ots_follow_recenter_does_not_overshoot_and_ignores_invalid_delta() {
+        let current = -0.8;
+        let next = current + ots_follow_recenter_delta(current, 1.0);
+
+        assert!(next < 0.0);
+        assert!(next > current);
+        assert_eq!(ots_follow_recenter_delta(current, 0.0), 0.0);
+        assert_eq!(ots_follow_recenter_delta(current, f32::NAN), 0.0);
+    }
+
+    #[test]
+    fn ots_follow_recenter_activates_for_wasd_movement() {
+        for code in [KeyCode::W, KeyCode::A, KeyCode::S, KeyCode::D] {
+            let mut input = InputState::new();
+            input.process_event(InputEvent::Key {
+                code,
+                state: ButtonState::Pressed,
+                repeat: false,
+            });
+            assert!(is_ots_follow_moving(&input));
+        }
+        assert!(!is_ots_follow_moving(&InputState::new()));
     }
 
     #[test]
