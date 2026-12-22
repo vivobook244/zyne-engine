@@ -848,3 +848,9 @@ User-confirmed physical-GPU visual review found two defects in the First Person 
 - Regression test covers active mouse-look detection and idle detection; recenter convergence/no-overshoot tests remain in place.
 - Code commit: `2f4f6dbe718b237ee80c158307fadf8fddeec5a8`.
 - **Status: code/docs committed; CI and user-local validation pending.** Physical-GPU review must verify free camera look-around during W/A/S/D movement, recenter after mouse-look stops, and no recenter in OTS Aim.
+
+
+### OTS Follow idle-recenter CI formatting correction (2026-12-22)
+
+- CI run `51004387588` failed only at the Ubuntu formatting gate because rustfmt wanted the OTS Follow mode condition's opening brace on the next line. Compiler, Clippy, and tests were not reached in that job.
+- Formatting-only correction committed as `84f6b3d25d18001bfb093278f807c0f4bf6b75bb`; fresh CI and user-local validation remain pending.
