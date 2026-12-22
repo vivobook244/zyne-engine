@@ -237,3 +237,10 @@ Corrections committed:
 **Scope:** Third Person Free input behavior is unchanged. Third-person orbit/Aim mouse input remains right-mouse controlled; the no-button mouse-look change applies to First Person.
 
 **Status:** Code and regression tests committed; CI, user-local five-gate validation, and physical-GPU visual verification are pending. Recheck OTS Follow and Aim while orbiting the camera, OTS Aim facing, and First Person mouse-look/WASD alignment before accepting this correction.
+
+
+### CI correction — First Person mouse-look test fixture (2026-12-22)
+
+- Initial CI run #1553 caught one stale unit-test fixture that still synthesized a right-mouse press in the `set_yaw` pitch-preservation test after the controller no longer required mouse buttons.
+- Removed the obsolete button event; the test now exercises cursor movement directly. Fix: `478633d`.
+- CI #1556 is running against the corrected code. User-local validation and physical-GPU review remain pending.
