@@ -300,3 +300,11 @@ The user confirmed the previous OTS Follow recenter-on-WASD behavior worked, the
 
 - CI runs `51010974033`, `51010994798`, and `51011009290` failed at `cargo fmt --all -- --check`; GPU regression jobs were still running at inspection time.
 - Rustfmt requires the closing brace of the cursor-position match arm to align without the extra indentation. Corrected in code commit `32ce0d0`; fresh CI is required before pulling.
+
+
+### OTS Follow idle-recenter — final CI correction and result (2026-12-22)
+
+- CI runs through `51012925129` exposed repeated rustfmt layout mismatches in the cursor-activity helper and then required grouping the related OTS look fields into `OtsFollowLookState`.
+- Final rustfmt correction: `6f9c057c4c5a0b77354046c239183759223ef90f` (`6f9c057`).
+- GitHub Actions run `51014113498` passed all three jobs: Windows workspace validation, Ubuntu workspace validation, and Mesa lavapipe GPU pixel regressions. Both platform jobs passed formatting, strict Clippy, workspace tests, workspace check, and the headless lifecycle smoke example.
+- **Automated CI: GREEN.** User-local five-gate validation and physical-GPU visual verification are still pending. Do not mark the feature visually accepted until the user confirms it.
