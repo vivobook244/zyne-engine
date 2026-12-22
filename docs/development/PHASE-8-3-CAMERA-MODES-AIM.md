@@ -253,6 +253,8 @@ Corrections committed:
 - CI #1559 is queued for this corrected test. User-local validation and visual verification remain pending.
 
 ## OTS Follow — automatic camera recenter while moving (2026-12-22)
+- CI #1562 initially failed on both Ubuntu and Windows at `cargo fmt --all -- --check` only: rustfmt requested a one-line condition layout in the new OTS recenter branch. The same formatting correction was committed as `8cac914dc95524e0cbe3b38faa6d52782e2f61b5`; no compiler, Clippy, or test failure was reported before the formatting gate stopped those jobs. A fresh CI run is pending for the formatting-fix commit.
+
 
 - User approved automatic recentering for **OTS Follow only**. When any WASD movement key is held, the camera's horizontal yaw offset smoothly converges toward zero, returning the view behind the character.
 - Recenter uses frame-time-based exponential smoothing; it does not snap. It is inactive while stationary and is not applied in OTS Aim, Third Person Free, or First Person.
