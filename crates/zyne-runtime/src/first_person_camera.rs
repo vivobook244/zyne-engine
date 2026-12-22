@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use zyne_core::{InputState, MouseButton};
+use zyne_core::InputState;
 use zyne_math::{Camera3d, CameraError};
 
 const DEFAULT_FOV: f32 = 75.0_f32.to_radians();
@@ -111,7 +111,7 @@ impl From<CameraError> for FirstPersonCameraError {
 /// Eye-level gameplay camera with independent yaw/pitch look.
 ///
 /// The camera follows the supplied character root position and adds the
-/// configured eye anchor. Right-mouse drag adjusts the view; the controller
+/// configured eye anchor. Mouse movement adjusts the view without requiring a mouse button; the controller
 /// does not rotate the character or decide movement policy. The game owns
 /// those decisions and can use the horizontal movement basis before its
 /// fixed-update movement step.
@@ -160,7 +160,7 @@ impl FirstPersonCameraController {
         Ok(controller)
     }
 
-    /// Applies right-mouse look input without changing the character transform.
+    /// Applies mouse-look input without changing the character transform.
     ///
     /// Input is staged and committed only after the resulting angles have been
     /// validated, so an invalid cursor delta cannot poison the controller.
@@ -175,16 +175,12 @@ impl FirstPersonCameraController {
         let mut next_cursor = None;
 
         if let Some((x, y)) = cursor.filter(|(x, y)| x.is_finite() && y.is_finite()) {
-            if input.is_mouse_pressed(MouseButton::Right)
-                && !input.just_mouse_pressed(MouseButton::Right)
-            {
-                if let Some((last_x, last_y)) = self.last_cursor_position {
-                    let delta_x = (x - last_x) as f32;
-                    let delta_y = (y - last_y) as f32;
-                    next_yaw -= delta_x * self.config.look_sensitivity;
-                    next_pitch = (next_pitch + delta_y * self.config.look_sensitivity)
-                        .clamp(self.config.min_pitch, self.config.max_pitch);
-                }
+            if let Some((last_x, last_y)) = self.last_cursor_position {
+                let delta_x = (x - last_x) as f32;
+                let delta_y = (y - last_y) as f32;
+                next_yaw -= delta_x * self.config.look_sensitivity;
+                next_pitch = (next_pitch + delta_y * self.config.look_sensitivity)
+                    .clamp(self.config.min_pitch, self.config.max_pitch);
             }
             next_cursor = Some((x, y));
         }
@@ -341,7 +337,7 @@ fn validate_config(config: FirstPersonCameraConfig) -> Result<(), FirstPersonCam
 #[cfg(test)]
 mod tests {
     use super::{FirstPersonCameraConfig, FirstPersonCameraController, FirstPersonCameraError};
-    use zyne_core::{ButtonState, InputEvent, InputState, MouseButton};
+    use zyne_core::{InputEvent, InputState};
 
     #[test]
     fn camera_origin_tracks_the_configured_eye_anchor() {
@@ -380,18 +376,14 @@ mod tests {
     }
 
     #[test]
-    fn mouse_look_changes_yaw_and_clamps_pitch() {
+    fn mouse_look_changes_yaw_and_clamps_pitch_without_mouse_button() {
         let mut controller =
             FirstPersonCameraController::new([0.0; 3], 1.0).expect("controller should be valid");
         let mut input = InputState::new();
         input.process_event(InputEvent::CursorMoved { x: 10.0, y: 10.0 });
-        input.process_event(InputEvent::MouseButton {
-            button: MouseButton::Right,
-            state: ButtonState::Pressed,
-        });
         controller
             .update_input(&input)
-            .expect("initial input is valid");
+            .expect("initial cursor position is valid");
         input.begin_frame();
         input.process_event(InputEvent::CursorMoved {
             x: 110.0,
@@ -437,15 +429,15 @@ mod tests {
     }
 
     #[test]
-    fn cursor_motion_without_right_mouse_does_not_change_view() {
+    fn cursor_motion_without_right_mouse_changes_view() {
         let mut controller =
             FirstPersonCameraController::new([0.0; 3], 1.0).expect("controller should be valid");
         let mut input = InputState::new();
         input.process_event(InputEvent::CursorMoved { x: 0.0, y: 0.0 });
         input.process_event(InputEvent::CursorMoved { x: 100.0, y: 50.0 });
         controller.update_input(&input).expect("input is valid");
-        assert_eq!(controller.yaw(), 0.0);
-        assert_eq!(controller.pitch(), 0.0);
+        assert!(controller.yaw() < 0.0);
+        assert!(controller.pitch() > 0.0);
     }
 
     #[test]
