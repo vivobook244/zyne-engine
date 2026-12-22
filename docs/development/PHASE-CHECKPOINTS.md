@@ -803,3 +803,14 @@ User-confirmed physical-GPU visual review found two defects in the First Person 
 - Updated the regression test to deliberately set different character and free-camera headings and assert that First Person inherits the character heading.
 - Fix commit: `119f48dd7df55408090017039f81cc8df9adb76a`.
 - Automated CI and user-local validation are pending. Recheck FP entry from Free mode, FP-to-TP handoff, and OTS-to-FP behavior before accepting the camera handoff.
+
+
+## Phase 8.3 — OTS movement basis and First Person mouse-look correction (2026-12-22)
+
+- User confirmed the OTS movement rule applies to **both Follow and Aim**: WASD must use the character's heading, not an additional camera-orbit yaw offset.
+- Updated `ots_movement_basis` to use character yaw only. OTS Aim still uses its camera aim direction to turn the character; that aim-facing calculation is kept separate from the WASD movement basis.
+- Updated `FirstPersonCameraController` so cursor movement changes FP yaw/pitch without holding the right mouse button. The first cursor sample is a baseline; subsequent samples apply look deltas.
+- Regression coverage updated for OTS Follow/Aim character-relative movement and FP mouse look without right-click.
+- Third Person Free controls and third-person right-mouse orbit behavior are unchanged.
+- Code commits: `cb288a8` (FP mouse look), `9f84c70` and `5fac38c` (OTS movement/facing separation). Documentation commit: `8cdcec1`.
+- **Status:** CI and latest-head user-local validation pending. Physical-GPU review must confirm OTS Follow/Aim movement remains aligned with character heading while the camera is orbited, Aim still turns the character toward the aim direction, and FP mouse look plus WASD work without right-click. Do not mark the broader Phase 8.3 integration accepted yet.
