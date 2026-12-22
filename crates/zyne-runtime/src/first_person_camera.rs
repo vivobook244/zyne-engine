@@ -430,8 +430,14 @@ mod tests {
             FirstPersonCameraController::new([0.0; 3], 1.0).expect("controller should be valid");
         let mut input = InputState::new();
         input.process_event(InputEvent::CursorMoved { x: 0.0, y: 0.0 });
+        controller
+            .update_input(&input)
+            .expect("initial cursor position is valid");
+        input.begin_frame();
         input.process_event(InputEvent::CursorMoved { x: 100.0, y: 50.0 });
-        controller.update_input(&input).expect("input is valid");
+        controller
+            .update_input(&input)
+            .expect("mouse-look input is valid");
         assert!(controller.yaw() < 0.0);
         assert!(controller.pitch() > 0.0);
     }
