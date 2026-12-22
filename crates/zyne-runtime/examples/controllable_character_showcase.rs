@@ -582,7 +582,8 @@ impl Engine for ControllableCharacterShowcase {
             return Ok(());
         }
         if self.use_over_shoulder_camera {
-            if self.over_shoulder_camera.mode_state().target_mode() == ThirdPersonCameraMode::Follow {
+            if self.over_shoulder_camera.mode_state().target_mode() == ThirdPersonCameraMode::Follow
+            {
                 if self.ots_camera_look_input_active {
                     self.ots_follow_look_idle_seconds = 0.0;
                 } else if delta_seconds.is_finite() && delta_seconds > 0.0 {
