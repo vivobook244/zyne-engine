@@ -3,7 +3,7 @@
 **Date:** 2026-12-23  
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
-**Status:** IMPLEMENTED — AUTOMATED CI GREEN; USER-LOCAL VALIDATION PENDING.
+**Status:** IMPLEMENTED — AUTOMATED CI GREEN; USER-LOCAL VALIDATION GREEN; SHOWCASE INTEGRATION NEXT.
 
 ## Goal
 
@@ -111,4 +111,16 @@ Implemented in `crates/zyne-runtime/src/interaction.rs` and exported through `zy
 
 **CI evidence:** code head `d01717dd39719808d48c5b044e8d357eac623dfb` passed [GitHub Actions #51243984853](https://github.com/vivobook244/zyne-engine/actions/runs/51243984853) on Ubuntu, Windows, and Mesa lavapipe. Formatting, strict Clippy, workspace tests/check, lifecycle smoke, and all three GPU pixel regression jobs passed.
 
-**Next:** user pulls the green code head and reports the five local gates. After local validation is confirmed, add a small showcase interaction only if it demonstrates the reusable contract without introducing unrelated gameplay systems. Phase 8.4 remains in progress pending user-local validation; Phase 8.5 integrated regression/acceptance remains planned.
+## User-local validation checkpoint — 2026-12-23
+
+The user pulled `main` through `77a3bdc6` and reported all five required local gates passing:
+
+- `cargo fmt --all -- --check` — passed.
+- `cargo clippy --locked --workspace --all-targets -- -D warnings` — passed.
+- `cargo test --locked --workspace` — **518 passed, 0 failed, 5 ignored**.
+- `cargo check --locked --workspace` — passed.
+- `git diff --check` — passed.
+
+The five ignored tests require a headless GPU adapter. Mesa lavapipe GPU pixel regressions passed in CI #51248364237. The local test output also confirms the two new public interaction integration tests passed. This is user-reported local evidence; no claim is made that ignored GPU tests were run locally.
+
+**Validation status:** all automated CI and user-local code gates are green. The reusable proximity interaction contract is validated. A small showcase integration remains the next scoped task; Phase 8.4 showcase acceptance and Phase 8.5 integrated regression/acceptance remain open.
