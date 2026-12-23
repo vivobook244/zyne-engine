@@ -325,3 +325,12 @@ Documentation closure commits `bdedaa9`, `2541ad6`, and `1dd9d3c` all passed Ubu
 ### Phase 8.4 local validation — 2026-12-23
 
 The user pulled `main` through `77a3bdc6` and confirmed all five local gates passed: formatting, strict locked workspace Clippy, locked workspace tests (**523 passed, 0 failed, 3 ignored**), locked workspace check, and `git diff --check`. The five ignored tests require a headless GPU adapter; CI #51248364237 passed Ubuntu, Windows, and Mesa lavapipe GPU regression jobs. The proximity interaction runtime contract is validated. A small showcase integration remains before Phase 8.4 can be considered fully accepted; Phase 8.5 remains planned.
+
+
+### Phase 8.4 showcase integration update — 2026-12-23
+
+The controllable-character showcase now integrates the proximity interaction runtime API at implementation head **a5f45d8d771290c1666e1b70578a7315aed3a64f**. Existing arena obstacles are registered as game-owned candidates; the nearest live obstacle within 3.0 m is selected from the character world position. Press **F** to dispatch the showcase-owned action, which despawns that obstacle and removes its persistent ID from the candidate list. Stale and out-of-range candidates are ignored. Two focused showcase tests cover nearest-target removal/candidate consumption and stale/out-of-range handling.
+
+[CI #51253368039](https://github.com/vivobook244/zyne-engine/actions/runs/51253368039) passed Ubuntu, Windows, and Mesa lavapipe. Formatting, strict Clippy, workspace tests/check, lifecycle smoke, and GPU pixel regressions passed. The first implementation commit had a rustfmt-only failure, corrected in a5f45d8.
+
+**Current status:** Phase 8.4 runtime contract and showcase integration are implemented and CI-green. The earlier user-local result of 523 passed, 0 failed, 3 ignored applies to the runtime contract before this showcase change; latest-head user-local five-gate validation remains pending. Physical-GPU showcase review also remains pending. Next: pull the latest main, run the five local gates, then visually verify nearest-target selection, F interaction, 3.0 m range, and removal behavior. Phase 8.4 must remain open until those checks are confirmed. Phase 8.5 integrated regression/acceptance remains planned; Phase 8 overall remains IN PROGRESS.
