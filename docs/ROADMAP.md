@@ -321,3 +321,14 @@ Documentation closure commits `bdedaa9`, `2541ad6`, and `1dd9d3c` all passed Ubu
 **Phase 8.4 — Gameplay Interaction: ACCEPTED (2026-12-23).** The proximity runtime contract and controllable-character showcase integration are complete. The user confirmed the physical-GPU review passed: nearest eligible obstacle selection, **F** interaction, nearest-only removal, **3.0 m** range behavior, and no reselection of despawned obstacles. Latest-head user-local validation passed all five gates (**523 passed, 0 failed, 3 ignored**). CI #51256729744 passed Ubuntu, Windows, and Mesa lavapipe GPU regression jobs ([run](https://github.com/vivobook244/zyne-engine/actions/runs/51256729744)). See the [Phase 8.4 acceptance tracker](development/PHASE-8-4-GAMEPLAY-INTERACTION-DESIGN.md).
 
 **Phase 8.5 — Integrated Regression & Acceptance is IN PROGRESS.** The existing regression inventory has been audited and two cross-system integration tests passed at `048d9a5`. CI #51262205521 passed Ubuntu, Windows, and Mesa lavapipe. Next: user-local five-gate validation on the latest main head, then the integrated physical-GPU showcase matrix. See the [Phase 8.5 regression plan](development/PHASE-8-5-INTEGRATED-REGRESSION-DESIGN.md). Phase 8 overall remains IN PROGRESS until 8.5 is accepted.
+
+
+## Phase 8 final acceptance — 2026-12-23
+
+**Phase 8.5 — Integrated Regression & Acceptance: ACCEPTED. Phase 8 — Camera & Gameplay Framework: CLOSED.** This final reconciliation supersedes earlier roadmap status text that still described Phase 8.5 or Phase 8 as in progress.
+
+- User-local validation passed all five gates: `cargo fmt --all -- --check`, `cargo clippy --locked --workspace --all-targets -- -D warnings`, `cargo test --locked --workspace`, `cargo check --locked --workspace`, and `git diff --check`.
+- Workspace tests: **525 passed, 0 failed, 3 ignored**. The ignored tests require GPU-specific/headless GPU support.
+- Both Phase 8 camera/gameplay cross-system integration tests passed: `camera_relative_movement_follow_and_interaction_share_live_world_position` and `third_person_and_ots_aim_keep_obstruction_recovery_in_the_same_scene`.
+- User confirmed the controllable-character showcase ran as planned and all eight agreed visual checks passed: perspective switching; mouse-look/WASD/facing; OTS Follow/Aim; shoulder switching while moving; obstruction/recovery; F interaction/despawn; focus loss/regain; and window resize during camera transition.
+- No further Phase 8 feature work is required for acceptance. Phase 9 planning may proceed separately; do not infer a Phase 9 implementation scope from this closure entry.
