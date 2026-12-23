@@ -33,16 +33,15 @@ use zyne_runtime::{
     Application, ApplicationConfig, CameraModeConfig, CameraShoulder, CharacterAnimationClipSet,
     CharacterAnimationStateConfig, CharacterAnimationStateRegistry, CharacterMovementController,
     CharacterMovementFrame, CharacterMovementSnapshot, Engine, EngineContext,
-    FirstPersonCameraConfig, FirstPersonCameraController, InteractionCandidate, InteractionQuery,
-    ImportedModelAnimationRegistry,
+    FirstPersonCameraConfig, FirstPersonCameraController, ImportedModelAnimationRegistry,
     ImportedModelBindingRegistry, ImportedModelInstanceBinding, ImportedModelNodeBinding,
-    ImportedModelPoseRegistry, InputState, InteractionTarget, KeyCode, OverShoulderCameraController,
-    OverShoulderCameraError, Scene, SceneAnimatedModelEngine, SceneAnimationData,
-    SceneAnimationEngine, SceneCharacterAnimationData, SceneCharacterAnimationEngine, SceneEngine,
-    SceneMaterialEngine, ScenePhysicsEngine, SceneTextureEngine, ThirdPersonCameraController,
-    dispatch_interaction, select_interaction_target,
-    ThirdPersonCameraError, ThirdPersonCameraMode, Transform3d, ZyneError, ZyneResult,
-    imported_primitive_to_mesh_data,
+    ImportedModelPoseRegistry, InputState, InteractionCandidate, InteractionQuery,
+    InteractionTarget, KeyCode, OverShoulderCameraController, OverShoulderCameraError, Scene,
+    SceneAnimatedModelEngine, SceneAnimationData, SceneAnimationEngine,
+    SceneCharacterAnimationData, SceneCharacterAnimationEngine, SceneEngine, SceneMaterialEngine,
+    ScenePhysicsEngine, SceneTextureEngine, ThirdPersonCameraController, ThirdPersonCameraError,
+    ThirdPersonCameraMode, Transform3d, ZyneError, ZyneResult, dispatch_interaction,
+    imported_primitive_to_mesh_data, select_interaction_target,
 };
 use zyne_scene::{Collider3d, ColliderKind, DirectionalLight, SceneEntityId};
 
@@ -151,8 +150,8 @@ impl ControllableCharacterShowcase {
     }
 
     fn refresh_interaction_target(&mut self, origin: [f32; 3]) -> ZyneResult<()> {
-        let query = InteractionQuery::new(origin, INTERACTION_MAX_DISTANCE)
-            .map_err(subsystem_error)?;
+        let query =
+            InteractionQuery::new(origin, INTERACTION_MAX_DISTANCE).map_err(subsystem_error)?;
         let candidates = self
             .obstacle_entities
             .iter()
@@ -178,16 +177,16 @@ impl ControllableCharacterShowcase {
 
     fn interact_with_nearest_obstacle(&mut self) -> ZyneResult<()> {
         let origin = self.character_target()?;
-        let removed = interact_with_nearest_obstacle(
-            &mut self.scene,
-            origin,
-            &mut self.obstacle_entities,
-        )?;
+        let removed =
+            interact_with_nearest_obstacle(&mut self.scene, origin, &mut self.obstacle_entities)?;
         if let Some(entity_id) = removed {
             self.interaction_target = None;
             tracing::info!("Interacted with obstacle {:?}; obstacle removed", entity_id);
         } else {
-            tracing::debug!("No interactable obstacle within {:.1}m", INTERACTION_MAX_DISTANCE);
+            tracing::debug!(
+                "No interactable obstacle within {:.1}m",
+                INTERACTION_MAX_DISTANCE
+            );
         }
         Ok(())
     }
@@ -1141,8 +1140,8 @@ fn interact_with_nearest_obstacle(
         return Ok(None);
     };
     let entity_id = target.entity_id();
-    let removed = dispatch_interaction(scene, entity_id, Scene::despawn_entity)
-        .map_err(subsystem_error)?;
+    let removed =
+        dispatch_interaction(scene, entity_id, Scene::despawn_entity).map_err(subsystem_error)?;
     if removed {
         obstacle_entities.retain(|candidate| *candidate != entity_id);
         Ok(Some(entity_id))
