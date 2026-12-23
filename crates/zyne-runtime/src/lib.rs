@@ -18,6 +18,7 @@ mod first_person_camera;
 mod imported_model_animation;
 mod imported_model_binding;
 mod imported_model_pose;
+mod interaction;
 mod joint_palette;
 mod mesh_conversion;
 mod over_shoulder_camera;
@@ -67,6 +68,10 @@ pub use imported_model_binding::{
 pub use imported_model_pose::{
     ImportedModelPose, ImportedModelPoseError, ImportedModelPoseRegistry,
     ImportedModelPoseRegistryError,
+};
+pub use interaction::{
+    InteractionCandidate, InteractionDispatchError, InteractionQuery, InteractionQueryError,
+    InteractionTarget, dispatch_interaction, select_interaction_target,
 };
 pub use joint_palette::{
     JointPaletteEvaluationError, evaluate_joint_palette, evaluate_node_global_transforms,
