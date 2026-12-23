@@ -22,14 +22,21 @@ impl InteractionQuery {
         if !maximum_distance.is_finite() || maximum_distance < 0.0 {
             return Err(InteractionQueryError::InvalidMaximumDistance);
         }
-        Ok(Self { origin, maximum_distance })
+        Ok(Self {
+            origin,
+            maximum_distance,
+        })
     }
 
     #[must_use]
-    pub const fn origin(self) -> [f32; 3] { self.origin }
+    pub const fn origin(self) -> [f32; 3] {
+        self.origin
+    }
 
     #[must_use]
-    pub const fn maximum_distance(self) -> f32 { self.maximum_distance }
+    pub const fn maximum_distance(self) -> f32 {
+        self.maximum_distance
+    }
 }
 
 /// A game-owned candidate and its current availability.
@@ -42,7 +49,10 @@ pub struct InteractionCandidate {
 impl InteractionCandidate {
     #[must_use]
     pub const fn new(entity_id: SceneEntityId, available: bool) -> Self {
-        Self { entity_id, available }
+        Self {
+            entity_id,
+            available,
+        }
     }
 
     #[must_use]
@@ -51,7 +61,9 @@ impl InteractionCandidate {
     }
 
     #[must_use]
-    pub const fn is_available(self) -> bool { self.available }
+    pub const fn is_available(self) -> bool {
+        self.available
+    }
 }
 
 /// The nearest eligible target selected for a proximity query.
@@ -63,7 +75,9 @@ pub struct InteractionTarget {
 
 impl InteractionTarget {
     #[must_use]
-    pub const fn entity_id(self) -> SceneEntityId { self.entity_id }
+    pub const fn entity_id(self) -> SceneEntityId {
+        self.entity_id
+    }
 
     #[must_use]
     pub const fn distance(self) -> f32 {
