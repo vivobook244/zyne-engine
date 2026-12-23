@@ -3,7 +3,7 @@
 **Audit date:** 2026-12-14  
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
-**Audited source head:** `01e006b09bfa255cd15290acd760e590bfb36502`  
+**Audited source head:** `048d9a5c4d17257467fb77c074a6c6a0645a1086`  
 **Status:** Architecture audit reconciled 2026-12-23; Phase 8.1 design complete; Phases 8.2–8.4 accepted; Phase 8.5 integrated regression and acceptance in progress. See [Phase 8.5 regression plan](PHASE-8-5-INTEGRATED-REGRESSION-DESIGN.md).
 
 ## 1. Purpose and scope
@@ -138,4 +138,4 @@ The following is the agreed planning scope. Subphases remain planned until their
 
 **8.4 — Gameplay Interaction: ACCEPTED (2026-12-23).** The user confirmed the physical-GPU interaction showcase passed. Latest-head local validation reported 523 passed, 0 failed, and 3 ignored; CI and documentation closure commits passed Ubuntu, Windows, and Mesa lavapipe.
 
-**8.5 — Integrated Regression & Acceptance: IN PROGRESS.** The existing regression inventory is recorded in [the Phase 8.5 plan](PHASE-8-5-INTEGRATED-REGRESSION-DESIGN.md). Cross-system public-API tests were added at commit `5874d33`; CI is the current gate. Next: resolve any CI findings, record the integrated test results, then run user-local validation and the physical-GPU matrix. Phase 8 remains in progress.
+**8.5 — Integrated Regression & Acceptance: IN PROGRESS.** The existing regression inventory and acceptance matrix are recorded in [the Phase 8.5 plan](PHASE-8-5-INTEGRATED-REGRESSION-DESIGN.md). Cross-system public-API integration tests are complete at code head `048d9a5`; both tests passed. CI #51262205521 passed Ubuntu, Windows, and Mesa lavapipe. Next: user-local five-gate validation, then the physical-GPU integrated showcase matrix. Phase 8 remains in progress.
