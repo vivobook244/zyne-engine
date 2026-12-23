@@ -363,9 +363,7 @@ mod tests {
     fn dispatch_invokes_game_owned_action_for_live_target() {
         let mut scene = Scene::new("Live target").unwrap();
         let id = spawn_at(&mut scene, "Target", [1.0, 0.0, 0.0]);
-        let despawned =
-            dispatch_interaction(&mut scene, id, Scene::despawn_entity)
-                .unwrap();
+        let despawned = dispatch_interaction(&mut scene, id, Scene::despawn_entity).unwrap();
         assert!(despawned);
         assert!(!scene.contains_entity(id));
     }
