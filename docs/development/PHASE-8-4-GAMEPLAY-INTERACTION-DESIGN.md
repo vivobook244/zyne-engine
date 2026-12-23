@@ -102,8 +102,6 @@ Implemented in `crates/zyne-runtime/src/interaction.rs` and exported through `zy
 
 ## Acceptance gates
 
-## Acceptance gates
-
 - Deterministic selection and typed invalid-input behavior are covered by tests.
 - Despawn between selection and dispatch cannot invoke a stale target.
 - Runtime API remains renderer/input/UI agnostic.
