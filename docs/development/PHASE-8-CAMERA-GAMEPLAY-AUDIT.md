@@ -56,7 +56,7 @@ Sources: `crates/zyne-runtime/src/character_movement.rs`, `crates/zyne-runtime/e
 - `zyne-physics` currently provides deterministic AABB overlap/trigger detection and bounded axis-separated kinematic movement against solid AABBs.
 - `PhysicsWorld` exposes overlap events and kinematic movement; the audited public API does not expose a raycast, shape cast, or general spatial query suitable for camera obstruction or arbitrary target picking.
 - `ScenePhysicsEngine` receives overlap transitions after each physics step. This is a useful event extension point, but overlap events alone do not define an interaction target-selection or action-execution contract.
-- The current engine/scene contracts do not provide a reusable gameplay interaction interface for querying an interactable target, validating availability, or dispatching an interaction action.
+- Phase 8.4 now provides a reusable proximity interaction interface in `zyne-runtime`: game-owned candidate availability, persistent entity identity, composed world-position selection, deterministic UUID tie-breaking, and stale-target-safe game-owned dispatch. See [Phase 8.4 implementation](PHASE-8-4-GAMEPLAY-INTERACTION-DESIGN.md).
 
 Sources: `crates/zyne-physics/src/lib.rs`, `crates/zyne-runtime/src/scene_physics.rs`, `crates/zyne-runtime/src/scene_renderer.rs`.
 
@@ -65,7 +65,7 @@ Sources: `crates/zyne-physics/src/lib.rs`, `crates/zyne-runtime/src/scene_physic
 1. **Camera temporal behavior:** third-person follow is immediate. There is no configurable damping/smoothing contract or regression coverage for stable follow under target movement.
 2. **Camera obstruction:** no public ray/shape query is available to keep a third-person camera from clipping through solid geometry. AABB overlap alone does not provide the required camera-to-target sweep semantics.
 3. **Camera modes and transitions:** there is no reusable active-mode/transition contract for switching between gameplay follow, aim/shoulder, and inspection/orbit views.
-4. **Gameplay interaction:** overlap events exist, but there is no reusable target-selection and interaction dispatch contract.
+4. **Gameplay interaction:** the minimal proximity target-selection and dispatch contract is implemented in Phase 8.4. Raycast/line-of-sight and screen-center picking remain unsupported and explicitly out of scope.
 5. **Acceptance coverage:** current camera unit tests cover controller math/input/configuration, and Phase 7 showcase tests cover camera-relative movement ordering. They do not yet cover obstruction, temporal follow behavior, mode transitions, or gameplay interaction.
 
 These are capability gaps, not claims that the existing controllers are defective.
@@ -96,12 +96,12 @@ The following is the agreed planning scope. Subphases remain planned until their
 - Tests: mode changes, transition interruption/reversal, input ownership, and stable camera-relative movement during aim transitions.
 - Acceptance: physical-GPU mode switching and aim movement showcase.
 
-### 8.4 — Gameplay Interaction
+### 8.4 — Gameplay Interaction — IMPLEMENTED; CI GREEN; LOCAL VALIDATION PENDING
 
-- Define a renderer-neutral interaction contract for target eligibility, target selection, and dispatching an interaction.
-- Reuse scene entity identity and existing collision/query primitives. Avoid tying gameplay interaction to rendering types or platform events.
-- Do not assume UI prompts, inventory, dialogue, or quest systems belong in this foundation.
-- Tests: no target, one target, competing targets with deterministic tie-breaking, out-of-range target, unavailable target, despawned target, and successful dispatch.
+- Implemented renderer-neutral proximity selection and game-owned dispatch in `zyne-runtime`; see [Phase 8.4 implementation tracker](PHASE-8-4-GAMEPLAY-INTERACTION-DESIGN.md).
+- Candidate availability remains game-owned; runtime validates persistent identity, world position, range, nearest-target selection, deterministic UUID tie-breaking, and liveness immediately before dispatch.
+- Ten unit tests and two public-API integration tests are present. CI #51243984853 passed Ubuntu, Windows, and Mesa lavapipe.
+- User-local five-gate validation is pending. Raycast/line-of-sight and screen-center picking remain out of scope.
 
 ### 8.5 — Camera & Gameplay Integration Acceptance
 
@@ -133,6 +133,8 @@ The following is the agreed planning scope. Subphases remain planned until their
 
 **8.2 — Third-Person Follow & Obstruction: ACCEPTED (2026-12-16).** Final code head `ff2e6092f11d4a986795a16a48b18a4d25c39580`; CI #1398 succeeded on Ubuntu, Windows, and Mesa lavapipe. User-local validation passed (474 passed, 0 failed, 2 ignored; formatting, strict Clippy, workspace check, and diff check also passed). The user confirmed all six physical-GPU checks for orbit repositioning, obstacle avoidance, smooth recovery, and zoom while obstructed. See [Phase 8.2 acceptance](PHASE-8-2-THIRD-PERSON-FOLLOW-OBSTRUCTION-DESIGN.md).
 
-**8.3 — Camera Modes & Aim: DESIGN RECORDED (2026-12-16).** The initial modes are third-person Follow and Aim/Shoulder; existing OrbitCameraController remains the inspection path. The design requires deterministic, interruptible transitions, stable camera-relative movement, and continued obstruction handling. First-person and camera registry/rig abstractions are out of scope. See [Phase 8.3 design](PHASE-8-3-CAMERA-MODES-AIM.md).
+**8.3 — Camera Modes & Aim: ACCEPTED (2026-12-23).** The user confirmed the full three-perspective physical-GPU showcase matrix. See [Phase 8.3 tracker](PHASE-8-3-CAMERA-MODES-AIM.md) and [perspective architecture decision](PHASE-8-3-CAMERA-PERSPECTIVES-DESIGN.md).
 
-**Next:** implement validated Follow/Aim mode state and transition semantics with regression tests, then integrate shoulder framing into the third-person controller and showcase. Phase 8 remains in progress.
+**8.4 — Gameplay Interaction: IMPLEMENTED; AUTOMATED CI GREEN; USER-LOCAL VALIDATION PENDING.** Code head `d01717d` passed CI #51243984853 on Ubuntu, Windows, and Mesa lavapipe. The API and regression coverage are recorded in [Phase 8.4 tracker](PHASE-8-4-GAMEPLAY-INTERACTION-DESIGN.md).
+
+**Next:** user-local five-gate validation of `d01717d`; then decide whether a focused showcase slice is needed before Phase 8.5 integrated regression/acceptance. Phase 8 remains in progress.
