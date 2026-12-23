@@ -46,7 +46,9 @@ impl InteractionCandidate {
     }
 
     #[must_use]
-    pub const fn entity_id(self) -> SceneEntityId { self.entity_id }
+    pub const fn entity_id(self) -> SceneEntityId {
+        self.entity_id
+    }
 
     #[must_use]
     pub const fn is_available(self) -> bool { self.available }
@@ -64,7 +66,9 @@ impl InteractionTarget {
     pub const fn entity_id(self) -> SceneEntityId { self.entity_id }
 
     #[must_use]
-    pub const fn distance(self) -> f32 { self.distance }
+    pub const fn distance(self) -> f32 {
+        self.distance
+    }
 }
 
 /// Invalid input supplied while constructing an interaction query.
@@ -78,9 +82,9 @@ impl std::fmt::Display for InteractionQueryError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::NonFiniteOrigin => formatter.write_str("interaction query origin must be finite"),
-            Self::InvalidMaximumDistance => formatter.write_str(
-                "interaction maximum distance must be finite and non-negative",
-            ),
+            Self::InvalidMaximumDistance => {
+                formatter.write_str("interaction maximum distance must be finite and non-negative")
+            }
         }
     }
 }
@@ -97,7 +101,10 @@ impl std::fmt::Display for InteractionDispatchError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::MissingTarget(entity_id) => {
-                write!(formatter, "interaction target {entity_id:?} is no longer live")
+                write!(
+                    formatter,
+                    "interaction target {entity_id:?} is no longer live"
+                )
             }
         }
     }
@@ -153,8 +160,7 @@ pub fn select_interaction_target(
                 Ordering::Less => true,
                 Ordering::Greater => false,
                 Ordering::Equal => {
-                    candidate.entity_id.as_uuid().as_bytes()
-                        < nearest_id.as_uuid().as_bytes()
+                    candidate.entity_id.as_uuid().as_bytes() < nearest_id.as_uuid().as_bytes()
                 }
             },
         };
@@ -211,11 +217,7 @@ mod tests {
         let id = spawn_at(&mut scene, "Unavailable", [1.0, 0.0, 0.0]);
         assert_eq!(select_interaction_target(&scene, query(5.0), &[]), None);
         assert_eq!(
-            select_interaction_target(
-                &scene,
-                query(5.0),
-                &[InteractionCandidate::new(id, false)]
-            ),
+            select_interaction_target(&scene, query(5.0), &[InteractionCandidate::new(id, false)]),
             None
         );
     }
@@ -326,11 +328,8 @@ mod tests {
         let id = spawn_at(&mut scene, "Target", [2.0, 0.0, 0.0]);
         let count = scene.entity_count();
         let before = scene.entity_world_transform(id);
-        let _ = select_interaction_target(
-            &scene,
-            query(5.0),
-            &[InteractionCandidate::new(id, true)],
-        );
+        let _ =
+            select_interaction_target(&scene, query(5.0), &[InteractionCandidate::new(id, true)]);
         assert_eq!(scene.entity_count(), count);
         assert_eq!(scene.entity_world_transform(id), before);
     }
@@ -350,10 +349,9 @@ mod tests {
     fn dispatch_invokes_game_owned_action_for_live_target() {
         let mut scene = Scene::new("Live target").unwrap();
         let id = spawn_at(&mut scene, "Target", [1.0, 0.0, 0.0]);
-        let despawned = dispatch_interaction(&mut scene, id, |scene, target| {
-            scene.despawn_entity(target)
-        })
-        .unwrap();
+        let despawned =
+            dispatch_interaction(&mut scene, id, |scene, target| scene.despawn_entity(target))
+                .unwrap();
         assert!(despawned);
         assert!(!scene.contains_entity(id));
     }
