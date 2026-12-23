@@ -3,7 +3,7 @@
 **Date:** 2026-12-23  
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
-**Status:** IN PROGRESS — EXISTING REGRESSION AUDIT COMPLETE; CROSS-SYSTEM INTEGRATION TESTS ADDED; CI VALIDATION PENDING.
+**Status:** IN PROGRESS — EXISTING REGRESSION AUDIT COMPLETE; CROSS-SYSTEM INTEGRATION TESTS ADDED; CI GREEN; USER-LOCAL AND PHYSICAL-GPU ACCEPTANCE PENDING.
 
 ## Goal
 
@@ -57,6 +57,18 @@ Added `crates/zyne-runtime/tests/phase_8_camera_gameplay_integration.rs` to veri
 - Remove the wall and verify recovery begins without an outward snap.
 
 These tests intentionally compose public runtime APIs. They do not duplicate the example's private input-routing tests or the application loop's callback-order tests.
+
+
+## Implementation and CI checkpoint — 2026-12-23
+
+Added `crates/zyne-runtime/tests/phase_8_camera_gameplay_integration.rs` at code head `048d9a5c4d17257467fb77c074a6c6a0645a1086`.
+
+- `camera_relative_movement_follow_and_interaction_share_live_world_position` composes First Person movement basis, fixed-tick character movement, Third Person follow/obstruction update, proximity target selection, game-owned despawn dispatch, and post-despawn selection.
+- `third_person_and_ots_aim_keep_obstruction_recovery_in_the_same_scene` composes Third Person obstruction/recovery and OTS Aim obstruction/recovery against live scene geometry.
+- Both new integration tests passed in CI.
+- [GitHub Actions #51262205521](https://github.com/vivobook244/zyne-engine/actions/runs/51262205521) passed Ubuntu workspace validation, Windows workspace validation, and Mesa lavapipe GPU pixel regressions. Formatting, strict Clippy, workspace tests/check, lifecycle smoke, and GPU jobs passed.
+
+**Current status:** cross-system integration tests and CI are green. User-local five-gate validation on the latest head and the physical-GPU integrated showcase matrix remain required. Phase 8.5 is not yet accepted.
 
 ## Integrated physical-GPU acceptance matrix
 
