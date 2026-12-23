@@ -1,13 +1,13 @@
 use zyne_core::{ButtonState, InputEvent, InputState, KeyCode};
 use zyne_math::{Aabb3, Transform3d};
-use zyne_physics::{Collider3d, ColliderKind, PhysicsWorld};
+use zyne_physics::PhysicsWorld;
 use zyne_runtime::{
     CameraModeConfig, CharacterMovementController, CharacterMovementFrame,
     FirstPersonCameraController, InteractionCandidate, InteractionQuery,
     OverShoulderCameraController, ThirdPersonCameraController, ThirdPersonCameraMode,
     dispatch_interaction, select_interaction_target,
 };
-use zyne_scene::Scene;
+use zyne_scene::{Collider3d, ColliderKind, Scene};
 
 const ASPECT_RATIO: f32 = 16.0 / 9.0;
 
