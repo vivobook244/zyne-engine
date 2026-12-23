@@ -892,3 +892,18 @@ The user confirmed both the terminal validation and physical-GPU showcase review
 - Implementation commit: 6f9c057c4c5a0b77354046c239183759223ef90f. Acceptance documentation commit: d82606df74278106ba9c15cfa7ee1e92a5095558.
 - **Scope:** this accepts the OTS Follow free-look/idle-recenter behavior only. It does not close Phase 8.3's remaining three-perspective handoff work or Phase 8 as a whole.
 - **Next acceptance task:** complete the remaining Phase 8.3 physical-GPU showcase matrix. The smooth, interruptible First Person / Third Person pose transition and live third-person controller synchronization while First Person is active are already implemented at 922c7b16b25616f1915a2557b1ae14513a8194d0, but still need explicit visual confirmation on the current showcase. Verify OTS Aim framing/facing and obstruction, First Person mouse-look/WASD, V/C/Q perspective and shoulder handoffs, model visibility restoration, and Third Person Free orbit/obstruction. Preserve separate controller behavior and obstruction safety.
+
+
+## Phase 8.3 — Three-perspective camera showcase: ACCEPTED (2026-12-23)
+
+The user confirmed that all remaining physical-GPU showcase tests work correctly. The Phase 8.3 visual acceptance matrix is closed.
+
+- First Person entry/exit handoffs are smooth; return to Third Person follows the character's latest position and heading after First Person movement/rotation.
+- First Person mouse-look/WASD alignment and character model hide/restore behavior pass.
+- Third Person Free orbit and obstruction behavior pass.
+- OTS Follow free-look/idle recenter, OTS Aim framing/facing and obstruction, and shoulder switching pass.
+- V/C/Q perspective and shoulder handoffs pass without reported regressions.
+- User-local five-gate validation was previously confirmed on the current code head: rustfmt, strict locked Clippy, locked workspace tests, locked workspace check, and git diff check. Detailed test counts are recorded in the OTS acceptance entry above.
+- Code CI #51014113498 passed Ubuntu, Windows, and Mesa lavapipe GPU regression jobs. Documentation CI #51223757297, #51223784915, #51223975055, and #51223984379 succeeded.
+- **Phase 8.3 ACCEPTED.** Scope is camera modes, three-perspective controller integration, and the controllable-character showcase review. Phase 8.4 gameplay interaction and Phase 8.5 integrated regression/acceptance remain open.
+- **Next: Phase 8.4 — Gameplay Interaction.** Start with a focused requirements/source audit and define a narrow interaction contract with deterministic tests. Keep Phase 8.5 as the final integrated regression and physical-GPU acceptance gate.
