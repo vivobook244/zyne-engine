@@ -3,7 +3,7 @@
 **Date:** 2026-12-23  
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
-**Status:** IMPLEMENTED — AUTOMATED CI GREEN; USER-LOCAL VALIDATION GREEN FOR RUNTIME CONTRACT; SHOWCASE INTEGRATION IMPLEMENTED; SHOWCASE ACCEPTANCE PENDING.
+**Status:** **PHASE 8.4 ACCEPTED — 2026-12-23.** Runtime contract, showcase integration, automated CI, user-local validation, and physical-GPU showcase acceptance are complete.
 
 ## Goal
 
@@ -142,3 +142,17 @@ The proximity interaction API is now consumed by `crates/zyne-runtime/examples/c
 **CI evidence:** [GitHub Actions #51253368039](https://github.com/vivobook244/zyne-engine/actions/runs/51253368039) passed Ubuntu and Windows workspace validation and Mesa lavapipe GPU pixel regressions. Ubuntu/Windows formatting, strict Clippy, workspace tests/check, lifecycle smoke, and all GPU regression steps passed.
 
 **Remaining:** user-local five-gate validation at the latest showcase head and physical-GPU interaction review remain pending. Verify that the target selection/action feels clear in the running showcase, F removes only the nearest obstacle within range, and removed obstacles cannot be selected again. Do not mark Phase 8.4 fully accepted until these checks are reported. Phase 8.5 integrated regression/acceptance remains planned.
+
+
+## Phase 8.4 final acceptance — 2026-12-23
+
+The user confirmed that the physical-GPU controllable-character showcase interaction checks are working as planned. This closes the final acceptance item for the visible Phase 8.4 integration.
+
+- Nearest eligible obstacle selection behaves as intended.
+- Pressing **F** removes only the selected nearest obstacle.
+- The **3.0 m** interaction range behaves as intended; out-of-range interaction does not remove an obstacle.
+- Removed obstacles are no longer selected.
+- Latest-head user-local validation passed all five gates: formatting, strict Clippy, workspace tests (**523 passed, 0 failed, 3 ignored**), workspace check, and diff check.
+- The showcase integration CI passed Ubuntu, Windows, and Mesa lavapipe GPU regression jobs in [GitHub Actions #51256729744](https://github.com/vivobook244/zyne-engine/actions/runs/51256729744).
+
+**Acceptance:** **Phase 8.4 — Gameplay Interaction is ACCEPTED.** The three ignored local tests require a headless GPU adapter; the Mesa lavapipe CI regression jobs provide the corresponding automated GPU coverage. Phase 8.5 — Integrated Regression & Acceptance is the next planned phase task. The Phase 8 framework as a whole remains in progress.
