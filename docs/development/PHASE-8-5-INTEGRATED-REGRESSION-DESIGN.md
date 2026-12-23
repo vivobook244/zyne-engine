@@ -115,3 +115,23 @@ Phase 8.5 is accepted only when:
 4. The user confirms the integrated physical-GPU matrix.
 
 **Phase 8 remains IN PROGRESS** until all four gates are recorded. Phase 9 must not start before Phase 8.5 is accepted.
+
+
+## Final acceptance — 2026-12-23
+
+<badge>ACCEPTED</badge>
+
+The user confirmed that the controllable-character showcase ran as planned and that all eight visual checks agreed in the acceptance review passed:
+
+1. First Person ↔ Third Person ↔ OTS transitions.
+2. Mouse-look, WASD movement, and character-facing alignment.
+3. OTS Follow and Aim.
+4. Shoulder switching while moving.
+5. Camera obstruction and recovery.
+6. F interaction and obstacle despawn.
+7. Focus loss and regain.
+8. Window resize during camera transition.
+
+Latest user-local automated validation reported all five gates passing, with **525 tests passed, 0 failed, and 3 ignored**. Both cross-system integration tests passed. The three ignored tests are GPU-specific/headless-GPU tests; this does not indicate test failures.
+
+**Phase 8.5 is ACCEPTED. Phase 8 — Camera & Gameplay Framework is CLOSED (2026-12-23).** This user-confirmed final result supersedes the earlier in-progress status and the acceptance-pending statement above.
