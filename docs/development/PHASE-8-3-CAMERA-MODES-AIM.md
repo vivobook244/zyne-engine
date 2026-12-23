@@ -321,3 +321,19 @@ The user confirmed the showcase terminal validation and physical-GPU visual chec
 - **OTS Follow free look + idle recenter: ACCEPTED.** This does not close all Phase 8.3 camera-perspective integration or Phase 8.
 
 Next: continue the remaining Phase 8.3 physical-GPU showcase acceptance matrix. The smooth, interruptible First Person / Third Person pose transition and live third-person controller synchronization while First Person is active are already implemented at 922c7b16b25616f1915a2557b1ae14513a8194d0; they still need explicit user visual confirmation on the current showcase. Also verify OTS Aim framing/facing and obstruction, First Person mouse-look/WASD, V/C/Q perspective and shoulder handoffs, model visibility restoration, and Third Person Free orbit/obstruction. Keep this validation separate from the accepted OTS idle-recenter behavior.
+
+
+## Phase 8.3 — Three-perspective showcase visual acceptance (2026-12-23)
+
+The user confirmed that all remaining controllable-character showcase tests work correctly on the physical-GPU run. This closes the outstanding Phase 8.3 visual review matrix.
+
+- **First Person handoff: PASS.** Entry/exit transitions are smooth; returning to Third Person follows the character's current position and heading after movement/rotation in First Person.
+- **First Person controls: PASS.** Mouse-look and WASD alignment work; character model visibility is correctly hidden/restored across perspective changes.
+- **Third Person Free: PASS.** Camera orbit and obstruction behavior work as expected.
+- **Over-the-Shoulder: PASS.** Follow free-look and idle recenter work; Aim framing/facing and obstruction work; shoulder switching works.
+- **Perspective transitions: PASS.** V/C/Q handoffs and model visibility restoration work without reported regressions.
+- **User-local automated gates: PASS** on the latest code head per the user's previously supplied validation output: rustfmt, strict locked workspace Clippy, locked workspace tests, locked workspace check, and git diff check. The reported test groups and ignored GPU-only tests are recorded in the OTS acceptance checkpoint in [PHASE-CHECKPOINTS.md](PHASE-CHECKPOINTS.md).
+- **Code CI: GREEN.** CI #51014113498 passed Ubuntu, Windows, and Mesa lavapipe GPU regression jobs. Documentation CI for the preceding acceptance/checkpoint updates passed runs #51223757297, #51223784915, #51223975055, and #51223984379.
+- **Phase 8.3: ACCEPTED.** This closes camera modes, three-perspective showcase integration, and the current visual review matrix. It does not close Phase 8 as a whole; gameplay interaction (8.4) and integrated regression/acceptance (8.5) remain.
+
+Next: proceed to Phase 8.4 — Gameplay Interaction, beginning with a narrow requirements/source audit and testable interaction contract. Keep Phase 8.5 as the final integrated regression and physical-GPU acceptance gate.
