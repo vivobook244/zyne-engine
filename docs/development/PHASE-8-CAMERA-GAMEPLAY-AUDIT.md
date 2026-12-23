@@ -4,7 +4,7 @@
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
 **Audited source head:** `01e006b09bfa255cd15290acd760e590bfb36502`  
-**Status:** Architecture audit reconciled 2026-12-23; Phase 8.1 design complete; Phase 8.2 and 8.3 accepted; Phase 8.4 interaction design recorded, implementation next.
+**Status:** Architecture audit reconciled 2026-12-23; Phase 8.1 design complete; Phases 8.2–8.4 accepted; Phase 8.5 integrated regression and acceptance in progress. See [Phase 8.5 regression plan](PHASE-8-5-INTEGRATED-REGRESSION-DESIGN.md).
 
 ## 1. Purpose and scope
 
@@ -96,18 +96,19 @@ The following is the agreed planning scope. Subphases remain planned until their
 - Tests: mode changes, transition interruption/reversal, input ownership, and stable camera-relative movement during aim transitions.
 - Acceptance: physical-GPU mode switching and aim movement showcase.
 
-### 8.4 — Gameplay Interaction — IMPLEMENTED; CI GREEN; LOCAL VALIDATION PENDING
+### 8.4 — Gameplay Interaction — ACCEPTED (2026-12-23)
 
-- Implemented renderer-neutral proximity selection and game-owned dispatch in `zyne-runtime`; see [Phase 8.4 implementation tracker](PHASE-8-4-GAMEPLAY-INTERACTION-DESIGN.md).
+- Accepted renderer-neutral proximity selection and game-owned dispatch in `zyne-runtime`; see [Phase 8.4 acceptance tracker](PHASE-8-4-GAMEPLAY-INTERACTION-DESIGN.md).
 - Candidate availability remains game-owned; runtime validates persistent identity, world position, range, nearest-target selection, deterministic UUID tie-breaking, and liveness immediately before dispatch.
-- Ten unit tests and two public-API integration tests are present. CI #51243984853 passed Ubuntu, Windows, and Mesa lavapipe.
-- User-local five-gate validation is pending. Raycast/line-of-sight and screen-center picking remain out of scope.
+- Ten runtime unit tests, two public-API integration tests, and two showcase regression tests are present. Latest-head user-local validation passed (523 passed, 0 failed, 3 ignored), and CI #51256729744 passed Ubuntu, Windows, and Mesa lavapipe.
+- The user confirmed physical-GPU showcase acceptance. Raycast/line-of-sight and screen-center picking remain out of scope.
 
-### 8.5 — Camera & Gameplay Integration Acceptance
+### 8.5 — Integrated Regression & Acceptance — IN PROGRESS
 
-- Integrate the camera and interaction contracts with the existing controllable-character runtime without replacing the Phase 7 movement/animation ownership.
-- Add regression tests for callback ordering, zero/multiple fixed ticks, focus loss, camera-relative movement, mode transitions, obstruction, and entity despawn.
-- Physical-GPU showcase must demonstrate follow, obstruction, aim mode, and interaction in a small test environment.
+- Audit and reuse the existing callback-order, zero/multiple fixed-tick, focus-loss, perspective-handoff, mode-transition, obstruction/recovery, movement-basis, and entity-lifecycle regressions.
+- Add cross-system integration tests that compose camera-relative movement, follow-camera updates, proximity selection, game-owned dispatch, and despawn; also compose Third Person/OTS Aim obstruction and recovery.
+- Preserve Phase 7 movement/animation ownership and the Phase 8.1–8.4 public contracts.
+- Complete the physical-GPU integrated showcase matrix in [Phase 8.5 regression plan](PHASE-8-5-INTEGRATED-REGRESSION-DESIGN.md).
 
 ## 5. Explicit non-goals
 
@@ -135,6 +136,6 @@ The following is the agreed planning scope. Subphases remain planned until their
 
 **8.3 — Camera Modes & Aim: ACCEPTED (2026-12-23).** The user confirmed the full three-perspective physical-GPU showcase matrix. See [Phase 8.3 tracker](PHASE-8-3-CAMERA-MODES-AIM.md) and [perspective architecture decision](PHASE-8-3-CAMERA-PERSPECTIVES-DESIGN.md).
 
-**8.4 — Gameplay Interaction: IMPLEMENTED; AUTOMATED CI GREEN; USER-LOCAL VALIDATION PENDING.** Code head `d01717d` passed CI #51243984853 on Ubuntu, Windows, and Mesa lavapipe. The API and regression coverage are recorded in [Phase 8.4 tracker](PHASE-8-4-GAMEPLAY-INTERACTION-DESIGN.md).
+**8.4 — Gameplay Interaction: ACCEPTED (2026-12-23).** The user confirmed the physical-GPU interaction showcase passed. Latest-head local validation reported 523 passed, 0 failed, and 3 ignored; CI and documentation closure commits passed Ubuntu, Windows, and Mesa lavapipe.
 
-**Next:** user-local five-gate validation of `d01717d`; then decide whether a focused showcase slice is needed before Phase 8.5 integrated regression/acceptance. Phase 8 remains in progress.
+**8.5 — Integrated Regression & Acceptance: IN PROGRESS.** The existing regression inventory is recorded in [the Phase 8.5 plan](PHASE-8-5-INTEGRATED-REGRESSION-DESIGN.md). Cross-system public-API tests were added at commit `5874d33`; CI is the current gate. Next: resolve any CI findings, record the integrated test results, then run user-local validation and the physical-GPU matrix. Phase 8 remains in progress.
