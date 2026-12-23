@@ -70,7 +70,7 @@ impl InteractionCandidate {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct InteractionTarget {
     entity_id: SceneEntityId,
-    distance: f32,
+    distance: f64,
 }
 
 impl InteractionTarget {
@@ -80,7 +80,7 @@ impl InteractionTarget {
     }
 
     #[must_use]
-    pub const fn distance(self) -> f32 {
+    pub const fn distance(self) -> f64 {
         self.distance
     }
 }
@@ -185,7 +185,7 @@ pub fn select_interaction_target(
 
     nearest.map(|(entity_id, distance)| InteractionTarget {
         entity_id,
-        distance: distance as f32,
+        distance,
     })
 }
 
@@ -195,7 +195,7 @@ pub fn select_interaction_target(
 /// does not prescribe the action's gameplay meaning or resulting mutations.
 ///
 /// # Errors
-/// Returns MissingTarget without invoking the action for a stale identity.
+/// Returns `MissingTarget` without invoking the action for a stale identity.
 pub fn dispatch_interaction<R>(
     scene: &mut Scene,
     target: SceneEntityId,
@@ -364,7 +364,7 @@ mod tests {
         let mut scene = Scene::new("Live target").unwrap();
         let id = spawn_at(&mut scene, "Target", [1.0, 0.0, 0.0]);
         let despawned =
-            dispatch_interaction(&mut scene, id, |scene, target| scene.despawn_entity(target))
+            dispatch_interaction(&mut scene, id, Scene::despawn_entity)
                 .unwrap();
         assert!(despawned);
         assert!(!scene.contains_entity(id));
