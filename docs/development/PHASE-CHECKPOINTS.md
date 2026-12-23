@@ -1,6 +1,6 @@
 # ZYNE Engine — Phase Checkpoints
 
-**Checkpoint date:** 2026-12-21  
+**Checkpoint date:** 2026-12-23  
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
 **Phase 5 closure record:** `32377d75d2def777a9c64882ce354cb4d317b10d` — Phase 5 visual acceptance and lighting/shadow regression closure.  
@@ -880,3 +880,15 @@ User-confirmed physical-GPU visual review found two defects in the First Person 
 - Final code commit: `6f9c057c4c5a0b77354046c239183759223ef90f` (`6f9c057`).
 - GitHub Actions run `51014113498` passed Windows validation, Ubuntu validation, and Mesa lavapipe GPU pixel regressions. Formatting, strict Clippy, workspace tests, workspace check, headless lifecycle smoke test, and GPU regression checks all passed.
 - **Automated CI: GREEN.** Latest-head user-local five-gate validation and physical-GPU visual review remain pending; visual acceptance is not claimed.
+
+
+## Phase 8.3 — OTS Follow free look + idle recenter accepted (2026-12-23)
+
+The user confirmed both the terminal validation and physical-GPU showcase review for the OTS Follow camera-look idle-recenter behavior.
+
+- **Visual acceptance: PASS.** Camera look-around remains available while the character moves; when camera-look input stops, OTS Follow smoothly returns behind the character after the 0.65-second idle threshold. The user confirmed the stationary case and that OTS Aim does not inherit this recenter behavior.
+- **User-local validation: PASS.** All five gates passed on the latest pulled main head: rustfmt check, strict locked workspace Clippy, locked workspace tests, locked workspace check, and git diff check. Reported groups: assets 67, core 26, graphics 69 (2 ignored), math 24, physics 31, platform 4, runtime 236, scene 47, and the listed showcase/animation integration tests; doc tests passed. Three GPU-required tests were ignored locally.
+- **Code CI #51014113498: SUCCESS** on Ubuntu, Windows, and Mesa lavapipe GPU pixel regressions. Documentation CI #51022651934 and #51022667381 also succeeded.
+- Implementation commit: 6f9c057c4c5a0b77354046c239183759223ef90f. Acceptance documentation commit: d82606df74278106ba9c15cfa7ee1e92a5095558.
+- **Scope:** this accepts the OTS Follow free-look/idle-recenter behavior only. It does not close Phase 8.3's remaining three-perspective handoff work or Phase 8 as a whole.
+- **Next implementation task:** resolve the First Person / Third Person handoff defects documented in Phase 8.3 §6.4: smooth, interruptible camera-pose transition and keeping the relevant third-person camera state synchronized while First Person is active, so returning to Third Person uses the character's current position and heading. Preserve separate Free and OTS controller behavior and obstruction safety.
