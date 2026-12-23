@@ -117,7 +117,7 @@ The user pulled `main` through `77a3bdc6` and reported all five required local g
 
 - `cargo fmt --all -- --check` — passed.
 - `cargo clippy --locked --workspace --all-targets -- -D warnings` — passed.
-- `cargo test --locked --workspace` — **518 passed, 0 failed, 5 ignored**.
+- `cargo test --locked --workspace` — **523 passed, 0 failed, 3 ignored**.
 - `cargo check --locked --workspace` — passed.
 - `git diff --check` — passed.
 
