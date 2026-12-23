@@ -4,7 +4,7 @@
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
 **Audited source head:** `01e006b09bfa255cd15290acd760e590bfb36502`  
-**Status:** Architecture audit complete; Phase 8.1 accepted; Phase 8.2 accepted 2026-12-16; Phase 8.3 design recorded and implementation next.
+**Status:** Architecture audit reconciled 2026-12-23; Phase 8.1 design complete; Phase 8.2 and 8.3 accepted; Phase 8.4 interaction design recorded, implementation next.
 
 ## 1. Purpose and scope
 
