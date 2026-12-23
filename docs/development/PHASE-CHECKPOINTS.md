@@ -968,3 +968,13 @@ The user confirmed that all remaining physical-GPU showcase tests work correctly
 - Two cross-system integration tests passed: First Person camera-relative movement → Third Person follow update → proximity selection/dispatch/despawn; and Third Person plus OTS Aim obstruction/recovery in a shared scene.
 - CI #51262205521 passed Ubuntu, Windows, and Mesa lavapipe ([run](https://github.com/vivobook244/zyne-engine/actions/runs/51262205521)).
 - **Remaining:** user-local five-gate validation on latest main, then user-confirmed physical-GPU integrated showcase matrix. Phase 8.5 remains OPEN and Phase 8 remains IN PROGRESS.
+
+
+## Phase 8.5 — Final integrated acceptance (2026-12-23)
+
+- **Status: ACCEPTED. Phase 8 is CLOSED.** This final checkpoint supersedes the preceding Phase 8.5 kickoff entry, which recorded acceptance as pending.
+- The user confirmed the controllable-character showcase executed as planned and all eight agreed visual checks passed: (1) First Person/Third Person/OTS transitions; (2) mouse-look + WASD + character facing; (3) OTS Follow/Aim; (4) shoulder switching while moving; (5) obstruction/recovery; (6) F interaction and obstacle despawn; (7) focus loss/regain; and (8) window resize during camera transition.
+- Latest user-local validation: all five gates passed — `cargo fmt --all -- --check`, `cargo clippy --locked --workspace --all-targets -- -D warnings`, `cargo test --locked --workspace`, `cargo check --locked --workspace`, and `git diff --check`.
+- Workspace tests: **525 passed, 0 failed, 3 ignored**. The three ignored tests are GPU-specific/headless-GPU tests.
+- Both cross-system integration tests passed: `camera_relative_movement_follow_and_interaction_share_live_world_position` and `third_person_and_ots_aim_keep_obstruction_recovery_in_the_same_scene`.
+- **Final decision:** Phase 8.5 ACCEPTED; Phase 8 CLOSED on 2026-12-23. No new Phase 8 feature work is needed. Preserve any uncommitted local files; this documentation-only checkpoint must not overwrite or discard local working-tree changes.
