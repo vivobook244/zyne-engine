@@ -33,12 +33,14 @@ use zyne_runtime::{
     Application, ApplicationConfig, CameraModeConfig, CameraShoulder, CharacterAnimationClipSet,
     CharacterAnimationStateConfig, CharacterAnimationStateRegistry, CharacterMovementController,
     CharacterMovementFrame, CharacterMovementSnapshot, Engine, EngineContext,
-    FirstPersonCameraConfig, FirstPersonCameraController, ImportedModelAnimationRegistry,
+    FirstPersonCameraConfig, FirstPersonCameraController, InteractionCandidate, InteractionQuery,
+    ImportedModelAnimationRegistry,
     ImportedModelBindingRegistry, ImportedModelInstanceBinding, ImportedModelNodeBinding,
-    ImportedModelPoseRegistry, InputState, KeyCode, OverShoulderCameraController,
+    ImportedModelPoseRegistry, InputState, InteractionTarget, KeyCode, OverShoulderCameraController,
     OverShoulderCameraError, Scene, SceneAnimatedModelEngine, SceneAnimationData,
     SceneAnimationEngine, SceneCharacterAnimationData, SceneCharacterAnimationEngine, SceneEngine,
     SceneMaterialEngine, ScenePhysicsEngine, SceneTextureEngine, ThirdPersonCameraController,
+    dispatch_interaction, select_interaction_target,
     ThirdPersonCameraError, ThirdPersonCameraMode, Transform3d, ZyneError, ZyneResult,
     imported_primitive_to_mesh_data,
 };
@@ -69,6 +71,8 @@ struct ControllableCharacterShowcase {
     camera_placement_blocked: bool,
     ots_look: OtsFollowLookState,
     character_entity: SceneEntityId,
+    obstacle_entities: Vec<SceneEntityId>,
+    interaction_target: Option<SceneEntityId>,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -92,6 +96,7 @@ const CAMERA_PERSPECTIVE_TRANSITION_SECONDS: f32 = 0.28;
 const OTS_FOLLOW_RECENTER_RESPONSE: f32 = 5.5;
 const OTS_FOLLOW_LOOK_IDLE_DELAY_SECONDS: f32 = 0.65;
 const CAMERA_TRANSITION_ASPECT_RATIO: f32 = 16.0 / 9.0;
+const INTERACTION_MAX_DISTANCE: f32 = 3.0;
 
 #[derive(Clone, Copy, Debug)]
 struct CameraPerspectiveTransition {
@@ -143,6 +148,48 @@ impl ControllableCharacterShowcase {
             .entity_transform(self.character_entity)
             .map(|transform| transform.translation())
             .ok_or_else(|| subsystem_error("showcase character entity is missing"))
+    }
+
+    fn refresh_interaction_target(&mut self, origin: [f32; 3]) -> ZyneResult<()> {
+        let query = InteractionQuery::new(origin, INTERACTION_MAX_DISTANCE)
+            .map_err(subsystem_error)?;
+        let candidates = self
+            .obstacle_entities
+            .iter()
+            .copied()
+            .map(|entity_id| InteractionCandidate::new(entity_id, true))
+            .collect::<Vec<_>>();
+        let selected = select_interaction_target(&self.scene, query, &candidates);
+        let next_target = selected.map(InteractionTarget::entity_id);
+        if next_target != self.interaction_target {
+            if let Some(target) = selected {
+                tracing::info!(
+                    "Interaction target {:?} at {:.2}m — press F to remove",
+                    target.entity_id(),
+                    target.distance()
+                );
+            } else if self.interaction_target.is_some() {
+                tracing::info!("No interactable target in range");
+            }
+            self.interaction_target = next_target;
+        }
+        Ok(())
+    }
+
+    fn interact_with_nearest_obstacle(&mut self) -> ZyneResult<()> {
+        let origin = self.character_target()?;
+        let removed = interact_with_nearest_obstacle(
+            &mut self.scene,
+            origin,
+            &mut self.obstacle_entities,
+        )?;
+        if let Some(entity_id) = removed {
+            self.interaction_target = None;
+            tracing::info!("Interacted with obstacle {:?}; obstacle removed", entity_id);
+        } else {
+            tracing::debug!("No interactable obstacle within {:.1}m", INTERACTION_MAX_DISTANCE);
+        }
+        Ok(())
     }
 
     fn update_character(
@@ -460,6 +507,7 @@ impl Engine for ControllableCharacterShowcase {
         tracing::info!(
             "V switch First Person/Third Person | C switch Free/OTS | Q switch OTS shoulder"
         );
+        tracing::info!("F interact with the nearest obstacle within 3.0m");
         tracing::info!("Character states: Idle, Walk, Run, Jump, Fall");
         Ok(())
     }
@@ -473,6 +521,9 @@ impl Engine for ControllableCharacterShowcase {
         _context: &EngineContext,
         input: &InputState,
     ) -> ZyneResult<()> {
+        if input.just_key_pressed(KeyCode::F) {
+            self.interact_with_nearest_obstacle()?;
+        }
         let changes_first_person_perspective = input.just_key_pressed(KeyCode::V)
             || (input.just_key_pressed(KeyCode::C) && self.use_first_person_camera);
         let transition_start = if changes_first_person_perspective {
@@ -545,6 +596,7 @@ impl Engine for ControllableCharacterShowcase {
         }
 
         let target = self.character_target()?;
+        self.refresh_interaction_target(target)?;
         if self.quick_turn.is_some() {
             self.update_quick_turn(delta_seconds)?;
             return Ok(());
@@ -1069,17 +1121,112 @@ fn build_engine() -> ZyneResult<ControllableCharacterShowcase> {
         camera_placement_blocked: false,
         ots_look: OtsFollowLookState::default(),
         character_entity,
+        obstacle_entities,
+        interaction_target: None,
     })
+}
+
+fn interact_with_nearest_obstacle(
+    scene: &mut Scene,
+    origin: [f32; 3],
+    obstacle_entities: &mut Vec<SceneEntityId>,
+) -> ZyneResult<Option<SceneEntityId>> {
+    let query = InteractionQuery::new(origin, INTERACTION_MAX_DISTANCE).map_err(subsystem_error)?;
+    let candidates = obstacle_entities
+        .iter()
+        .copied()
+        .map(|entity_id| InteractionCandidate::new(entity_id, scene.contains_entity(entity_id)))
+        .collect::<Vec<_>>();
+    let Some(target) = select_interaction_target(scene, query, &candidates) else {
+        return Ok(None);
+    };
+    let entity_id = target.entity_id();
+    let removed = dispatch_interaction(scene, entity_id, Scene::despawn_entity)
+        .map_err(subsystem_error)?;
+    if removed {
+        obstacle_entities.retain(|candidate| *candidate != entity_id);
+        Ok(Some(entity_id))
+    } else {
+        Ok(None)
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::update_over_shoulder_input;
+    use super::{interact_with_nearest_obstacle, update_over_shoulder_input};
     use zyne_core::{ButtonState, InputEvent, InputState, KeyCode};
     use zyne_runtime::{
         CameraShoulder, FirstPersonCameraController, OverShoulderCameraController,
         ThirdPersonCameraController, ThirdPersonCameraMode,
     };
+
+    #[test]
+    fn f_interaction_removes_nearest_obstacle_and_consumes_its_candidate() {
+        use zyne_runtime::Scene;
+        use zyne_scene::SceneEntityId;
+
+        let mut scene = Scene::new("Showcase interaction").unwrap();
+        let farther = scene
+            .spawn_entity(
+                "Farther obstacle",
+                zyne_runtime::Transform3d::new([2.5, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3])
+                    .unwrap(),
+            )
+            .unwrap();
+        let nearer = scene
+            .spawn_entity(
+                "Nearer obstacle",
+                zyne_runtime::Transform3d::new([1.5, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3])
+                    .unwrap(),
+            )
+            .unwrap();
+        let mut obstacles: Vec<SceneEntityId> = vec![farther, nearer];
+
+        let removed = interact_with_nearest_obstacle(&mut scene, [0.0; 3], &mut obstacles)
+            .expect("nearest obstacle interaction should succeed");
+
+        assert_eq!(removed, Some(nearer));
+        assert!(!scene.contains_entity(nearer));
+        assert!(scene.contains_entity(farther));
+        assert_eq!(obstacles, vec![farther]);
+
+        let removed_next = interact_with_nearest_obstacle(&mut scene, [0.0; 3], &mut obstacles)
+            .expect("second obstacle interaction should succeed");
+        assert_eq!(removed_next, Some(farther));
+        assert!(!scene.contains_entity(farther));
+        assert!(obstacles.is_empty());
+    }
+
+    #[test]
+    fn interaction_ignores_stale_and_out_of_range_obstacle_candidates() {
+        use zyne_runtime::Scene;
+        use zyne_scene::SceneEntityId;
+
+        let mut scene = Scene::new("Stale showcase interaction").unwrap();
+        let stale = scene
+            .spawn_entity(
+                "Stale obstacle",
+                zyne_runtime::Transform3d::new([0.5, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3])
+                    .unwrap(),
+            )
+            .unwrap();
+        let distant = scene
+            .spawn_entity(
+                "Distant obstacle",
+                zyne_runtime::Transform3d::new([8.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3])
+                    .unwrap(),
+            )
+            .unwrap();
+        assert!(scene.despawn_entity(stale));
+        let mut obstacles: Vec<SceneEntityId> = vec![stale, distant];
+
+        let removed = interact_with_nearest_obstacle(&mut scene, [0.0; 3], &mut obstacles)
+            .expect("empty-range interaction should be valid");
+
+        assert_eq!(removed, None);
+        assert!(scene.contains_entity(distant));
+        assert_eq!(obstacles, vec![stale, distant]);
+    }
 
     #[test]
     fn camera_pose_interpolation_reaches_destination_without_snapping() {
