@@ -308,3 +308,16 @@ The user confirmed the previous OTS Follow recenter-on-WASD behavior worked, the
 - Final rustfmt correction: `6f9c057c4c5a0b77354046c239183759223ef90f` (`6f9c057`).
 - GitHub Actions run `51014113498` passed all three jobs: Windows workspace validation, Ubuntu workspace validation, and Mesa lavapipe GPU pixel regressions. Both platform jobs passed formatting, strict Clippy, workspace tests, workspace check, and the headless lifecycle smoke example.
 - **Automated CI: GREEN.** User-local five-gate validation and physical-GPU visual verification are still pending. Do not mark the feature visually accepted until the user confirms it.
+
+
+## OTS Follow — camera look-around and idle recenter acceptance (2026-12-23)
+
+The user confirmed the showcase terminal validation and physical-GPU visual checklist passed. This supersedes the earlier pending status for this OTS Follow behavior only.
+
+- **Visual acceptance: PASS.** OTS Follow supports camera look-around while moving; after camera-look input stops, the camera smoothly returns behind the character after the 0.65-second idle threshold. Stationary behavior and OTS Aim isolation were included in the user's confirmation.
+- **User-local five-gate validation: PASS.** Formatting, strict workspace Clippy, workspace tests, workspace check, and git diff check all passed on the latest pulled head. Reported test groups: assets 67, core 26, graphics 69 (2 ignored), math 24, physics 31, platform 4, runtime 236, scene 47, plus showcase/animation integration tests; doc tests passed. Three GPU-required tests were ignored locally.
+- **Automated CI: GREEN.** Code CI #51014113498 passed Ubuntu, Windows, and Mesa lavapipe GPU regression jobs. Documentation CI #51022651934 and #51022667381 passed all jobs.
+- Implementation commit: 6f9c057c4c5a0b77354046c239183759223ef90f.
+- **OTS Follow free look + idle recenter: ACCEPTED.** This does not close all Phase 8.3 camera-perspective integration or Phase 8.
+
+Next: address the still-open smooth First Person / Third Person camera-pose handoff and stale third-person camera state on return from First Person, as recorded in §6.4 and the Phase Checkpoints tracker. Keep this work separate from the accepted OTS idle-recenter behavior.
