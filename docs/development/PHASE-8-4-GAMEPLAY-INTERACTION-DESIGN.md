@@ -3,7 +3,7 @@
 **Date:** 2026-12-23  
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
-**Status:** DESIGN RECORDED — IMPLEMENTATION NOT STARTED.
+**Status:** IMPLEMENTED — AUTOMATED CI GREEN; USER-LOCAL VALIDATION PENDING.
 
 ## Goal
 
@@ -61,9 +61,9 @@ The dispatch contract must receive a persistent `SceneEntityId`, revalidate that
 - A selected target despawned before dispatch is rejected.
 - Reusing an identity is not assumed; entity IDs are persistent UUID-backed values.
 
-## Regression matrix
+## Implemented regression coverage
 
-Required tests before implementation acceptance:
+The runtime module now contains focused unit tests for:
 
 1. Empty candidate set returns no target.
 2. No eligible candidate returns no target.
@@ -88,15 +88,19 @@ Required tests before implementation acceptance:
 
 If later gameplay requires visibility/occlusion-based picking, that must be proposed as a separate capability with its own physics-query design and regression cases.
 
-## Implementation sequence
+## Implementation record
 
-1. Implement the validated query, candidate snapshot, deterministic selection result, and typed errors in a focused runtime module.
-2. Add unit tests for the complete selection matrix, including stale entity and invalid-input behavior.
-3. Define a minimal dispatch helper/boundary that revalidates entity liveness immediately before game-owned action execution.
-4. Export only the required public types/functions from `zyne-runtime`.
-5. Add an integration test proving the contract works with a real `Scene`.
-6. Run CI; then require user-local formatting, strict Clippy, workspace tests/check, and diff check.
-7. Add a small showcase interaction only after the reusable contract and tests are accepted.
+Implemented in `crates/zyne-runtime/src/interaction.rs` and exported through `zyne-runtime`:
+
+- `InteractionQuery` validates finite world-space origin and finite, non-negative maximum distance, returning typed errors.
+- `InteractionCandidate` carries persistent `SceneEntityId` plus game-owned availability.
+- `select_interaction_target` resolves composed world transforms, ignores unavailable/despawned/unresolvable candidates, uses inclusive Euclidean range, chooses the nearest target, and breaks equal-distance ties by ascending UUID bytes. Distance is calculated and returned as `f64`.
+- `dispatch_interaction` revalidates target liveness immediately before invoking the synchronous game-owned closure; stale targets return `MissingTarget` without invoking it.
+- Public exports are limited to the query, candidate, target, typed errors, selection function, and dispatch function.
+- Ten unit tests cover empty/unavailable sets, nearest selection, deterministic UUID tie-breaking and order independence, inclusive boundary, stale candidates, invalid input, zero range, read-only selection, stale dispatch rejection, and live dispatch.
+- Two integration tests exercise selection and stale-target dispatch through the public runtime API with a real `Scene`.
+
+## Acceptance gates
 
 ## Acceptance gates
 
@@ -107,4 +111,6 @@ If later gameplay requires visibility/occlusion-based picking, that must be prop
 - User-local validation is reported by the user; do not infer it from CI.
 - Physical-GPU visual acceptance is required only if a visible showcase interaction is added.
 
-**Next:** implement step 1 and the selection regression tests. Phase 8.4 remains in progress; Phase 8.5 integrated regression/acceptance remains planned.
+**CI evidence:** code head `d01717dd39719808d48c5b044e8d357eac623dfb` passed [GitHub Actions #51243984853](https://github.com/vivobook244/zyne-engine/actions/runs/51243984853) on Ubuntu, Windows, and Mesa lavapipe. Formatting, strict Clippy, workspace tests/check, lifecycle smoke, and all three GPU pixel regression jobs passed.
+
+**Next:** user pulls the green code head and reports the five local gates. After local validation is confirmed, add a small showcase interaction only if it demonstrates the reusable contract without introducing unrelated gameplay systems. Phase 8.4 remains in progress pending user-local validation; Phase 8.5 integrated regression/acceptance remains planned.
