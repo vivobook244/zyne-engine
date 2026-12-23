@@ -3,7 +3,7 @@
 **Date:** 2026-12-23  
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
-**Status:** IMPLEMENTED — AUTOMATED CI GREEN; USER-LOCAL VALIDATION GREEN; SHOWCASE INTEGRATION NEXT.
+**Status:** IMPLEMENTED — AUTOMATED CI GREEN; USER-LOCAL VALIDATION GREEN FOR RUNTIME CONTRACT; SHOWCASE INTEGRATION IMPLEMENTED; SHOWCASE ACCEPTANCE PENDING.
 
 ## Goal
 
@@ -124,3 +124,21 @@ The user pulled `main` through `77a3bdc6` and reported all five required local g
 The five ignored tests require a headless GPU adapter. Mesa lavapipe GPU pixel regressions passed in CI #51248364237. The local test output also confirms the two new public interaction integration tests passed. This is user-reported local evidence; no claim is made that ignored GPU tests were run locally.
 
 **Validation status:** all automated CI and user-local code gates are green. The reusable proximity interaction contract is validated. A small showcase integration remains the next scoped task; Phase 8.4 showcase acceptance and Phase 8.5 integrated regression/acceptance remain open.
+
+
+## Showcase integration checkpoint — 2026-12-23
+
+The proximity interaction API is now consumed by `crates/zyne-runtime/examples/controllable_character_showcase.rs`.
+
+- The existing arena obstacles are supplied as game-owned interaction candidates; no global registry or automatic collider eligibility was added.
+- The showcase refreshes the nearest target from the character's world position using a **3.0 m** inclusive proximity query.
+- Press **F** to dispatch the game-owned action against the selected persistent entity ID. The showcase removes the obstacle with `Scene::despawn_entity` and removes that ID from its candidate list.
+- Despawned and out-of-range candidates are ignored. The runtime dispatch boundary revalidates liveness immediately before the action.
+- Target selection remains proximity-only. No raycast, line-of-sight, UI prompt, inventory, dialogue, or quest system was introduced.
+- Two showcase regression tests cover nearest-obstacle removal/candidate consumption and stale/out-of-range candidate handling.
+
+**Implementation head:** `a5f45d8d771290c1666e1b70578a7315aed3a64f` (`a5f45d8`). The preceding implementation commit `35ce198` exposed a rustfmt-only CI failure; the formatting correction is included in the validated head.
+
+**CI evidence:** [GitHub Actions #51253368039](https://github.com/vivobook244/zyne-engine/actions/runs/51253368039) passed Ubuntu and Windows workspace validation and Mesa lavapipe GPU pixel regressions. Ubuntu/Windows formatting, strict Clippy, workspace tests/check, lifecycle smoke, and all GPU regression steps passed.
+
+**Remaining:** user-local five-gate validation at the latest showcase head and physical-GPU interaction review remain pending. Verify that the target selection/action feels clear in the running showcase, F removes only the nearest obstacle within range, and removed obstacles cannot be selected again. Do not mark Phase 8.4 fully accepted until these checks are reported. Phase 8.5 integrated regression/acceptance remains planned.
