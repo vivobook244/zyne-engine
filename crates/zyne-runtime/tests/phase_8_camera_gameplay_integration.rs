@@ -73,8 +73,7 @@ fn camera_relative_movement_follow_and_interaction_share_live_world_position() {
         )
         .unwrap();
 
-    let mut first_person =
-        FirstPersonCameraController::new([0.0, 0.5, 0.0], ASPECT_RATIO).unwrap();
+    let mut first_person = FirstPersonCameraController::new([0.0, 0.5, 0.0], ASPECT_RATIO).unwrap();
     first_person.set_yaw(0.35);
     let (forward, right) = (
         first_person.movement_forward(),
@@ -108,7 +107,12 @@ fn camera_relative_movement_follow_and_interaction_share_live_world_position() {
     let camera = follow
         .update_follow_with_obstruction(character_position, 1.0 / 60.0, &scene, character)
         .unwrap();
-    assert!(camera.position().iter().all(|component| component.is_finite()));
+    assert!(
+        camera
+            .position()
+            .iter()
+            .all(|component| component.is_finite())
+    );
 
     let query = InteractionQuery::new(character_position, 3.0).unwrap();
     let candidates = [InteractionCandidate::new(obstacle, true)];
@@ -163,7 +167,12 @@ fn third_person_and_ots_aim_keep_obstruction_recovery_in_the_same_scene() {
         )
         .unwrap();
     assert_eq!(ots.mode_state().target_mode(), ThirdPersonCameraMode::Aim);
-    assert!(aim_camera.position().iter().all(|component| component.is_finite()));
+    assert!(
+        aim_camera
+            .position()
+            .iter()
+            .all(|component| component.is_finite())
+    );
     let ots_obstructed_distance = ots.resolved_distance();
     assert!(ots_obstructed_distance < ots.distance());
 
