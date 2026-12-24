@@ -9,6 +9,7 @@ use kira::{
         PlaybackState as KiraPlaybackState,
         static_sound::{StaticSoundData, StaticSoundHandle},
     },
+    track::MainTrackBuilder,
 };
 
 use crate::{AudioEngineConfig, AudioError, AudioPlaybackState, AudioVoiceId};
@@ -58,8 +59,7 @@ impl AudioEngine {
     /// Returns a backend-unavailable error if Kira cannot initialize audio output.
     pub fn new(config: AudioEngineConfig) -> Result<Self, AudioError> {
         let settings = AudioManagerSettings {
-            main_track_builder: MainTrackBuilder::new()
-                .sound_capacity(config.max_active_voices()),
+            main_track_builder: MainTrackBuilder::new().sound_capacity(config.max_active_voices()),
             ..AudioManagerSettings::default()
         };
         let mut manager = AudioManager::<DefaultBackend>::new(settings)
