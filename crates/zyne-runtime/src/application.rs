@@ -14,8 +14,8 @@ use zyne_platform::{
 
 use crate::{
     ApplicationConfig, EventQueue, InputState, SceneAnimatedModelEngine, SceneAnimationEngine,
-    SceneCharacterAnimationEngine, SceneControllableCharacterEngine, SceneEngine,
-    SceneAudioEngine, SceneAudioSynchronizer, SceneMaterialEngine, SceneMaterialRenderer,
+    SceneAudioEngine, SceneAudioSynchronizer, SceneCharacterAnimationEngine,
+    SceneControllableCharacterEngine, SceneEngine, SceneMaterialEngine, SceneMaterialRenderer,
     SceneMeshRenderer, ScenePhysicsEngine, SceneTextureEngine,
 };
 
