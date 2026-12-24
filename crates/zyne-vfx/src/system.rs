@@ -72,6 +72,9 @@ impl VfxSystem {
     }
 
     /// Spawns a validated definition; all emitters begin at the supplied origin.
+    ///
+    /// # Errors
+    /// Returns an error for a non-finite origin or exhausted identity space.
     pub fn spawn_effect(&mut self, definition: &VfxEffectDefinition, origin: [f32; 3]) -> Result<VfxInstanceId, VfxSystemError> {
         validate_origin(origin)?;
         let next_id = self.next_instance_id.checked_add(1).ok_or(VfxSystemError::InstanceIdExhausted)?;
@@ -85,6 +88,9 @@ impl VfxSystem {
     }
 
     /// Updates one emitter origin without changing other emitters.
+    ///
+    /// # Errors
+    /// Returns an error for an invalid origin, unknown effect, or invalid emitter index.
     pub fn set_emitter_origin(&mut self, id: VfxInstanceId, emitter_index: usize, origin: [f32; 3]) -> Result<(), VfxSystemError> {
         validate_origin(origin)?;
         let instance = self.find_instance_mut(id).ok_or(VfxSystemError::UnknownInstance { id })?;
@@ -94,6 +100,9 @@ impl VfxSystem {
     }
 
     /// Queues particles for the emitter's next simulation step.
+    ///
+    /// # Errors
+    /// Returns an error for an unknown effect, invalid emitter index, or count overflow.
     pub fn request_burst(&mut self, id: VfxInstanceId, emitter_index: usize, count: u64) -> Result<(), VfxSystemError> {
         let instance = self.find_instance_mut(id).ok_or(VfxSystemError::UnknownInstance { id })?;
         let emitter = instance.emitters.get_mut(emitter_index).ok_or(VfxSystemError::EmitterIndexOutOfBounds { index: emitter_index })?;
@@ -158,6 +167,12 @@ mod tests {
         let a = ParticleEmitterConfig::new(ParticleEmitterSettings::default()).unwrap();
         let b = ParticleEmitterConfig::new(ParticleEmitterSettings { spawn_rate: 20.0, ..ParticleEmitterSettings::default() }).unwrap();
         VfxEffectDefinition::new(vec![a, b]).unwrap()
+    }
+
+    #[test]
+    fn default_system_starts_identity_sequence_at_one() {
+        let mut system = VfxSystem::default();
+        assert_eq!(system.spawn_effect(&definition(), [0.0; 3]).unwrap().get(), 1);
     }
 
     #[test]
