@@ -8,7 +8,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
@@ -37,17 +37,6 @@ jobs:
       - name: Install ALSA development headers
         if: matrix.os == 'ubuntu-latest'
         run: sudo apt-get update && sudo apt-get install --yes libasound2-dev
-      - name: Resolve and persist the initial dependency lockfile
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: |
-          cargo metadata --format-version 1 > /dev/null
-          if ! git diff --quiet -- Cargo.lock; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add Cargo.lock
-            git commit -m "chore(audio): resolve Kira dependency lockfile"
-            git push origin HEAD:main
-          fi
       - name: Validate workspace metadata
         run: cargo metadata --locked --no-deps --format-version 1
       - name: Check formatting
