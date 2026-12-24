@@ -218,8 +218,13 @@ impl AudioEngine {
         let sound = track
             .play(clip.data.clone())
             .map_err(|error| AudioError::Playback(format!("{error:?}")))?;
-        self.voices
-            .insert(id, AudioVoice::ThreeDimensional { sound, track: Box::new(track) });
+        self.voices.insert(
+            id,
+            AudioVoice::ThreeDimensional {
+                sound,
+                track: Box::new(track),
+            },
+        );
         Ok(id)
     }
 
