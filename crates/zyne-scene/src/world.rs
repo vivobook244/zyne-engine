@@ -7,8 +7,8 @@ use zyne_core::ResourceId;
 use zyne_math::Transform3d;
 
 use crate::{
-    Collider3d, DirectionalLight, PointLight, SceneDocument, SceneEntityDocument, SceneEntityId,
-    SceneError, SceneId, SpotLight,
+    AudioEmitter, AudioListener, Collider3d, DirectionalLight, PointLight, SceneDocument,
+    SceneEntityDocument, SceneEntityId, SceneError, SceneId, SpotLight,
 };
 
 #[derive(Component, Debug, Clone, Copy)]
@@ -31,6 +31,12 @@ struct EntityMaterialReference(Option<ResourceId>);
 
 #[derive(Component, Debug, Clone, Copy)]
 struct EntityCollider(Collider3d);
+
+#[derive(Component, Debug, Clone, Copy)]
+struct EntityAudioEmitter(AudioEmitter);
+
+#[derive(Component, Debug, Clone, Copy)]
+struct EntityAudioListener(AudioListener);
 
 /// ECS-independent collider data extracted in deterministic scene creation order.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -485,6 +491,60 @@ impl Scene {
             .map(|value| value.0)
     }
 
+    /// Returns an entity's audio emitter configuration, if present.
+    #[must_use]
+    pub fn entity_audio_emitter(&self, id: SceneEntityId) -> Option<AudioEmitter> {
+        let handle = *self.entities.get(&id)?;
+        if self.world.get::<PersistentEntityId>(handle).is_none_or(|value| value.0 != id) {
+            return None;
+        }
+        self.world.get::<EntityAudioEmitter>(handle).map(|value| value.0)
+    }
+
+    /// Adds, replaces, or removes an entity's audio emitter configuration.
+    ///
+    /// Returns false when the entity does not exist.
+    pub fn set_entity_audio_emitter(&mut self, id: SceneEntityId, emitter: Option<AudioEmitter>) -> bool {
+        let Some(&handle) = self.entities.get(&id) else { return false; };
+        if self.world.get::<PersistentEntityId>(handle).is_none_or(|value| value.0 != id) {
+            return false;
+        }
+        let mut entity = self.world.entity_mut(handle);
+        if let Some(emitter) = emitter {
+            entity.insert(EntityAudioEmitter(emitter));
+        } else {
+            entity.remove::<EntityAudioEmitter>();
+        }
+        true
+    }
+
+    /// Returns an entity's audio listener marker, if present.
+    #[must_use]
+    pub fn entity_audio_listener(&self, id: SceneEntityId) -> Option<AudioListener> {
+        let handle = *self.entities.get(&id)?;
+        if self.world.get::<PersistentEntityId>(handle).is_none_or(|value| value.0 != id) {
+            return None;
+        }
+        self.world.get::<EntityAudioListener>(handle).map(|value| value.0)
+    }
+
+    /// Adds, replaces, or removes an entity's audio listener marker.
+    ///
+    /// Returns false when the entity does not exist.
+    pub fn set_entity_audio_listener(&mut self, id: SceneEntityId, listener: Option<AudioListener>) -> bool {
+        let Some(&handle) = self.entities.get(&id) else { return false; };
+        if self.world.get::<PersistentEntityId>(handle).is_none_or(|value| value.0 != id) {
+            return false;
+        }
+        let mut entity = self.world.entity_mut(handle);
+        if let Some(listener) = listener {
+            entity.insert(EntityAudioListener(listener));
+        } else {
+            entity.remove::<EntityAudioListener>();
+        }
+        true
+    }
+
     /// Adds, replaces, or removes a directional light on an entity.
     pub fn set_entity_directional_light(
         &mut self,
@@ -620,6 +680,8 @@ impl Scene {
             entity.set_point_light(self.entity_point_light(id));
             entity.set_spot_light(self.entity_spot_light(id));
             entity.set_collider(self.entity_collider(id));
+            entity.set_audio_emitter(self.entity_audio_emitter(id));
+            entity.set_audio_listener(self.entity_audio_listener(id));
             document.add_entity(entity)?;
         }
         document.validate()?;
@@ -646,6 +708,8 @@ impl Scene {
             scene.set_entity_point_light(entity.id(), entity.point_light());
             scene.set_entity_spot_light(entity.id(), entity.spot_light());
             scene.set_entity_collider(entity.id(), entity.collider());
+            scene.set_entity_audio_emitter(entity.id(), entity.audio_emitter());
+            scene.set_entity_audio_listener(entity.id(), entity.audio_listener());
         }
         for entity in document.entities() {
             scene.set_entity_parent(entity.id(), entity.parent())?;
@@ -735,10 +799,41 @@ impl std::error::Error for SceneSaveError {}
 #[cfg(test)]
 mod tests {
     use super::{Scene, SceneLoadError};
-    use crate::{Collider3d, ColliderKind, SceneEntityId, SceneError, SceneId};
+    use crate::{AudioEmitter, AudioListener, AudioSpatialMode, Collider3d, ColliderKind, SceneEntityId, SceneError, SceneId};
     use uuid::Uuid;
     use zyne_core::ResourceId;
     use zyne_math::{Aabb3, Transform3d};
+
+    #[test]
+    fn audio_components_survive_scene_world_ron_round_trip() {
+        let mut scene = Scene::new("Audio Runtime Scene").unwrap();
+        let entity = scene.spawn_entity("Speaker", Transform3d::identity()).unwrap();
+        let emitter = AudioEmitter::with_settings(
+            ResourceId::new(), true, 0.4, true, AudioSpatialMode::ThreeDimensional, 1.5, 60.0,
+        ).unwrap();
+        let listener = AudioListener::new(5);
+        assert!(scene.set_entity_audio_emitter(entity, Some(emitter)));
+        assert!(scene.set_entity_audio_listener(entity, Some(listener)));
+
+        let encoded = scene.to_ron().unwrap();
+        let decoded = Scene::from_ron(&encoded).unwrap();
+
+        assert_eq!(decoded.entity_audio_emitter(entity), Some(emitter));
+        assert_eq!(decoded.entity_audio_listener(entity), Some(listener));
+    }
+
+    #[test]
+    fn audio_component_access_rejects_missing_entities_and_supports_removal() {
+        let mut scene = Scene::new("Audio Components").unwrap();
+        let entity = scene.spawn_entity("Speaker", Transform3d::identity()).unwrap();
+        let missing = SceneEntityId::new();
+        assert!(!scene.set_entity_audio_emitter(missing, Some(AudioEmitter::new(ResourceId::new()))));
+        assert!(!scene.set_entity_audio_listener(missing, Some(AudioListener::new(0))));
+        assert!(scene.set_entity_audio_emitter(entity, Some(AudioEmitter::new(ResourceId::new()))));
+        assert!(scene.entity_audio_emitter(entity).is_some());
+        assert!(scene.set_entity_audio_emitter(entity, None));
+        assert_eq!(scene.entity_audio_emitter(entity), None);
+    }
 
     #[test]
     fn creates_scene_and_manages_entity_lifecycle() {
