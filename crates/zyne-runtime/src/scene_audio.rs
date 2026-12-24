@@ -237,7 +237,7 @@ impl SceneAudioSynchronizer {
             let voice = start_voice(audio, clip, emitter, position)?;
             state.voice = Some(voice);
         } else if let Some(voice) = state.voice {
-            if state.emitter.gain() != emitter.gain() {
+            if state.emitter.gain().to_bits() != emitter.gain().to_bits() {
                 audio.set_voice_volume(voice, emitter.gain())?;
             }
             if emitter.spatial_mode() == AudioSpatialMode::ThreeDimensional {
@@ -268,8 +268,8 @@ fn playback_config_changed(previous: AudioEmitter, next: AudioEmitter) -> bool {
     previous.clip() != next.clip()
         || previous.looping() != next.looping()
         || previous.spatial_mode() != next.spatial_mode()
-        || previous.reference_distance() != next.reference_distance()
-        || previous.max_distance() != next.max_distance()
+        || previous.reference_distance().to_bits() != next.reference_distance().to_bits()
+        || previous.max_distance().to_bits() != next.max_distance().to_bits()
 }
 
 fn start_voice(
