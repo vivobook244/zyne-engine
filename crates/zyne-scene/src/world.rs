@@ -538,7 +538,11 @@ impl Scene {
     #[must_use]
     pub fn entity_audio_listener(&self, id: SceneEntityId) -> Option<AudioListener> {
         let handle = *self.entities.get(&id)?;
-        if self.world.get::<PersistentEntityId>(handle).is_none_or(|value| value.0 != id) {
+        if self
+            .world
+            .get::<PersistentEntityId>(handle)
+            .is_none_or(|value| value.0 != id)
+        {
             return None;
         }
         self.world
@@ -865,10 +869,15 @@ mod tests {
     #[test]
     fn audio_component_access_rejects_missing_entities_and_supports_removal() {
         let mut scene = Scene::new("Audio Components").unwrap();
-        let entity = scene.spawn_entity("Speaker", Transform3d::identity()).unwrap();
+        let entity = scene
+            .spawn_entity("Speaker", Transform3d::identity())
+            .unwrap();
         let missing = SceneEntityId::new();
         assert!(
-            !scene.set_entity_audio_emitter(missing, Some(AudioEmitter::new(ResourceId::new())))
+            !scene.set_entity_audio_emitter(
+                missing,
+                Some(AudioEmitter::new(ResourceId::new()))
+            )
         );
         assert!(!scene.set_entity_audio_listener(missing, Some(AudioListener::new(0))));
         assert!(scene.set_entity_audio_emitter(entity, Some(AudioEmitter::new(ResourceId::new()))));
