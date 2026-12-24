@@ -106,8 +106,8 @@ pub use third_person_camera::{
 
 pub use zyne_assets::AssetRegistry;
 pub use zyne_audio::{
-    AudioClip, AudioEngine, AudioEngineConfig, AudioError, AudioPlaybackState, AudioPosition3,
-    AudioVoiceId,
+    AudioClip, AudioEngine, AudioEngineConfig, AudioError, AudioListenerPose, AudioPlaybackState,
+    AudioPosition3, AudioSpatialSettings, AudioVoiceId,
 };
 pub use zyne_core::{
     ButtonState, Engine, EngineConfig, EngineContext, EngineVersion, InputEvent, InputState,
