@@ -189,13 +189,10 @@ impl AudioEngine {
         Ok(())
     }
 
-    /// Removes voices whose playback has fully stopped and returns the count.
-    #[must_use]
-    pub fn reap_finished_voices(&mut self) -> usize {
-        let previous_count = self.voices.len();
+    /// Removes voices whose playback has fully stopped.
+    pub fn reap_finished_voices(&mut self) {
         self.voices
             .retain(|_, voice| voice.state() != KiraPlaybackState::Stopped);
-        previous_count - self.voices.len()
     }
 
     fn voice_mut(&mut self, id: AudioVoiceId) -> Result<&mut StaticSoundHandle, AudioError> {
