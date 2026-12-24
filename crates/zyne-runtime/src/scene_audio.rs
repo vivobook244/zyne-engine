@@ -4,7 +4,10 @@ use std::collections::HashMap;
 
 use glam::{Mat4, Vec4};
 use zyne_assets::{AssetCache, AssetRegistry, ResourceKind};
-use zyne_audio::{AudioClip, AudioEngine, AudioError, AudioListenerPose, AudioPosition3, AudioSpatialSettings, AudioVoiceId};
+use zyne_audio::{
+    AudioClip, AudioEngine, AudioError, AudioListenerPose, AudioPosition3, AudioSpatialSettings,
+    AudioVoiceId,
+};
 use zyne_scene::{AudioEmitter, AudioSpatialMode, Scene, SceneEntityId, SceneId};
 
 /// Borrowed scene and audio resources exposed to one synchronization update.
@@ -24,7 +27,12 @@ impl<'a> SceneAudioData<'a> {
         clip_cache: &'a AssetCache<AudioClip>,
         audio: &'a mut AudioEngine,
     ) -> Self {
-        Self { scene, registry, clip_cache, audio }
+        Self {
+            scene,
+            registry,
+            clip_cache,
+            audio,
+        }
     }
 
     /// Synchronizes scene emitters and listeners with the supplied synchronizer.
@@ -156,13 +164,16 @@ impl SceneAudioSynchronizer {
                 AudioPosition3::new(0.0, 0.0, 0.0).expect("origin is a finite audio position")
             });
 
-            let needs_restart = self.voices.get(&entity_id).is_none_or(|state| {
-                state.emitter != emitter || state.asset_revision != revision
-            });
+            let needs_restart = self
+                .voices
+                .get(&entity_id)
+                .is_none_or(|state| state.emitter != emitter || state.asset_revision != revision);
             if needs_restart {
                 self.stop_entity(entity_id, audio)?;
                 let voice = match emitter.spatial_mode() {
-                    AudioSpatialMode::TwoDimensional if emitter.looping() => audio.play_looping(clip)?,
+                    AudioSpatialMode::TwoDimensional if emitter.looping() => {
+                        audio.play_looping(clip)?
+                    }
                     AudioSpatialMode::TwoDimensional => audio.play(clip)?,
                     AudioSpatialMode::ThreeDimensional => {
                         let spatial = AudioSpatialSettings::new(
@@ -177,12 +188,15 @@ impl SceneAudioSynchronizer {
                     }
                 };
                 audio.set_voice_volume(voice, emitter.gain())?;
-                self.voices.insert(entity_id, EmitterVoice {
-                    emitter,
-                    asset_revision: revision,
-                    voice: Some(voice),
-                    completed: false,
-                });
+                self.voices.insert(
+                    entity_id,
+                    EmitterVoice {
+                        emitter,
+                        asset_revision: revision,
+                        voice: Some(voice),
+                        completed: false,
+                    },
+                );
                 continue;
             }
 
@@ -223,7 +237,9 @@ impl SceneAudioSynchronizer {
             }
         }
 
-        let stale = self.voices.keys()
+        let stale = self
+            .voices
+            .keys()
             .filter(|entity_id| !live_emitters.contains(entity_id))
             .copied()
             .collect::<Vec<_>>();
@@ -307,12 +323,20 @@ mod tests {
     #[test]
     fn listener_selection_uses_highest_priority_and_creation_order_for_ties() {
         let mut scene = Scene::new("audio listener selection").expect("scene should be valid");
-        let first = scene.spawn_entity("first", Transform3d::new(
-            [1.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3],
-        ).expect("transform should be valid")).expect("entity should spawn");
-        let second = scene.spawn_entity("second", Transform3d::new(
-            [2.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3],
-        ).expect("transform should be valid")).expect("entity should spawn");
+        let first = scene
+            .spawn_entity(
+                "first",
+                Transform3d::new([1.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3])
+                    .expect("transform should be valid"),
+            )
+            .expect("entity should spawn");
+        let second = scene
+            .spawn_entity(
+                "second",
+                Transform3d::new([2.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3])
+                    .expect("transform should be valid"),
+            )
+            .expect("entity should spawn");
         scene.set_entity_audio_listener(first, Some(AudioListener::new(10)));
         scene.set_entity_audio_listener(second, Some(AudioListener::new(10)));
 
@@ -324,13 +348,28 @@ mod tests {
     #[test]
     fn emitter_position_uses_world_transform_translation() {
         let mut scene = Scene::new("audio emitter position").expect("scene should be valid");
-        let parent = scene.spawn_entity("parent", Transform3d::new(
-            [4.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3],
-        ).expect("transform should be valid")).expect("entity should spawn");
-        let child = scene.spawn_entity("child", Transform3d::new(
-            [2.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3],
-        ).expect("transform should be valid")).expect("entity should spawn");
-        scene.set_entity_parent(child, Some(parent)).expect("parent assignment should succeed");
-        assert_eq!(entity_world_position(&scene, child).expect("position should resolve").x(), 6.0);
+        let parent = scene
+            .spawn_entity(
+                "parent",
+                Transform3d::new([4.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3])
+                    .expect("transform should be valid"),
+            )
+            .expect("entity should spawn");
+        let child = scene
+            .spawn_entity(
+                "child",
+                Transform3d::new([2.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3])
+                    .expect("transform should be valid"),
+            )
+            .expect("entity should spawn");
+        scene
+            .set_entity_parent(child, Some(parent))
+            .expect("parent assignment should succeed");
+        assert_eq!(
+            entity_world_position(&scene, child)
+                .expect("position should resolve")
+                .x(),
+            6.0
+        );
     }
 }
