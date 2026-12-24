@@ -133,11 +133,11 @@ impl AudioListenerPose {
     ///
     /// Returns `AudioError::InvalidOrientation` for non-finite or zero-length
     /// quaternions.
-    pub fn new(
-        position: AudioPosition3,
-        orientation_xyzw: [f32; 4],
-    ) -> Result<Self, AudioError> {
-        if !orientation_xyzw.iter().all(|component| component.is_finite()) {
+    pub fn new(position: AudioPosition3, orientation_xyzw: [f32; 4]) -> Result<Self, AudioError> {
+        if !orientation_xyzw
+            .iter()
+            .all(|component| component.is_finite())
+        {
             return Err(AudioError::InvalidOrientation);
         }
 
@@ -149,7 +149,11 @@ impl AudioListenerPose {
         }
 
         let scaled = orientation_xyzw.map(|component| component / largest);
-        let length = scaled.iter().map(|component| component * component).sum::<f32>().sqrt();
+        let length = scaled
+            .iter()
+            .map(|component| component * component)
+            .sum::<f32>()
+            .sqrt();
         if !length.is_finite() || length == 0.0 {
             return Err(AudioError::InvalidOrientation);
         }
@@ -176,7 +180,11 @@ impl AudioListenerPose {
 impl Default for AudioListenerPose {
     fn default() -> Self {
         Self {
-            position: AudioPosition3 { x: 0.0, y: 0.0, z: 0.0 },
+            position: AudioPosition3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
             orientation_xyzw: [0.0, 0.0, 0.0, 1.0],
         }
     }
@@ -206,7 +214,10 @@ impl AudioSpatialSettings {
         {
             return Err(AudioError::InvalidSpatialSettings);
         }
-        Ok(Self { reference_distance, max_distance })
+        Ok(Self {
+            reference_distance,
+            max_distance,
+        })
     }
 
     /// Returns the distance at which attenuation begins.
@@ -224,7 +235,10 @@ impl AudioSpatialSettings {
 
 impl Default for AudioSpatialSettings {
     fn default() -> Self {
-        Self { reference_distance: 1.0, max_distance: 100.0 }
+        Self {
+            reference_distance: 1.0,
+            max_distance: 100.0,
+        }
     }
 }
 
@@ -308,7 +322,9 @@ impl fmt::Display for AudioError {
             Self::Playback(message) => write!(formatter, "audio playback failed: {message}"),
             Self::VoiceLimitReached => formatter.write_str("audio voice limit reached"),
             Self::UnknownVoice(id) => write!(formatter, "unknown audio voice: {}", id.get()),
-            Self::VoiceNotSpatial(id) => write!(formatter, "audio voice {} is not spatial", id.get()),
+            Self::VoiceNotSpatial(id) => {
+                write!(formatter, "audio voice {} is not spatial", id.get())
+            }
             Self::VoiceIdExhausted => formatter.write_str("audio voice identifier space exhausted"),
         }
     }
