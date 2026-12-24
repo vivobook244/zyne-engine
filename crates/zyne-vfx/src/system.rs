@@ -54,10 +54,14 @@ struct EffectInstance {
 
 /// Owns active effect instances in stable insertion order.
 /// Burst requests are queued here but consumed by the later spawning slice.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct VfxSystem {
     instances: Vec<EffectInstance>,
     next_instance_id: u64,
+}
+
+impl Default for VfxSystem {
+    fn default() -> Self { Self::new() }
 }
 
 impl VfxSystem {
