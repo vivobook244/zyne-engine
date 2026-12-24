@@ -76,7 +76,7 @@ impl AudioPosition3 {
     ///
     /// # Errors
     ///
-    /// Returns AudioError::InvalidPosition when any coordinate is NaN or
+    /// Returns `AudioError::InvalidPosition` when any coordinate is NaN or
     /// infinite.
     pub fn new(x: f32, y: f32, z: f32) -> Result<Self, AudioError> {
         if !x.is_finite() || !y.is_finite() || !z.is_finite() {
