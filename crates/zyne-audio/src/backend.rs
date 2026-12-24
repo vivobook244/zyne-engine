@@ -27,7 +27,6 @@ impl AudioClip {
     /// # Errors
     ///
     /// Returns an asset-load error when the file cannot be read or decoded.
-    #[must_use]
     pub fn from_file(path: impl AsRef<Path>) -> Result<Self, AudioError> {
         let data = StaticSoundData::from_file(path)
             .map_err(|error| AudioError::AssetLoad(format!("{error:?}")))?;
@@ -56,7 +55,6 @@ impl AudioEngine {
     /// # Errors
     ///
     /// Returns a backend-unavailable error if Kira cannot initialize audio output.
-    #[must_use]
     pub fn new(config: AudioEngineConfig) -> Result<Self, AudioError> {
         let mut manager = AudioManager::<DefaultBackend>::new(AudioManagerSettings::default())
             .map_err(|error| AudioError::BackendUnavailable(format!("{error:?}")))?;
@@ -97,7 +95,6 @@ impl AudioEngine {
     ///
     /// Returns an invalid-configuration error if the gain is not finite or is
     /// outside the inclusive range 0.0 to 1.0.
-    #[must_use]
     pub fn set_master_volume(&mut self, gain: f32) -> Result<(), AudioError> {
         validate_gain(gain)?;
         self.manager
@@ -115,7 +112,6 @@ impl AudioEngine {
     ///
     /// Returns an error if the voice budget or identifier space is exhausted, or
     /// Kira rejects the playback request.
-    #[must_use]
     pub fn play(&mut self, clip: &AudioClip) -> Result<AudioVoiceId, AudioError> {
         self.reap_finished_voices();
         if self.voices.len() >= self.max_active_voices {
@@ -146,7 +142,6 @@ impl AudioEngine {
     /// # Errors
     ///
     /// Returns an unknown-voice error when the identifier is not active.
-    #[must_use]
     pub fn pause(&mut self, id: AudioVoiceId) -> Result<(), AudioError> {
         self.voice_mut(id)?.pause(Tween::default());
         Ok(())
@@ -157,7 +152,6 @@ impl AudioEngine {
     /// # Errors
     ///
     /// Returns an unknown-voice error when the identifier is not active.
-    #[must_use]
     pub fn resume(&mut self, id: AudioVoiceId) -> Result<(), AudioError> {
         self.voice_mut(id)?.resume(Tween::default());
         Ok(())
@@ -168,7 +162,6 @@ impl AudioEngine {
     /// # Errors
     ///
     /// Returns an unknown-voice error when the identifier is not active.
-    #[must_use]
     pub fn stop(&mut self, id: AudioVoiceId) -> Result<(), AudioError> {
         self.voice_mut(id)?.stop(Tween::default());
         Ok(())
@@ -180,7 +173,6 @@ impl AudioEngine {
     ///
     /// Returns an invalid-configuration error for an invalid gain, or an
     /// unknown-voice error when the identifier is not active.
-    #[must_use]
     pub fn set_voice_volume(&mut self, id: AudioVoiceId, gain: f32) -> Result<(), AudioError> {
         validate_gain(gain)?;
         self.voice_mut(id)?
