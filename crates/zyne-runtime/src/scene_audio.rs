@@ -36,6 +36,10 @@ impl<'a> SceneAudioData<'a> {
     }
 
     /// Synchronizes scene emitters and listeners with the supplied synchronizer.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the audio backend rejects a playback or voice operation.
     pub fn update(
         &mut self,
         synchronizer: &mut SceneAudioSynchronizer,
@@ -52,6 +56,10 @@ pub trait SceneAudioEngine: crate::SceneEngine {
     fn scene_audio_data(&mut self) -> SceneAudioData<'_>;
 
     /// Synchronizes scene audio after the variable update callback.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the audio backend rejects a playback or voice operation.
     fn update_scene_audio(
         &mut self,
         synchronizer: &mut SceneAudioSynchronizer,
@@ -127,13 +135,10 @@ impl SceneAudioSynchronizer {
     ) -> Result<(), SceneAudioSyncError> {
         if self.scene_id.is_some_and(|id| id != scene.id()) {
             self.stop_all(audio)?;
-            self.voices.clear();
         }
         self.scene_id = Some(scene.id());
-
         audio.reap_finished_voices();
-        let listener_pose = select_listener_pose(scene);
-        audio.set_listener_pose(listener_pose);
+        audio.set_listener_pose(select_listener_pose(scene));
 
         let mut live_emitters = Vec::new();
         for entity_id in scene.entity_ids() {
@@ -144,99 +149,7 @@ impl SceneAudioSynchronizer {
                 continue;
             }
             live_emitters.push(entity_id);
-
-            let resource_id = emitter.clip();
-            let Some(metadata) = registry.find(resource_id) else {
-                self.stop_entity(entity_id, audio)?;
-                continue;
-            };
-            if metadata.kind() != ResourceKind::Audio || clip_cache.kind() != ResourceKind::Audio {
-                self.stop_entity(entity_id, audio)?;
-                continue;
-            }
-            let Some(clip) = clip_cache.get(resource_id) else {
-                self.stop_entity(entity_id, audio)?;
-                continue;
-            };
-            let revision = clip_cache.revision(resource_id).unwrap_or(0);
-            let world_position = entity_world_position(scene, entity_id);
-            let position = world_position.unwrap_or_else(|| {
-                AudioPosition3::new(0.0, 0.0, 0.0).expect("origin is a finite audio position")
-            });
-
-            let needs_restart = self
-                .voices
-                .get(&entity_id)
-                .is_none_or(|state| state.emitter != emitter || state.asset_revision != revision);
-            if needs_restart {
-                self.stop_entity(entity_id, audio)?;
-                let voice = match emitter.spatial_mode() {
-                    AudioSpatialMode::TwoDimensional if emitter.looping() => {
-                        audio.play_looping(clip)?
-                    }
-                    AudioSpatialMode::TwoDimensional => audio.play(clip)?,
-                    AudioSpatialMode::ThreeDimensional => {
-                        let spatial = AudioSpatialSettings::new(
-                            emitter.reference_distance(),
-                            emitter.max_distance(),
-                        )?;
-                        if emitter.looping() {
-                            audio.play_spatial_looping(clip, position, spatial)?
-                        } else {
-                            audio.play_spatial(clip, position, spatial)?
-                        }
-                    }
-                };
-                audio.set_voice_volume(voice, emitter.gain())?;
-                self.voices.insert(
-                    entity_id,
-                    EmitterVoice {
-                        emitter,
-                        asset_revision: revision,
-                        voice: Some(voice),
-                        completed: false,
-                    },
-                );
-                continue;
-            }
-
-            let Some(state) = self.voices.get_mut(&entity_id) else {
-                continue;
-            };
-            if let Some(voice) = state.voice {
-                match audio.voice_state(voice) {
-                    Some(zyne_audio::AudioPlaybackState::Finished) | None => {
-                        state.voice = None;
-                        state.completed = !emitter.looping();
-                    }
-                    _ => {}
-                }
-            }
-            if state.voice.is_none() && !state.completed {
-                let voice = match emitter.spatial_mode() {
-                    AudioSpatialMode::TwoDimensional if emitter.looping() => {
-                        audio.play_looping(clip)?
-                    }
-                    AudioSpatialMode::TwoDimensional => audio.play(clip)?,
-                    AudioSpatialMode::ThreeDimensional => {
-                        let spatial = AudioSpatialSettings::new(
-                            emitter.reference_distance(),
-                            emitter.max_distance(),
-                        )?;
-                        if emitter.looping() {
-                            audio.play_spatial_looping(clip, position, spatial)?
-                        } else {
-                            audio.play_spatial(clip, position, spatial)?
-                        }
-                    }
-                };
-                audio.set_voice_volume(voice, emitter.gain())?;
-                state.voice = Some(voice);
-            } else if let Some(voice) = state.voice {
-                if emitter.spatial_mode() == AudioSpatialMode::ThreeDimensional {
-                    audio.set_spatial_voice_position(voice, position)?;
-                }
-            }
+            self.sync_emitter(entity_id, emitter, scene, registry, clip_cache, audio)?;
         }
 
         let stale = self
@@ -252,12 +165,87 @@ impl SceneAudioSynchronizer {
     }
 
     /// Stops all voices tracked by this synchronizer.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the audio backend rejects a stop request.
     pub fn stop_all(&mut self, audio: &mut AudioEngine) -> Result<(), SceneAudioSyncError> {
         let entities = self.voices.keys().copied().collect::<Vec<_>>();
         for entity_id in entities {
             self.stop_entity(entity_id, audio)?;
         }
         self.scene_id = None;
+        Ok(())
+    }
+
+    fn sync_emitter(
+        &mut self,
+        entity_id: SceneEntityId,
+        emitter: AudioEmitter,
+        scene: &Scene,
+        registry: &AssetRegistry,
+        clip_cache: &AssetCache<AudioClip>,
+        audio: &mut AudioEngine,
+    ) -> Result<(), SceneAudioSyncError> {
+        let resource_id = emitter.clip();
+        let Some(metadata) = registry.find(resource_id) else {
+            self.stop_entity(entity_id, audio)?;
+            return Ok(());
+        };
+        if metadata.kind() != ResourceKind::Audio || clip_cache.kind() != ResourceKind::Audio {
+            self.stop_entity(entity_id, audio)?;
+            return Ok(());
+        }
+        let Some(clip) = clip_cache.get(resource_id) else {
+            self.stop_entity(entity_id, audio)?;
+            return Ok(());
+        };
+        let Some(position) = entity_world_position(scene, entity_id) else {
+            self.stop_entity(entity_id, audio)?;
+            return Ok(());
+        };
+        let revision = clip_cache.revision(resource_id).unwrap_or(0);
+        let needs_restart = self.voices.get(&entity_id).is_none_or(|state| {
+            playback_config_changed(state.emitter, emitter)
+                || state.asset_revision != revision
+        });
+
+        if needs_restart {
+            self.stop_entity(entity_id, audio)?;
+            let voice = start_voice(audio, clip, emitter, position)?;
+            self.voices.insert(
+                entity_id,
+                EmitterVoice {
+                    emitter,
+                    asset_revision: revision,
+                    voice: Some(voice),
+                    completed: false,
+                },
+            );
+            return Ok(());
+        }
+
+        let Some(state) = self.voices.get_mut(&entity_id) else {
+            return Ok(());
+        };
+        if let Some(voice) = state.voice {
+            if audio.voice_state(voice).is_none() {
+                state.voice = None;
+                state.completed = !emitter.looping();
+            }
+        }
+        if state.voice.is_none() && !state.completed {
+            let voice = start_voice(audio, clip, emitter, position)?;
+            state.voice = Some(voice);
+        } else if let Some(voice) = state.voice {
+            if state.emitter.gain() != emitter.gain() {
+                audio.set_voice_volume(voice, emitter.gain())?;
+            }
+            if emitter.spatial_mode() == AudioSpatialMode::ThreeDimensional {
+                audio.set_spatial_voice_position(voice, position)?;
+            }
+        }
+        state.emitter = emitter;
         Ok(())
     }
 
@@ -275,6 +263,39 @@ impl SceneAudioSynchronizer {
         }
         Ok(())
     }
+}
+
+fn playback_config_changed(previous: AudioEmitter, next: AudioEmitter) -> bool {
+    previous.clip() != next.clip()
+        || previous.looping() != next.looping()
+        || previous.spatial_mode() != next.spatial_mode()
+        || previous.reference_distance() != next.reference_distance()
+        || previous.max_distance() != next.max_distance()
+}
+
+fn start_voice(
+    audio: &mut AudioEngine,
+    clip: &AudioClip,
+    emitter: AudioEmitter,
+    position: AudioPosition3,
+) -> Result<AudioVoiceId, SceneAudioSyncError> {
+    let voice = match emitter.spatial_mode() {
+        AudioSpatialMode::TwoDimensional if emitter.looping() => audio.play_looping(clip)?,
+        AudioSpatialMode::TwoDimensional => audio.play(clip)?,
+        AudioSpatialMode::ThreeDimensional => {
+            let spatial = AudioSpatialSettings::new(
+                emitter.reference_distance(),
+                emitter.max_distance(),
+            )?;
+            if emitter.looping() {
+                audio.play_spatial_looping(clip, position, spatial)?
+            } else {
+                audio.play_spatial(clip, position, spatial)?
+            }
+        }
+    };
+    audio.set_voice_volume(voice, emitter.gain())?;
+    Ok(voice)
 }
 
 fn select_listener_pose(scene: &Scene) -> AudioListenerPose {
