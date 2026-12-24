@@ -116,6 +116,118 @@ impl AudioPosition3 {
     }
 }
 
+/// A listener pose in ZYNE's right-handed world coordinate system.
+///
+/// The orientation quaternion uses X, Y, Z, W component order and is normalized
+/// when constructed.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AudioListenerPose {
+    position: AudioPosition3,
+    orientation_xyzw: [f32; 4],
+}
+
+impl AudioListenerPose {
+    /// Creates a listener pose after validating and normalizing its orientation.
+    ///
+    /// # Errors
+    ///
+    /// Returns `AudioError::InvalidOrientation` for non-finite or zero-length
+    /// quaternions.
+    pub fn new(
+        position: AudioPosition3,
+        orientation_xyzw: [f32; 4],
+    ) -> Result<Self, AudioError> {
+        if !orientation_xyzw.iter().all(|component| component.is_finite()) {
+            return Err(AudioError::InvalidOrientation);
+        }
+
+        let largest = orientation_xyzw
+            .iter()
+            .fold(0.0_f32, |current, component| current.max(component.abs()));
+        if largest == 0.0 {
+            return Err(AudioError::InvalidOrientation);
+        }
+
+        let scaled = orientation_xyzw.map(|component| component / largest);
+        let length = scaled.iter().map(|component| component * component).sum::<f32>().sqrt();
+        if !length.is_finite() || length == 0.0 {
+            return Err(AudioError::InvalidOrientation);
+        }
+
+        Ok(Self {
+            position,
+            orientation_xyzw: scaled.map(|component| component / length),
+        })
+    }
+
+    /// Returns the listener's world position.
+    #[must_use]
+    pub const fn position(self) -> AudioPosition3 {
+        self.position
+    }
+
+    /// Returns the normalized orientation in X, Y, Z, W order.
+    #[must_use]
+    pub const fn orientation_xyzw(self) -> [f32; 4] {
+        self.orientation_xyzw
+    }
+}
+
+impl Default for AudioListenerPose {
+    fn default() -> Self {
+        Self {
+            position: AudioPosition3 { x: 0.0, y: 0.0, z: 0.0 },
+            orientation_xyzw: [0.0, 0.0, 0.0, 1.0],
+        }
+    }
+}
+
+/// Validated attenuation distances for a 3D audio voice.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AudioSpatialSettings {
+    reference_distance: f32,
+    max_distance: f32,
+}
+
+impl AudioSpatialSettings {
+    /// Creates spatial settings with a positive reference distance and a larger
+    /// maximum audible distance.
+    ///
+    /// # Errors
+    ///
+    /// Returns `AudioError::InvalidSpatialSettings` when either value is
+    /// non-finite, the reference distance is not positive, or max distance is
+    /// not greater than the reference distance.
+    pub fn new(reference_distance: f32, max_distance: f32) -> Result<Self, AudioError> {
+        if !reference_distance.is_finite()
+            || !max_distance.is_finite()
+            || reference_distance <= 0.0
+            || max_distance <= reference_distance
+        {
+            return Err(AudioError::InvalidSpatialSettings);
+        }
+        Ok(Self { reference_distance, max_distance })
+    }
+
+    /// Returns the distance at which attenuation begins.
+    #[must_use]
+    pub const fn reference_distance(self) -> f32 {
+        self.reference_distance
+    }
+
+    /// Returns the maximum audible distance.
+    #[must_use]
+    pub const fn max_distance(self) -> f32 {
+        self.max_distance
+    }
+}
+
+impl Default for AudioSpatialSettings {
+    fn default() -> Self {
+        Self { reference_distance: 1.0, max_distance: 100.0 }
+    }
+}
+
 /// Backend-independent playback lifecycle state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AudioPlaybackState {
@@ -154,6 +266,10 @@ pub enum AudioError {
     InvalidConfiguration(&'static str),
     /// A spatial position contains a non-finite coordinate.
     InvalidPosition,
+    /// A listener orientation is non-finite or has zero length.
+    InvalidOrientation,
+    /// Spatial attenuation distances are invalid.
+    InvalidSpatialSettings,
     /// The operating-system audio output could not be initialized.
     BackendUnavailable(String),
     /// An audio source could not be decoded or loaded.
@@ -164,6 +280,8 @@ pub enum AudioError {
     VoiceLimitReached,
     /// A requested voice identifier is not owned by this audio engine.
     UnknownVoice(AudioVoiceId),
+    /// A spatial position update was requested for a 2D voice.
+    VoiceNotSpatial(AudioVoiceId),
     /// The audio engine exhausted its non-zero voice identifier range.
     VoiceIdExhausted,
 }
@@ -177,6 +295,12 @@ impl fmt::Display for AudioError {
             Self::InvalidPosition => {
                 formatter.write_str("audio position coordinates must be finite")
             }
+            Self::InvalidOrientation => {
+                formatter.write_str("audio listener orientation must be finite and non-zero")
+            }
+            Self::InvalidSpatialSettings => {
+                formatter.write_str("audio spatial distances must be finite, positive, and ordered")
+            }
             Self::BackendUnavailable(message) => {
                 write!(formatter, "audio backend unavailable: {message}")
             }
@@ -184,6 +308,7 @@ impl fmt::Display for AudioError {
             Self::Playback(message) => write!(formatter, "audio playback failed: {message}"),
             Self::VoiceLimitReached => formatter.write_str("audio voice limit reached"),
             Self::UnknownVoice(id) => write!(formatter, "unknown audio voice: {}", id.get()),
+            Self::VoiceNotSpatial(id) => write!(formatter, "audio voice {} is not spatial", id.get()),
             Self::VoiceIdExhausted => formatter.write_str("audio voice identifier space exhausted"),
         }
     }
@@ -241,6 +366,33 @@ mod tests {
     fn audio_position_preserves_coordinate_order() {
         let position = AudioPosition3::new(1.0, 2.0, 3.0).unwrap();
         assert_eq!(position.to_array(), [1.0, 2.0, 3.0]);
+    }
+
+    #[test]
+    fn listener_pose_normalizes_orientation_and_rejects_invalid_quaternions() {
+        let position = AudioPosition3::new(1.0, 2.0, 3.0).unwrap();
+        let pose = AudioListenerPose::new(position, [0.0, 0.0, 0.0, 2.0]).unwrap();
+        assert_eq!(pose.position(), position);
+        assert_eq!(pose.orientation_xyzw(), [0.0, 0.0, 0.0, 1.0]);
+        assert_eq!(
+            AudioListenerPose::new(position, [0.0; 4]),
+            Err(AudioError::InvalidOrientation)
+        );
+        assert_eq!(
+            AudioListenerPose::new(position, [f32::NAN, 0.0, 0.0, 1.0]),
+            Err(AudioError::InvalidOrientation)
+        );
+    }
+
+    #[test]
+    fn spatial_settings_validate_ordered_finite_distances() {
+        assert_eq!(AudioSpatialSettings::default().reference_distance(), 1.0);
+        assert_eq!(AudioSpatialSettings::default().max_distance(), 100.0);
+        assert!(AudioSpatialSettings::new(0.5, 25.0).is_ok());
+        assert!(AudioSpatialSettings::new(0.0, 25.0).is_err());
+        assert!(AudioSpatialSettings::new(10.0, 10.0).is_err());
+        assert!(AudioSpatialSettings::new(20.0, 10.0).is_err());
+        assert!(AudioSpatialSettings::new(f32::INFINITY, 25.0).is_err());
     }
 
     #[test]
