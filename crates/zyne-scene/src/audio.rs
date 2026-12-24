@@ -70,31 +70,45 @@ impl AudioEmitter {
 
     /// Returns the referenced audio asset identity.
     #[must_use]
-    pub const fn clip(self) -> ResourceId { self.clip }
+    pub const fn clip(self) -> ResourceId {
+        self.clip
+    }
 
     /// Returns whether this emitter should produce audio.
     #[must_use]
-    pub const fn enabled(self) -> bool { self.enabled }
+    pub const fn enabled(self) -> bool {
+        self.enabled
+    }
 
     /// Returns the linear voice gain in the inclusive range 0.0 to 1.0.
     #[must_use]
-    pub const fn gain(self) -> f32 { self.gain }
+    pub const fn gain(self) -> f32 {
+        self.gain
+    }
 
     /// Returns whether playback should loop.
     #[must_use]
-    pub const fn looping(self) -> bool { self.looping }
+    pub const fn looping(self) -> bool {
+        self.looping
+    }
 
     /// Returns the emitter's spatial playback mode.
     #[must_use]
-    pub const fn spatial_mode(self) -> AudioSpatialMode { self.spatial_mode }
+    pub const fn spatial_mode(self) -> AudioSpatialMode {
+        self.spatial_mode
+    }
 
     /// Returns the distance at which attenuation is at its reference level.
     #[must_use]
-    pub const fn reference_distance(self) -> f32 { self.reference_distance }
+    pub const fn reference_distance(self) -> f32 {
+        self.reference_distance
+    }
 
     /// Returns the maximum effective distance for this emitter.
     #[must_use]
-    pub const fn max_distance(self) -> f32 { self.max_distance }
+    pub const fn max_distance(self) -> f32 {
+        self.max_distance
+    }
 
     /// Returns whether all numeric settings are finite and within supported ranges.
     #[must_use]
@@ -119,7 +133,10 @@ impl AudioListener {
     /// Creates an enabled listener with the supplied selection priority.
     #[must_use]
     pub const fn new(priority: i32) -> Self {
-        Self { enabled: true, priority }
+        Self {
+            enabled: true,
+            priority,
+        }
     }
 
     /// Returns whether this listener participates in runtime selection.
