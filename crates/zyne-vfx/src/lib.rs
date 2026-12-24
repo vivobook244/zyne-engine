@@ -170,9 +170,13 @@ fn validate_settings(settings: &ParticleEmitterSettings) -> Result<(), VfxError>
         });
     }
 
-    for axis in 0..3 {
-        let minimum = settings.initial_velocity_min[axis];
-        let maximum = settings.initial_velocity_max[axis];
+    for (axis, ((minimum, maximum), acceleration)) in settings
+        .initial_velocity_min
+        .into_iter()
+        .zip(settings.initial_velocity_max)
+        .zip(settings.acceleration)
+        .enumerate()
+    {
         if !minimum.is_finite() {
             return Err(VfxError::NonFiniteParameter { field: "initial_velocity_min" });
         }
@@ -182,7 +186,7 @@ fn validate_settings(settings: &ParticleEmitterSettings) -> Result<(), VfxError>
         if minimum > maximum {
             return Err(VfxError::InvalidVelocityRange { axis });
         }
-        if !settings.acceleration[axis].is_finite() {
+        if !acceleration.is_finite() {
             return Err(VfxError::NonFiniteParameter { field: "acceleration" });
         }
     }
@@ -228,7 +232,7 @@ mod tests {
     fn default_settings_form_a_valid_emitter() {
         let emitter = config();
         assert_eq!(emitter.settings().max_particles, 1_024);
-        assert_eq!(emitter.settings().spawn_rate, 10.0);
+        assert!((emitter.settings().spawn_rate - 10.0).abs() < f32::EPSILON);
     }
 
     #[test]
