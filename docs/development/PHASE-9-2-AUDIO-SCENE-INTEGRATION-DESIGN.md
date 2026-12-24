@@ -17,7 +17,7 @@ Keep the API ZYNE-owned. Kira types, device handles, spatial tracks, and voice h
 - `zyne-scene` owns persistent entity IDs, ECS entities, local transforms, parent relationships, RON documents, and deterministic entity creation order.
 - `Scene::entity_world_transform` already composes the full parent chain into a column-major matrix. Audio synchronization must use this rather than local translation so parented emitters follow their actual world position.
 - `SceneEntityDocument` uses serde defaults for optional component data; this provides a backwards-compatible path to add optional audio listener/emitter configuration without changing the current schema version, provided the new fields deserialize as absent/default for older RON documents.
-- `zyne-assets` has a typed `ResourceKind`, persistent `AssetRegistry`, and generic CPU-side `AssetCache<T>`. The generic cache can hold audio data without making the asset crate depend on Kira or the audio crate.
+- `zyne-assets` already has `ResourceKind::Audio`, a persistent `AssetRegistry`, and generic CPU-side `AssetCache<T>`. The audio resource category therefore needs no new enum variant; the remaining work is typed audio cache integration and reference/status validation without making the asset crate depend on Kira or `zyne-audio`.
 - `zyne-runtime` owns the application loop and shutdown callback. Existing scene runtime integration is opt-in through traits and dedicated `Application::run_scene_*` entry points; audio must follow that pattern so non-audio applications do not initialize an audio device.
 - Phase 9.1 currently loads decoded static clips from a filesystem path. There is no scene binding, spatial voice API, audio resource kind, or runtime synchronization yet.
 
@@ -68,7 +68,7 @@ The first implementation should keep one active listener per scene. Multiple sim
 
 ## 7. Asset pipeline
 
-- Add `ResourceKind::Audio` to the asset registry without changing existing resource identities or cache behavior.
+- Reuse the existing `ResourceKind::Audio` registry category; do not add a duplicate variant or change existing resource identities/cache behavior.
 - Reuse generic `AssetCache<T>`; do not create a second audio-specific registry.
 - The audio runtime resolves a scene's audio `ResourceId` against the registry and a typed loaded cache. Missing, wrong-kind, unloaded, or failed resources produce explicit diagnostics and do not crash scene loading.
 - Keep decoded backend data owned by `zyne-audio`; asset metadata/cache ownership remains CPU-side and backend-neutral.
