@@ -30,7 +30,7 @@ This file is the compact historical index for tracing project progress across ev
 | 6 | Physics & Collision | **COMPLETED — 2026-12-02** | [Phase 6 tracker](PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](PHASE-6-COLLISION-HARDENING-AUDIT.md) | Roadmap acceptance (collision and trigger detection) passed CI #826 and user-reported local validation/showcase review. Rigid-body dynamics and other documented non-goals remain deferred. |
 | 7 | Character & Animation | **COMPLETED — 2026-12-14** | [Phase 7 architecture audit](PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.5 tracker](PHASE-7-5-CHARACTER-ANIMATION-STATE-MACHINE.md); [Phase 7.6 tracker](PHASE-7-6-CONTROLLABLE-CHARACTER-SHOWCASE.md); [Phase 7.7 tracker](PHASE-7-7-CONTROLLABLE-CHARACTER-POLISH.md) | 7.1–7.6 accepted. 7.7.1–7.7.4 accepted; 7.7.5 runtime consistency audit accepted at `d768bc7`. CI #1326 passed Ubuntu, Windows, and Mesa lavapipe. User-confirmed local gates passed (462 passed, 0 failed, 3 ignored), and four physical-GPU movement/camera scenarios passed. Phase 7 is closed; future character-controller extensions remain separate scope. |
 | 8 | Camera & Gameplay Framework | **COMPLETED — 2026-12-23** | [8.5 integrated regression](PHASE-8-5-INTEGRATED-REGRESSION-DESIGN.md); final closure commit `6fd8e6e` | All eight agreed visual checks passed; five local validation gates passed (525 passed, 0 failed, 3 ignored); both cross-system integration tests passed; CI passed Ubuntu, Windows, and Mesa lavapipe. Phase 8 is closed. |
-| 9 | Audio & Visual Effects | **IN PROGRESS — 9.0 audit and 9.1 audio contracts implemented** | [Phase 9.0 audit](PHASE-9-0-BASELINE-ARCHITECTURE-AUDIT.md); [Phase 9.1 audio architecture decision](PHASE-9-1-AUDIO-ARCHITECTURE-DECISION.md); [Phase 9.1 foundation](PHASE-9-1-AUDIO-FOUNDATION.md) | Backend-independent config, position, voice identity, playback state, and error contracts are implemented in `zyne-audio`; Kira 0.12.6 adapter, real playback, spatial voice control, and device lifecycle remain open. |
+| 9 | Audio & Visual Effects | **IN PROGRESS — 9.0 audit and 9.1 Audio Foundation ACCEPTED; 9.2 started** | [9.0 audit](PHASE-9-0-BASELINE-ARCHITECTURE-AUDIT.md); [9.1 decision](PHASE-9-1-AUDIO-ARCHITECTURE-DECISION.md); [9.1 foundation](PHASE-9-1-AUDIO-FOUNDATION.md); [9.2 design](PHASE-9-2-AUDIO-SCENE-INTEGRATION-DESIGN.md) | 9.2.1 scene audio contracts are next; spatial backend/runtime sync, audio asset integration, and showcase remain open. VFX phases 9.3–9.8 remain planned.
 | 10 | ZYNE Studio | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 11 | Build, Optimization & Release | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 
@@ -1021,3 +1021,20 @@ The user confirmed that all remaining physical-GPU showcase tests work correctly
 - Run with `cargo run -p zyne-audio --example audio_smoke` on a machine with a physical audio output. Debian/Ubuntu may require `libasound2-dev`.
 - CI green does not prove physical audio output. Audible playback and lifecycle acceptance remain pending user validation.
 - **Next:** run the local audio smoke example and report whether sound is audible and controls behave as expected; then proceed to Phase 9.2.
+
+
+## Phase 9.1 final acceptance — 2026-12-24
+
+- **Phase 9.1 Audio Foundation: ACCEPTED.** Code head: `f0b2c38fe72ce59d6ed2a69ec41363d1686ccf04`; CI #1664 passed Ubuntu, Windows, and Mesa lavapipe ([run](https://github.com/vivobook244/zyne-engine/actions/runs/51523837528)).
+- User-local validation passed formatting, strict Clippy, workspace tests (**535 passed, 0 failed, 3 ignored**), workspace check, and diff check.
+- User ran the physical audio smoke example and confirmed the 440 Hz tone was audible. Playback, pause/resume, volume adjustment, stop, voice reclamation, and cleanup completed successfully.
+- Phase 9.1 does not include spatial listener/emitter integration, streaming music, scene persistence, or audio asset resolution; these remain Phase 9.2 scope.
+
+## Phase 9.2 kickoff — Audio Scene Integration, Spatial Playback & Asset Pipeline (2026-12-24)
+
+- Latest starting head: `f0b2c38fe72ce59d6ed2a69ec41363d1686ccf04`; latest CI #1664 is SUCCESS on Ubuntu, Windows, and Mesa lavapipe.
+- Source audit confirmed scene-owned persistent entity IDs, parent hierarchy, local transforms, RON persistence, and `Scene::entity_world_transform`; runtime owns the app loop and shutdown; asset registry/cache are backend-neutral.
+- Architecture/design record added: [Phase 9.2 Audio Scene Integration](PHASE-9-2-AUDIO-SCENE-INTEGRATION-DESIGN.md), commit `1d7775c`.
+- Ownership: scene stores serializable listener/emitter configuration and `ResourceId`; assets owns audio metadata/cache residency; `zyne-audio` owns Kira spatial playback; runtime owns listener selection, transform synchronization, and voice cleanup. Non-audio application entry points remain device-independent.
+- **Status: 9.2 design RECORDED; implementation not yet started.**
+- **Next:** 9.2.1 — add validated scene listener/emitter contracts and backward-compatible RON persistence tests.
