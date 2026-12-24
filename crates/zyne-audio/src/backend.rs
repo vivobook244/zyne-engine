@@ -205,7 +205,7 @@ impl AudioEngine {
     ) -> Result<AudioVoiceId, AudioError> {
         self.reap_finished_voices();
         let id = self.allocate_voice_id()?;
-        let track = self
+        let mut track = self
             .manager
             .add_spatial_sub_track(
                 &self.listener,
