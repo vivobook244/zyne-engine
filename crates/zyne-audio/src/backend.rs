@@ -44,7 +44,7 @@ enum AudioVoice {
     TwoDimensional(StaticSoundHandle),
     ThreeDimensional {
         sound: StaticSoundHandle,
-        track: SpatialTrackHandle,
+        track: Box<SpatialTrackHandle>,
     },
 }
 
@@ -191,7 +191,7 @@ impl AudioEngine {
     /// Starts a decoded clip at a world position with listener-relative attenuation
     /// and stereo spatialization.
     ///
-    /// The returned voice can be moved with set_spatial_voice_position.
+    /// The returned voice can be moved with `set_spatial_voice_position`.
     ///
     /// # Errors
     ///
@@ -219,7 +219,7 @@ impl AudioEngine {
             .play(clip.data.clone())
             .map_err(|error| AudioError::Playback(format!("{error:?}")))?;
         self.voices
-            .insert(id, AudioVoice::ThreeDimensional { sound, track });
+            .insert(id, AudioVoice::ThreeDimensional { sound, track: Box::new(track) });
         Ok(id)
     }
 
@@ -227,7 +227,7 @@ impl AudioEngine {
     ///
     /// # Errors
     ///
-    /// Returns UnknownVoice for an inactive ID or VoiceNotSpatial for a 2D voice.
+    /// Returns `UnknownVoice` for an inactive ID or `VoiceNotSpatial` for a 2D voice.
     pub fn set_spatial_voice_position(
         &mut self,
         id: AudioVoiceId,
