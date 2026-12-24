@@ -9,12 +9,14 @@ ZYNE is a modular monolith implemented as one Rust Cargo workspace. Crates are s
 An arrow A -> B means crate A directly depends on crate B.
 
 ~~~text
-zyne-runtime -> zyne-core
+zyne-runtime -> zyne-audio
+             -> zyne-core
              -> zyne-platform -> zyne-core
              -> zyne-graphics -> zyne-core
                               -> zyne-math
              -> zyne-scene
 
+zyne-audio has no workspace-crate dependencies; its backend adapter is planned to depend on Kira.
 zyne-scene -> zyne-math
 zyne-assets -> zyne-core
 zyne-math has no workspace-crate dependencies.
@@ -44,7 +46,7 @@ This is the graph currently declared by the crate manifests. Cargo metadata and 
 - Assets owns source decoding, validated CPU-side representations, and persistent resource metadata. It may depend on core identity contracts, but must not create GPU objects or query ECS.
 - Scene/world data may persist ResourceId values, but must not depend on runtime handles or GPU allocations.
 - Runtime composes core, platform, graphics, assets, scene, and (once implemented) audio; it owns engine lifecycle policy and update/frame scheduling, but delegates subsystem implementation to owning crates.
-- The planned `zyne-audio` crate owns the Kira adapter, audio device/manager lifetime, playback handles, and spatial audio operations. Runtime owns listener selection, scene/entity transform synchronization, and audio shutdown ordering. Scene stores only serializable audio configuration; never backend handles or device state.
+- The `zyne-audio` crate now owns backend-independent audio configuration, voice identity, playback-state, spatial-position, and error contracts. Its planned Kira adapter will own the audio device/manager lifetime, backend playback handles, and spatial audio operations. Runtime owns listener selection, scene/entity transform synchronization, and audio shutdown ordering. Scene stores only serializable audio configuration; never backend handles or device state.
 - Platform owns backend integration (planned: winit); runtime decides what platform events mean for engine lifecycle. Core remains independent of windows and OS event loops.
 - See Platform Architecture for event-loop ownership, public API/backend separation, error boundaries, timing ownership, and deferred implementation decisions.
 - Physics does not directly control animation.
@@ -69,7 +71,7 @@ The zyne-runtime crate exposes init_logging() as the host-level tracing subscrib
 | ECS | bevy_ecs | Components, systems, scene integration |
 | Physics | rapier3d | Physics lifecycle and gameplay API |
 | Animation | gltf + custom runtime | Skeleton, clips, blending, state machine |
-| Audio | Kira 0.12.6 (selected in Phase 9.1; integration pending) | `zyne-audio` backend adapter; scene emitters/listeners and runtime lifecycle integration |
+| Audio | Kira 0.12.6 (selected in Phase 9.1; adapter implementation pending) | `zyne-audio` backend adapter; scene emitters/listeners and runtime lifecycle integration |
 | Editor UI | egui | Studio workflows and integration |
 | Assets | gltf, image, serde | Import, handles, registry, cache |
 

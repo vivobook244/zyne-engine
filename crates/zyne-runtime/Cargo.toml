@@ -9,6 +9,7 @@ rust-version.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 zyne-assets = { path = "../zyne-assets" }
+zyne-audio = { path = "../zyne-audio" }
 zyne-core = { path = "../zyne-core" }
 zyne-platform = { path = "../zyne-platform" }
 zyne-graphics = { path = "../zyne-graphics" }
