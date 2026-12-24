@@ -214,7 +214,9 @@ impl SceneAudioSynchronizer {
             }
             if state.voice.is_none() && !state.completed {
                 let voice = match emitter.spatial_mode() {
-                    AudioSpatialMode::TwoDimensional if emitter.looping() => audio.play_looping(clip)?,
+                    AudioSpatialMode::TwoDimensional if emitter.looping() => {
+                        audio.play_looping(clip)?
+                    }
                     AudioSpatialMode::TwoDimensional => audio.play(clip)?,
                     AudioSpatialMode::ThreeDimensional => {
                         let spatial = AudioSpatialSettings::new(
