@@ -102,3 +102,17 @@ Each slice must pass formatting, strict Clippy, workspace tests/check, diff chec
 Streaming music, Doppler, acoustic occlusion, reverb, audio middleware/editor, split-screen multi-listener mixing, dynamic audio graph authoring, and advanced audio effects are not required to complete this milestone. They may be evaluated after the initial scene integration is stable.
 
 **Next task:** implement 9.2.1 scene audio contracts and backwards-compatible RON persistence.
+
+
+## 9.2.1 implementation checkpoint — 2026-12-24
+
+The first implementation slice is committed:
+
+- `crates/zyne-scene/src/audio.rs`: backend-neutral `AudioEmitter`, `AudioListener`, `AudioSpatialMode`, and emitter settings validation.
+- `SceneEntityDocument`: optional audio components use Serde defaults; document validation rejects invalid emitter numeric settings.
+- `Scene`: ECS-backed audio component attach/query/remove methods and persistence through `to_document` / `from_document` / RON.
+- Regression tests cover RON round-trip, legacy entity documents without audio fields, invalid serialized emitter values, ECS access/removal, and full scene-world round-trip.
+
+Commits: `53d1091`, `2a117e3`, `c73d085`.
+
+**Status:** source implementation committed; automated and user-local validation pending. 9.2.1 is not accepted until all gates pass.
