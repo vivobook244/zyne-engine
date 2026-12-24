@@ -30,7 +30,7 @@ This file is the compact historical index for tracing project progress across ev
 | 6 | Physics & Collision | **COMPLETED — 2026-12-02** | [Phase 6 tracker](PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](PHASE-6-COLLISION-HARDENING-AUDIT.md) | Roadmap acceptance (collision and trigger detection) passed CI #826 and user-reported local validation/showcase review. Rigid-body dynamics and other documented non-goals remain deferred. |
 | 7 | Character & Animation | **COMPLETED — 2026-12-14** | [Phase 7 architecture audit](PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.5 tracker](PHASE-7-5-CHARACTER-ANIMATION-STATE-MACHINE.md); [Phase 7.6 tracker](PHASE-7-6-CONTROLLABLE-CHARACTER-SHOWCASE.md); [Phase 7.7 tracker](PHASE-7-7-CONTROLLABLE-CHARACTER-POLISH.md) | 7.1–7.6 accepted. 7.7.1–7.7.4 accepted; 7.7.5 runtime consistency audit accepted at `d768bc7`. CI #1326 passed Ubuntu, Windows, and Mesa lavapipe. User-confirmed local gates passed (462 passed, 0 failed, 3 ignored), and four physical-GPU movement/camera scenarios passed. Phase 7 is closed; future character-controller extensions remain separate scope. |
 | 8 | Camera & Gameplay Framework | **COMPLETED — 2026-12-23** | [8.5 integrated regression](PHASE-8-5-INTEGRATED-REGRESSION-DESIGN.md); final closure commit `6fd8e6e` | All eight agreed visual checks passed; five local validation gates passed (525 passed, 0 failed, 3 ignored); both cross-system integration tests passed; CI passed Ubuntu, Windows, and Mesa lavapipe. Phase 8 is closed. |
-| 9 | Audio & Visual Effects | **IN PROGRESS — 9.0 audit and 9.1 Audio Foundation ACCEPTED; 9.2 started** | [9.0 audit](PHASE-9-0-BASELINE-ARCHITECTURE-AUDIT.md); [9.1 decision](PHASE-9-1-AUDIO-ARCHITECTURE-DECISION.md); [9.1 foundation](PHASE-9-1-AUDIO-FOUNDATION.md); [9.2 design](PHASE-9-2-AUDIO-SCENE-INTEGRATION-DESIGN.md) | 9.2.1 scene audio contracts are next; spatial backend/runtime sync, audio asset integration, and showcase remain open. VFX phases 9.3–9.8 remain planned.
+| 9 | Audio & Visual Effects | **IN PROGRESS — 9.0, 9.1, and 9.2.1 ACCEPTED; 9.2.2 IMPLEMENTED / CI PENDING** | [9.0 audit](PHASE-9-0-BASELINE-ARCHITECTURE-AUDIT.md); [9.1 decision](PHASE-9-1-AUDIO-ARCHITECTURE-DECISION.md); [9.1 foundation](PHASE-9-1-AUDIO-FOUNDATION.md); [9.2 design](PHASE-9-2-AUDIO-SCENE-INTEGRATION-DESIGN.md) | Complete CI and user-local validation for 9.2.2; then implement 9.2.3 runtime synchronization. Audio asset integration and showcase, plus VFX phases 9.3–9.8, remain open.
 | 10 | ZYNE Studio | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 11 | Build, Optimization & Release | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 
@@ -1060,3 +1060,11 @@ The user confirmed that all remaining physical-GPU showcase tests work correctly
 - Latest implementation head: `e52b63424123c9b14a40edb33389d68f9dd93dd4`.
 - CI #1685 is **SUCCESS** on Ubuntu, Windows, and Mesa lavapipe.
 - **Current status: IMPLEMENTED / CI GREEN / USER LOCAL VALIDATION PENDING.** The user-local validation gate remains open; 9.2.1 is not yet accepted.
+
+
+## Phase 9.2.1 acceptance and 9.2.2 implementation — 2026-12-24
+
+- 9.2.1 scene audio contracts: **ACCEPTED** after CI #1687 succeeded on Ubuntu, Windows, and Mesa lavapipe and the user confirmed all five local validation gates passed (535 passed, 0 failed, 3 ignored).
+- 9.2.2 spatial backend API: implementation pushed to main through `1d62156`; documentation checkpoint `eefdfa8`.
+- 9.2.2 currently exposes validated listener pose/spatial settings, a persistent Kira listener, 2D and 3D voice paths, spatial voice position updates, and voice-owned spatial track lifetime.
+- **Current status:** 9.2.2 implementation complete; CI validation pending. Do not begin 9.2.3 until CI and user-local validation pass.
