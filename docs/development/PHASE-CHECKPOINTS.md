@@ -1012,3 +1012,12 @@ The user confirmed that all remaining physical-GPU showcase tests work correctly
 - **Not included:** streaming music, spatial listener/emitter integration, scene persistence, asset pipeline integration, advanced mixer routing, or an integrated showcase.
 - **Status:** implementation committed; automated CI pending. Physical output, pause/resume/stop, volume, and shutdown still require user-local device validation.
 - **Next:** resolve/commit the Kira lockfile, pass Ubuntu/Windows CI, then perform the local audio-device smoke test before starting Phase 9.2.
+
+
+## Phase 9.1 — Cross-platform CI and physical-device smoke example (2026-12-24)
+
+- Kira 0.12.6 static-voice backend and public runtime facade passed CI #1658 on Ubuntu, Windows, and Mesa lavapipe. Ubuntu and Windows each reported **535 passed, 0 failed, 3 ignored** at the CI validation head.
+- Added `crates/zyne-audio/examples/audio_smoke.rs`. The example synthesizes a temporary 440 Hz PCM WAV and exercises output initialization, playback, pause/resume, master/per-voice volume, stop, finished-voice reclamation, and temporary-file cleanup.
+- Run with `cargo run -p zyne-audio --example audio_smoke` on a machine with a physical audio output. Debian/Ubuntu may require `libasound2-dev`.
+- CI green does not prove physical audio output. Audible playback and lifecycle acceptance remain pending user validation.
+- **Next:** run the local audio smoke example and report whether sound is audible and controls behave as expected; then proceed to Phase 9.2.
