@@ -1,8 +1,8 @@
 //! Renderer-independent visual-effects contracts.
 //!
 //! This crate intentionally contains no GPU, scene, runtime, asset, audio, or
-//! filesystem integration. CPU simulation is introduced in later Phase 9.3
-//! increments; this first slice establishes validated immutable definitions.
+//! filesystem integration. Deterministic CPU spawning is available; particle
+//! integration and snapshots are introduced in later Phase 9.3 increments.
 
 use std::fmt;
 
