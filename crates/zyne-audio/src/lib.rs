@@ -42,11 +42,13 @@ impl AudioEngineConfig {
     }
 
     /// Returns the configured linear master gain.
+    #[must_use]
     pub const fn master_volume(self) -> f32 {
         self.master_volume
     }
 
     /// Returns the maximum number of simultaneously active voices.
+    #[must_use]
     pub const fn max_active_voices(self) -> usize {
         self.max_active_voices
     }
@@ -84,21 +86,25 @@ impl AudioPosition3 {
     }
 
     /// Returns the X coordinate.
+    #[must_use]
     pub const fn x(self) -> f32 {
         self.x
     }
 
     /// Returns the Y coordinate.
+    #[must_use]
     pub const fn y(self) -> f32 {
         self.y
     }
 
     /// Returns the Z coordinate.
+    #[must_use]
     pub const fn z(self) -> f32 {
         self.z
     }
 
     /// Returns the coordinates in X, Y, Z order.
+    #[must_use]
     pub const fn to_array(self) -> [f32; 3] {
         [self.x, self.y, self.z]
     }
@@ -123,6 +129,7 @@ pub struct AudioVoiceId(u64);
 
 impl AudioVoiceId {
     /// Creates a voice identifier when the raw value is non-zero.
+    #[must_use]
     pub const fn new(value: u64) -> Option<Self> {
         if value == 0 {
             None
@@ -132,6 +139,7 @@ impl AudioVoiceId {
     }
 
     /// Returns the backend-independent raw identifier.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }

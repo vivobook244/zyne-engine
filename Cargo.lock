@@ -3032,10 +3032,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "zyne-audio"
-version = "0.1.0"
-
-[[package]]
 name = "zyne-assets"
 version = "0.1.0"
 dependencies = [
@@ -3045,6 +3041,10 @@ dependencies = [
  "serde",
  "zyne-core",
 ]
+
+[[package]]
+name = "zyne-audio"
+version = "0.1.0"
 
 [[package]]
 name = "zyne-core"
