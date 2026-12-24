@@ -1,6 +1,6 @@
 # Phase 9.3 — VFX Contracts & Deterministic CPU Particle Simulation
 
-**Status:** 9.3.2 IMPLEMENTED — awaiting CI and user-local validation.  
+**Status:** 9.3.3 IMPLEMENTED — awaiting CI and user-local validation.  
 **Date:** 2026-12-25  
 **Branch:** `main`  
 **Design baseline:** `9f8144ee671bf684ccf04247331ed63fa3da2c28`  
