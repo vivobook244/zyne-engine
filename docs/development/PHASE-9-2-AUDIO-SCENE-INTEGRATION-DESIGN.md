@@ -1,6 +1,6 @@
 # Phase 9.2 — Audio Scene Integration, Spatial Playback & Asset Pipeline
 
-**Status:** 9.2.1 and 9.2.2 ACCEPTED, including user-local validation; 9.2.3 runtime synchronization is next.  
+**Status:** 9.2.1–9.2.3 ACCEPTED. Audio asset integration and the physical spatial-audio showcase remain deferred to the integrated Phase 9.7 acceptance; they do not block the independent CPU VFX work in Phase 9.3.  
 **Date:** 2026-12-24  
 **Branch:** `main`  
 **Design baseline:** `f0b2c38fe72ce59d6ed2a69ec41363d1686ccf04`  
@@ -101,7 +101,7 @@ Each slice must pass formatting, strict Clippy, workspace tests/check, diff chec
 
 Streaming music, Doppler, acoustic occlusion, reverb, audio middleware/editor, split-screen multi-listener mixing, dynamic audio graph authoring, and advanced audio effects are not required to complete this milestone. They may be evaluated after the initial scene integration is stable.
 
-**Next task:** begin 9.2.3 runtime synchronization. User-local validation of 9.2.2 is complete; physical spatial-audio acceptance remains assigned to the integrated showcase.
+**Current status:** 9.2.1–9.2.3 are accepted and documented. The next active implementation is Phase 9.3 VFX contracts and CPU particle simulation. The remaining audio asset-resolution and physical spatial-audio showcase work is intentionally deferred to the integrated Phase 9.7 milestone; it is not silently marked complete.
 
 
 ## 9.2.1 implementation checkpoint — 2026-12-24
