@@ -1,6 +1,6 @@
 # Phase 9.2 — Audio Scene Integration, Spatial Playback & Asset Pipeline
 
-**Status:** DESIGN RECORDED — implementation not yet started.  
+**Status:** 9.2.1 IMPLEMENTED — CI GREEN; user-local validation pending.  
 **Date:** 2026-12-24  
 **Branch:** `main`  
 **Design baseline:** `f0b2c38fe72ce59d6ed2a69ec41363d1686ccf04`  
@@ -101,7 +101,7 @@ Each slice must pass formatting, strict Clippy, workspace tests/check, diff chec
 
 Streaming music, Doppler, acoustic occlusion, reverb, audio middleware/editor, split-screen multi-listener mixing, dynamic audio graph authoring, and advanced audio effects are not required to complete this milestone. They may be evaluated after the initial scene integration is stable.
 
-**Next task:** implement 9.2.1 scene audio contracts and backwards-compatible RON persistence.
+**Next task:** user-local validation of 9.2.1. After acceptance, implement 9.2.2 spatial backend API.
 
 
 ## 9.2.1 implementation checkpoint — 2026-12-24
@@ -116,3 +116,11 @@ The first implementation slice is committed:
 Commits: `53d1091`, `2a117e3`, `c73d085`.
 
 **Status:** source implementation committed; automated and user-local validation pending. 9.2.1 is not accepted until all gates pass.
+
+
+## 9.2.1 CI validation update — 2026-12-24
+
+- Latest implementation/style commit: `e52b63424123c9b14a40edb33389d68f9dd93dd4`.
+- CI #1685 passed Ubuntu, Windows, and Mesa lavapipe ([run](https://github.com/vivobook244/zyne-engine/actions/runs/51543349136)).
+- Earlier CI attempts exposed formatting and test-fixture/import issues; these were corrected before the successful run.
+- **Status: IMPLEMENTED / CI GREEN / USER LOCAL VALIDATION PENDING.** User-local formatting, strict Clippy, workspace tests/check, and diff check remain required before acceptance.
