@@ -10,7 +10,7 @@ use std::fmt;
 /// This is an API safety limit, not a measured performance budget.
 pub const MAX_PARTICLES_PER_EMITTER: usize = 65_536;
 
-/// Unvalidated values used to construct a ParticleEmitterConfig.
+/// Unvalidated values used to construct a `ParticleEmitterConfig`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ParticleEmitterSettings {
     /// Continuous spawn requests per second. Zero disables rate spawning.
@@ -65,7 +65,7 @@ impl ParticleEmitterConfig {
     /// Validates and creates an emitter configuration.
     ///
     /// # Errors
-    /// Returns VfxError when a setting is non-finite, out of range, or inconsistent.
+    /// Returns `VfxError` when a setting is non-finite, out of range, or inconsistent.
     pub fn new(settings: ParticleEmitterSettings) -> Result<Self, VfxError> {
         validate_settings(&settings)?;
         Ok(Self { settings })
@@ -91,7 +91,7 @@ impl VfxEffectDefinition {
     /// contract. Empty effects are rejected.
     ///
     /// # Errors
-    /// Returns VfxError::EmptyEffect when no emitters are supplied.
+    /// Returns `VfxError::EmptyEffect` when no emitters are supplied.
     pub fn new(emitters: Vec<ParticleEmitterConfig>) -> Result<Self, VfxError> {
         if emitters.is_empty() {
             return Err(VfxError::EmptyEffect);
