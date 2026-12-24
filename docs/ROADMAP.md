@@ -3,7 +3,7 @@
 **Last reconciled:** 2026-12-24  
 **Repository:** `vivobook244/zyne-engine`  
 **Active branch:** `main`  
-**Documentation update:** Phase 8 was closed and accepted on 2026-12-23; the final acceptance is recorded at `6fd8e6e`. On 2026-12-24, Phase 9.0 baseline and architecture audit was recorded at `5b2192d`; no implementation or dependency changes were made.
+**Documentation update:** Phase 8 was closed and accepted on 2026-12-23; the final acceptance is recorded at `6fd8e6e`. Phase 9.0 baseline audit was recorded at `5b2192d`. Phase 9.1 selected Kira 0.12.6 as the initial audio backend at `80fda6c`; the backend crate and dependency integration remain pending.
 
 This is the master roadmap and status index for Phases 0–11. Whenever a phase or subphase is passed, record the transition in its tracker or the latest active-work Markdown file, including date, commit, validation evidence, and remaining limitations. The consolidated historical index is [docs/development/PHASE-CHECKPOINTS.md](development/PHASE-CHECKPOINTS.md); update it alongside the detailed tracker so phase history can be traced from one place.
 
@@ -38,7 +38,7 @@ The initial architecture audit and first collision/trigger slice are recorded in
 | 6 | Physics & Collision | **COMPLETED — 2026-12-02** | [Phase 6 tracker](development/PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](development/PHASE-6-COLLISION-HARDENING-AUDIT.md); CI #826 and user-reported Kali validation/showcase acceptance |
 | 7 | Character & Animation | **COMPLETED — 2026-12-14** | [Phase 7 architecture audit](development/PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](development/PHASE-7-2-SKELETAL-ASSET-IMPORT.md); [Phase 7.3 tracker](development/PHASE-7-3-ANIMATION-RUNTIME.md); [Phase 7.4 tracker](development/PHASE-7-4-GPU-SKELETAL-SKINNING.md); [Phase 7.5 tracker](development/PHASE-7-5-CHARACTER-ANIMATION-STATE-MACHINE.md); [Phase 7.6 tracker](development/PHASE-7-6-CONTROLLABLE-CHARACTER-SHOWCASE.md); [Phase 7.7 tracker](development/PHASE-7-7-CONTROLLABLE-CHARACTER-POLISH.md) | 7.1–7.7 accepted. Final 7.7.5 head `d768bc7`; CI #1326 green on Ubuntu, Windows, and Mesa. User-local gates passed (462 passed, 0 failed, 3 ignored), and four physical-GPU camera/movement scenarios passed. |
 | 8 | Camera & Gameplay Framework | **COMPLETED — 2026-12-23** | [Phase 8.5 integrated regression](development/PHASE-8-5-INTEGRATED-REGRESSION-DESIGN.md); final acceptance and all eight user-confirmed visual checks recorded in [Phase Checkpoints](development/PHASE-CHECKPOINTS.md) at `6fd8e6e` |
-| 9 | Audio & Visual Effects | **AUDIT RECORDED — architecture design next** | [Phase 9.0 baseline & architecture audit](development/PHASE-9-0-BASELINE-ARCHITECTURE-AUDIT.md); implementation has not started |
+| 9 | Audio & Visual Effects | **IN PROGRESS — Kira backend selected; foundation implementation next** | [Phase 9.0 audit](development/PHASE-9-0-BASELINE-ARCHITECTURE-AUDIT.md); [Phase 9.1 audio architecture decision](development/PHASE-9-1-AUDIO-ARCHITECTURE-DECISION.md) |
 | 10 | ZYNE Studio | PLANNED | Not started |
 | 11 | Build, Optimization & Release | PLANNED | Not started |
 
@@ -336,4 +336,15 @@ Documentation closure commits `bdedaa9`, `2541ad6`, and `1dd9d3c` all passed Ubu
 
 ## Phase 9 kickoff — baseline and architecture audit (2026-12-24)
 
-Phase 9.0 is recorded in [Phase 9.0 — Baseline & Architecture Audit](development/PHASE-9-0-BASELINE-ARCHITECTURE-AUDIT.md) at commit `5b2192d`. The audit confirms that the workspace currently has no audio backend or audio runtime, no particle/VFX subsystem, and no bloom implementation. Existing foundations include a modular Rust workspace, CPU-side asset registry/cache, serializable RON scenes, runtime lifecycle orchestration, a wgpu forward renderer, HDR `Rgba16Float` scene target, `Depth32Float` depth, and ACES presentation. Kira is documented only as a planned building block and is not an adopted dependency. No source code or dependency changed during the audit. Next: resolve audio backend, scene/resource contracts, CPU particle model, GPU transparency/depth path, bloom design, and measurable budgets before implementation.
+Phase 9.0 is recorded in [Phase 9.0 — Baseline & Architecture Audit](development/PHASE-9-0-BASELINE-ARCHITECTURE-AUDIT.md) at commit `5b2192d`. The audit confirmed that the workspace had no audio backend/runtime, no particle/VFX subsystem, and no bloom implementation. Existing foundations include a modular Rust workspace, CPU-side asset registry/cache, serializable RON scenes, runtime lifecycle orchestration, a wgpu forward renderer, HDR `Rgba16Float` scene target, `Depth32Float` depth, and ACES presentation. Phase 9.1 selected Kira 0.12.6 behind a planned `zyne-audio` adapter at commit `80fda6c`; no dependency or source code has been added yet. Next: implement and validate the audio backend foundation, then define scene/resource integration and continue the CPU particle, GPU transparency/depth, bloom, and performance-budget designs.
+
+
+## Phase 9.1 — Audio backend decision (2026-12-24)
+
+- Compared Kira, Rodio, and CPAL against ZYNE's Windows/Linux desktop target, game-oriented mixer and playback controls, 2D/3D spatial audio, decoder formats, license, and workspace MSRV.
+- **Decision: Kira 0.12.6 selected** as the initial backend. It provides spatial tracks/listeners, attenuation and stereo spatialization, mixer/effect routing, tweens, static and streaming sound types, and CPAL output.
+- The intended dependency is exact-pinned with default features disabled; enable CPAL and the selected MP3, OGG/Vorbis, FLAC, WAV/PCM decoder features. Do not enable CPAL realtime/D-Bus priority features until separately justified.
+- Linux CPAL builds require ALSA development headers; Ubuntu CI must install `libasound2-dev`. Windows uses the WASAPI backend.
+- Planned ownership: `zyne-audio` encapsulates Kira; runtime owns lifecycle and listener selection; scene stores serializable configuration only; assets owns CPU-side audio resources. No backend handles enter scene documents.
+- Decision record: [Phase 9.1 Audio Architecture Decision](development/PHASE-9-1-AUDIO-ARCHITECTURE-DECISION.md), commit `80fda6c`.
+- **Status: backend decision RECORDED; Phase 9.1 foundation implementation and Windows/Linux validation remain pending.** Next: add the Kira dependency, `zyne-audio` adapter crate, lockfile update, and Linux CI build prerequisite.
