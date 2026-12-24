@@ -60,7 +60,7 @@ jobs:
       - name: Install Vulkan software adapter
         run: |
           sudo apt-get update
-          sudo apt-get install --yes mesa-vulkan-drivers vulkan-tools
+          sudo apt-get install --yes mesa-vulkan-drivers vulkan-tools libasound2-dev
           mkdir -p /tmp/xdg-runtime
           chmod 700 /tmp/xdg-runtime
           vulkaninfo --summary

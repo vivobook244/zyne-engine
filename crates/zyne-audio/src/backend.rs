@@ -122,8 +122,7 @@ impl AudioEngine {
             return Err(AudioError::VoiceLimitReached);
         }
 
-        let id =
-            AudioVoiceId::new(self.next_voice_id).ok_or(AudioError::VoiceIdExhausted)?;
+        let id = AudioVoiceId::new(self.next_voice_id).ok_or(AudioError::VoiceIdExhausted)?;
         self.next_voice_id = self.next_voice_id.checked_add(1).unwrap_or(0);
 
         let handle = self
@@ -219,9 +218,9 @@ fn gain_to_decibels(gain: f32) -> Decibels {
 
 fn map_playback_state(state: KiraPlaybackState) -> AudioPlaybackState {
     match state {
-        KiraPlaybackState::Playing
-        | KiraPlaybackState::Pausing
-        | KiraPlaybackState::Resuming => AudioPlaybackState::Playing,
+        KiraPlaybackState::Playing | KiraPlaybackState::Pausing | KiraPlaybackState::Resuming => {
+            AudioPlaybackState::Playing
+        }
         KiraPlaybackState::Paused | KiraPlaybackState::WaitingToResume => {
             AudioPlaybackState::Paused
         }
