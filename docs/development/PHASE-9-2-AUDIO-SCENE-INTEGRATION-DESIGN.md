@@ -1,6 +1,6 @@
 # Phase 9.2 — Audio Scene Integration, Spatial Playback & Asset Pipeline
 
-**Status:** 9.2.1 ACCEPTED; 9.2.2 spatial backend implementation in progress.  
+**Status:** 9.2.1 and 9.2.2 ACCEPTED; 9.2.3 runtime synchronization is next.  
 **Date:** 2026-12-24  
 **Branch:** `main`  
 **Design baseline:** `f0b2c38fe72ce59d6ed2a69ec41363d1686ccf04`  
@@ -101,7 +101,7 @@ Each slice must pass formatting, strict Clippy, workspace tests/check, diff chec
 
 Streaming music, Doppler, acoustic occlusion, reverb, audio middleware/editor, split-screen multi-listener mixing, dynamic audio graph authoring, and advanced audio effects are not required to complete this milestone. They may be evaluated after the initial scene integration is stable.
 
-**Next task:** complete CI validation for 9.2.2 spatial backend API, then proceed to 9.2.3 runtime synchronization.
+**Next task:** begin 9.2.3 runtime synchronization after the user confirms local validation of the accepted 9.2.2 head.
 
 
 ## 9.2.1 implementation checkpoint — 2026-12-24
@@ -147,6 +147,14 @@ Implementation commits:
 - `4dbcb0e` — runtime public re-exports.
 - `1d62156` — spatial contract test imports.
 
-**Status:** IMPLEMENTED — automated CI validation pending. Device-independent tests cover listener quaternion normalization/rejection and spatial distance validation. Physical spatial playback remains part of the later integrated showcase.
+**Status:** ACCEPTED after CI #1702 passed Ubuntu, Windows, and Mesa lavapipe. Device-independent tests cover listener quaternion normalization/rejection and spatial distance validation. Physical spatial playback remains part of the later integrated showcase.
 
-**Next:** resolve CI formatting/compile/test feedback for 9.2.2. Do not start 9.2.3 until this slice is CI-green and the user has completed local validation.
+**Next:** user pulls the latest `main` head and completes the five local validation gates. Do not start 9.2.3 until that local validation is confirmed.
+
+
+## 9.2.2 CI acceptance update — 2026-12-24
+
+- Latest implementation head: `e32d9ce1a95ee5c7fca35538d188cf779be9b3e7`.
+- CI #1702 passed all three jobs: Ubuntu workspace validation, Windows workspace validation, and Mesa lavapipe GPU regressions ([run](https://github.com/vivobook244/zyne-engine/actions/runs/51551971204)). The workflow included formatting, strict Clippy, workspace tests/check, and headless lifecycle smoke on both desktop platforms.
+- The final CI fixes included mutable spatial-track playback, boxing the Kira spatial track to keep the voice enum compact, and documentation formatting corrections.
+- **Status: 9.2.2 ACCEPTED at the CI gate. User-local validation of this exact head remains pending.** Physical 3D positioning/listener behavior still requires the integrated spatial showcase in a later slice.
