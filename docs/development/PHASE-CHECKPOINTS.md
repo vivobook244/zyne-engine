@@ -30,7 +30,7 @@ This file is the compact historical index for tracing project progress across ev
 | 6 | Physics & Collision | **COMPLETED — 2026-12-02** | [Phase 6 tracker](PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](PHASE-6-COLLISION-HARDENING-AUDIT.md) | Roadmap acceptance (collision and trigger detection) passed CI #826 and user-reported local validation/showcase review. Rigid-body dynamics and other documented non-goals remain deferred. |
 | 7 | Character & Animation | **COMPLETED — 2026-12-14** | [Phase 7 architecture audit](PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.5 tracker](PHASE-7-5-CHARACTER-ANIMATION-STATE-MACHINE.md); [Phase 7.6 tracker](PHASE-7-6-CONTROLLABLE-CHARACTER-SHOWCASE.md); [Phase 7.7 tracker](PHASE-7-7-CONTROLLABLE-CHARACTER-POLISH.md) | 7.1–7.6 accepted. 7.7.1–7.7.4 accepted; 7.7.5 runtime consistency audit accepted at `d768bc7`. CI #1326 passed Ubuntu, Windows, and Mesa lavapipe. User-confirmed local gates passed (462 passed, 0 failed, 3 ignored), and four physical-GPU movement/camera scenarios passed. Phase 7 is closed; future character-controller extensions remain separate scope. |
 | 8 | Camera & Gameplay Framework | **COMPLETED — 2026-12-23** | [8.5 integrated regression](PHASE-8-5-INTEGRATED-REGRESSION-DESIGN.md); final closure commit `6fd8e6e` | All eight agreed visual checks passed; five local validation gates passed (525 passed, 0 failed, 3 ignored); both cross-system integration tests passed; CI passed Ubuntu, Windows, and Mesa lavapipe. Phase 8 is closed. |
-| 9 | Audio & Visual Effects | **IN PROGRESS — 9.0, 9.1, 9.2.1, 9.2.2, and 9.2.3 ACCEPTED** | [9.0 audit](PHASE-9-0-BASELINE-ARCHITECTURE-AUDIT.md); [9.1 decision](PHASE-9-1-AUDIO-ARCHITECTURE-DECISION.md); [9.1 foundation](PHASE-9-1-AUDIO-FOUNDATION.md); [9.2 design](PHASE-9-2-AUDIO-SCENE-INTEGRATION-DESIGN.md) | Proceed to 9.3 VFX contracts and deterministic CPU particle simulation. Physical 3D spatial playback, audio asset integration/showcase, and later VFX phases remain open.
+| 9 | Audio & Visual Effects | **IN PROGRESS — 9.0, 9.1, 9.2.1–9.2.3 ACCEPTED; 9.3.1 IMPLEMENTED / CI PENDING** | [9.0 audit](PHASE-9-0-BASELINE-ARCHITECTURE-AUDIT.md); [9.1 decision](PHASE-9-1-AUDIO-ARCHITECTURE-DECISION.md); [9.1 foundation](PHASE-9-1-AUDIO-FOUNDATION.md); [9.2 design](PHASE-9-2-AUDIO-SCENE-INTEGRATION-DESIGN.md); [9.3 VFX design](PHASE-9-3-VFX-CONTRACTS-CPU-PARTICLE-SIMULATION.md) | 9.3.1 adds the renderer-independent crate and validated contracts. CPU simulation slices 9.3.2–9.3.5 remain open. Physical spatial-audio acceptance and the audio/VFX integration showcase remain deferred to Phase 9.7.
 | 10 | ZYNE Studio | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 | 11 | Build, Optimization & Release | **PLANNED** | [Roadmap](../ROADMAP.md) | Not started. |
 
@@ -1101,3 +1101,14 @@ The user confirmed that all remaining physical-GPU showcase tests work correctly
 - CI #1724: **SUCCESS** on Ubuntu, Windows, and Mesa lavapipe ([run](https://github.com/vivobook244/zyne-engine/actions/runs/51631313165)).
 - Physical 3D spatial playback and acoustic quality remain unverified and are deferred to the integrated audio/VFX showcase.
 - **Next:** Phase 9.3 — VFX contracts and deterministic CPU particle simulation.
+
+
+## Phase 9.3 — VFX contracts and deterministic CPU particle simulation (2026-12-25)
+
+- Design contract: [Phase 9.3 VFX Contracts & CPU Particle Simulation](PHASE-9-3-VFX-CONTRACTS-CPU-PARTICLE-SIMULATION.md), recorded at `4315011`.
+- Repository audit at baseline `9f8144e` confirmed that no VFX crate or particle simulation existed. The renderer is a forward opaque scene path with HDR `Rgba16Float`, `Depth32Float`, and ACES presentation; it has no transparent particle pass or depth-sampling path. The CPU VFX subsystem must remain renderer-independent.
+- **9.3.1 implementation:** added the dependency-free `zyne-vfx` crate, workspace membership, validated `ParticleEmitterSettings` / `ParticleEmitterConfig`, ordered `VfxEffectDefinition`, typed `VfxError`, and focused unit tests for numeric validation, capacity bounds, empty effects, and stable authored order.
+- Implementation commits: `3c8dfb8` (crate scaffold), `deb5c63` (public contracts and tests), `5ce8ee6` (workspace membership), `cefd413` (strict-lint cleanup).
+- **Status: IMPLEMENTED / CI PENDING / USER-LOCAL VALIDATION PENDING.** Do not mark 9.3.1 accepted until Ubuntu, Windows, and Mesa CI pass and the user confirms all five local validation gates.
+- No particle simulation, scene/ECS integration, asset pipeline, GPU rendering, transparency, bloom, or visual showcase is included in 9.3.1.
+- **Next:** complete CI and user-local validation, then proceed to 9.3.2 effect/emitter ownership and lifecycle.
