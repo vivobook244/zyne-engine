@@ -4,7 +4,6 @@ use std::{collections::HashMap, path::Path};
 
 use kira::{
     AudioManager, AudioManagerSettings, Decibels, DefaultBackend, Tween,
-    track::MainTrackBuilder,
     sound::{
         PlaybackState as KiraPlaybackState,
         static_sound::{StaticSoundData, StaticSoundHandle},
