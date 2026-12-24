@@ -110,6 +110,11 @@ impl AudioEmitter {
         self.max_distance
     }
 
+    #[cfg(test)]
+    pub(crate) fn new_unchecked_for_test(clip: ResourceId, gain: f32) -> Self {
+        Self { gain, ..Self::new(clip) }
+    }
+
     /// Returns whether all numeric settings are finite and within supported ranges.
     #[must_use]
     pub fn is_valid(self) -> bool {
