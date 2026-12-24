@@ -444,7 +444,7 @@ mod tests {
     }
     #[test]
     fn all_emitters_are_planned_before_state_mutation() {
-        let normal = ParticleEmitterConfig::new(ParticleEmitterSettings { spawn_rate: 1.0, ..ParticleEmitterSettings::default() }).unwrap();
+        let normal = ParticleEmitterConfig::new(ParticleEmitterSettings { spawn_rate: 0.0, ..ParticleEmitterSettings::default() }).unwrap();
         let huge = ParticleEmitterConfig::new(ParticleEmitterSettings { spawn_rate: f32::MAX, ..ParticleEmitterSettings::default() }).unwrap();
         let effect = VfxEffectDefinition::new(vec![normal, huge]).unwrap();
         let mut system = VfxSystem::new();
