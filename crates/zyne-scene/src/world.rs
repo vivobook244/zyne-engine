@@ -874,10 +874,7 @@ mod tests {
             .unwrap();
         let missing = SceneEntityId::new();
         assert!(
-            !scene.set_entity_audio_emitter(
-                missing,
-                Some(AudioEmitter::new(ResourceId::new()))
-            )
+            !scene.set_entity_audio_emitter(missing, Some(AudioEmitter::new(ResourceId::new())))
         );
         assert!(!scene.set_entity_audio_listener(missing, Some(AudioListener::new(0))));
         assert!(scene.set_entity_audio_emitter(entity, Some(AudioEmitter::new(ResourceId::new()))));
