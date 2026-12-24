@@ -1038,3 +1038,15 @@ The user confirmed that all remaining physical-GPU showcase tests work correctly
 - Ownership: scene stores serializable listener/emitter configuration and `ResourceId`; assets owns audio metadata/cache residency; `zyne-audio` owns Kira spatial playback; runtime owns listener selection, transform synchronization, and voice cleanup. Non-audio application entry points remain device-independent.
 - **Status: 9.2 design RECORDED; implementation not yet started.**
 - **Next:** 9.2.1 — add validated scene listener/emitter contracts and backward-compatible RON persistence tests.
+
+
+## Phase 9.2.1 — Scene audio contracts (2026-12-24)
+
+- **Implementation commits:** `53d1091` (audio scene value types), `2a117e3` (document persistence and validation), and `c73d085` (ECS entity access and world round-trip).
+- Added backend-neutral `AudioEmitter`, `AudioListener`, and `AudioSpatialMode` in `zyne-scene`. The emitter references an audio `ResourceId` and stores enabled, gain, looping, 2D/3D mode, reference distance, and max distance. Kira types and device handles are not exposed.
+- Emitter numeric values are validated at construction and again by `SceneDocument::validate`, protecting the load path from invalid serialized values. Listener carries enabled state and deterministic-selection priority.
+- `SceneEntityDocument` stores optional audio components with Serde defaults, preserving compatibility with older RON documents that omit those fields.
+- `Scene` exposes set/get/remove accessors backed by ECS components; scene-to-document and document-to-scene paths preserve both audio components.
+- Added unit coverage for component RON round-trip, legacy entity RON compatibility, invalid emitter rejection, ECS component access/removal, and complete scene-world RON round-trip.
+- **Code status:** implementation committed on `main`; formatting, Clippy, workspace tests/check, and CI are not yet verified for this head. Do not mark 9.2.1 accepted until those gates pass.
+- **Next:** validate this code head, fix any failures, then proceed to 9.2.2 spatial playback API.
