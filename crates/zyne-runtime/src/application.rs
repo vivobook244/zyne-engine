@@ -15,8 +15,8 @@ use zyne_platform::{
 use crate::{
     ApplicationConfig, EventQueue, InputState, SceneAnimatedModelEngine, SceneAnimationEngine,
     SceneCharacterAnimationEngine, SceneControllableCharacterEngine, SceneEngine,
-    SceneMaterialEngine, SceneMaterialRenderer, SceneMeshRenderer, ScenePhysicsEngine,
-    SceneTextureEngine,
+    SceneAudioEngine, SceneAudioSynchronizer, SceneMaterialEngine, SceneMaterialRenderer,
+    SceneMeshRenderer, ScenePhysicsEngine, SceneTextureEngine,
 };
 
 const MAX_FIXED_UPDATES_PER_FRAME: u32 = 8;
@@ -85,6 +85,41 @@ impl Application {
             Ok(())
         });
         self.run_with_render_hook(engine, Some(hook))
+    }
+
+    /// Runs a scene engine with automatic scene audio synchronization and mesh rendering.
+    ///
+    /// The engine explicitly owns an initialized audio output device and a decoded
+    /// `AssetCache<AudioClip>`. Audio playback is synchronized after the variable
+    /// update callback and before scene rendering. Applications that do not opt
+    /// into this entry point do not initialize or require an audio device.
+    ///
+    /// # Errors
+    ///
+    /// Returns the first runtime, audio, asset upload, graphics, or platform error.
+    pub fn run_scene_with_audio<E: SceneAudioEngine>(self, engine: E) -> ZyneResult<()> {
+        let mut renderer = SceneMeshRenderer::new();
+        let render_hook: SceneRenderHook<E> = Box::new(move |engine, graphics, camera| {
+            renderer
+                .sync_meshes(
+                    graphics,
+                    engine.scene(),
+                    engine.asset_registry(),
+                    engine.mesh_cache(),
+                )
+                .map_err(|error| ZyneError::Subsystem(error.to_string()))?;
+            renderer
+                .render_scene(graphics, engine.scene(), engine.asset_registry(), camera)
+                .map_err(|error| ZyneError::Subsystem(error.to_string()))?;
+            Ok(())
+        });
+        let mut synchronizer = SceneAudioSynchronizer::new();
+        let audio_hook: SceneAnimationUpdateHook<E> = Box::new(move |engine, _delta_seconds| {
+            engine
+                .update_scene_audio(&mut synchronizer)
+                .map_err(|error| ZyneError::Subsystem(error.to_string()))
+        });
+        self.run_with_hooks(engine, Some(render_hook), None, Some(audio_hook))
     }
 
     /// Runs a scene engine with persistent mesh and material assignments.
