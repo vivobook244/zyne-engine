@@ -107,7 +107,9 @@ impl SceneAudioSynchronizer {
             };
             let revision = clip_cache.revision(resource_id).unwrap_or(0);
             let world_position = entity_world_position(scene, entity_id);
-            let position = world_position.unwrap_or_default();
+            let position = world_position.unwrap_or_else(|| {
+                AudioPosition3::new(0.0, 0.0, 0.0).expect("origin is a finite audio position")
+            });
 
             let needs_restart = self.voices.get(&entity_id).is_none_or(|state| {
                 state.emitter != emitter || state.asset_revision != revision
