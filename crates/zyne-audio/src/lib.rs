@@ -131,11 +131,7 @@ impl AudioVoiceId {
     /// Creates a voice identifier when the raw value is non-zero.
     #[must_use]
     pub const fn new(value: u64) -> Option<Self> {
-        if value == 0 {
-            None
-        } else {
-            Some(Self(value))
-        }
+        if value == 0 { None } else { Some(Self(value)) }
     }
 
     /// Returns the backend-independent raw identifier.
