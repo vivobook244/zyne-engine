@@ -1,6 +1,6 @@
 # Phase 9.1 — Audio Foundation Contracts and Kira Adapter
 
-**Status:** Kira desktop backend and static-voice API implemented; CI and local device acceptance pending.  
+**Status:** Kira desktop backend and static-voice API implemented; cross-platform CI passed; physical-device acceptance pending.  
 **Date:** 2026-12-24  
 **Branch:** `main`
 
@@ -46,6 +46,24 @@ No real audio output is claimed until the user validates playback on a machine w
 
 CPAL's default Linux desktop backend uses ALSA. The Ubuntu CI validation job installs `libasound2-dev`; Debian/Ubuntu development machines need the corresponding ALSA development package. Windows uses the default WASAPI backend.
 
+## Physical-device smoke test
+
+A self-contained example generates a short 440 Hz PCM WAV file in the operating system's temporary directory, loads it through the public API, and exercises output initialization, playback, pause, resume, per-voice volume, stop, finished-voice reclamation, and temporary-file cleanup.
+
+Run from the workspace root on a machine with an available audio output:
+
+```bash
+cargo run -p zyne-audio --example audio_smoke
+```
+
+Expected behavior: the terminal reports each operation and a steady tone is audible during the playback portions. The example does not run in CI because CI workers are not expected to expose a physical audio output device. On Debian/Ubuntu, install ALSA development headers before compiling if they are not already present:
+
+```bash
+sudo apt install libasound2-dev
+```
+
+A successful process exit alone is not sufficient for physical acceptance: confirm that sound is audible, pause/resume changes playback as reported, volume changes are perceptible, and the example exits cleanly. If device initialization fails, record the full error and OS/audio backend details; do not treat that as a successful playback test.
+
 ## Next step
 
-Validate the adapter on Ubuntu and Windows CI, then run the local device smoke test: initialize output, load and play a short clip, exercise pause/resume/stop and volume controls, and confirm clean shutdown. After acceptance, proceed to Phase 9.2 listener/emitter spatial playback and runtime integration.
+Complete the physical-device smoke test on the user's local machine. After the audible playback and lifecycle checks are confirmed, proceed to Phase 9.2 listener/emitter spatial playback and runtime integration.
