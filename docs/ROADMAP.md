@@ -1,9 +1,9 @@
 # ZYNE Development Roadmap
 
-**Last reconciled:** 2026-12-23  
+**Last reconciled:** 2026-12-24  
 **Repository:** `vivobook244/zyne-engine`  
 **Active branch:** `main`  
-**Documentation update:** Phases 5, 6, and 7 are accepted. Phase 8.1–8.4 are accepted. On 2026-12-23, the user confirmed the Phase 8.3 three-perspective and Phase 8.4 interaction physical-GPU reviews. Phase 8.5 now has two passing cross-system integration tests at `048d9a5` and green Ubuntu/Windows/Mesa CI #51262205521. User-local validation and the integrated physical-GPU matrix remain pending.
+**Documentation update:** Phase 8 was closed and accepted on 2026-12-23; the final acceptance is recorded at `6fd8e6e`. On 2026-12-24, Phase 9.0 baseline and architecture audit was recorded at `5b2192d`; no implementation or dependency changes were made.
 
 This is the master roadmap and status index for Phases 0–11. Whenever a phase or subphase is passed, record the transition in its tracker or the latest active-work Markdown file, including date, commit, validation evidence, and remaining limitations. The consolidated historical index is [docs/development/PHASE-CHECKPOINTS.md](development/PHASE-CHECKPOINTS.md); update it alongside the detailed tracker so phase history can be traced from one place.
 
@@ -37,8 +37,8 @@ The initial architecture audit and first collision/trigger slice are recorded in
 | 5 | Materials, Lighting & Environment | **COMPLETED — 2026-12-01** | [Phase 5.5.4 tracker](development/PHASE-5-5-4-MATERIAL-TEXTURE-INTEGRATION.md); [Phase 5 lighting/shadow closure](development/PHASE-5-LIGHTING-SHADOW-REGRESSION.md) |
 | 6 | Physics & Collision | **COMPLETED — 2026-12-02** | [Phase 6 tracker](development/PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](development/PHASE-6-COLLISION-HARDENING-AUDIT.md); CI #826 and user-reported Kali validation/showcase acceptance |
 | 7 | Character & Animation | **COMPLETED — 2026-12-14** | [Phase 7 architecture audit](development/PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](development/PHASE-7-2-SKELETAL-ASSET-IMPORT.md); [Phase 7.3 tracker](development/PHASE-7-3-ANIMATION-RUNTIME.md); [Phase 7.4 tracker](development/PHASE-7-4-GPU-SKELETAL-SKINNING.md); [Phase 7.5 tracker](development/PHASE-7-5-CHARACTER-ANIMATION-STATE-MACHINE.md); [Phase 7.6 tracker](development/PHASE-7-6-CONTROLLABLE-CHARACTER-SHOWCASE.md); [Phase 7.7 tracker](development/PHASE-7-7-CONTROLLABLE-CHARACTER-POLISH.md) | 7.1–7.7 accepted. Final 7.7.5 head `d768bc7`; CI #1326 green on Ubuntu, Windows, and Mesa. User-local gates passed (462 passed, 0 failed, 3 ignored), and four physical-GPU camera/movement scenarios passed. |
-| 8 | Camera & Gameplay Framework | **IN PROGRESS — 8.1–8.4 ACCEPTED; 8.5 INTEGRATION TESTS + CI GREEN; LOCAL/GPU ACCEPTANCE PENDING** | [Phase 8 architecture audit](development/PHASE-8-CAMERA-GAMEPLAY-AUDIT.md); [8.1 contract decision](development/PHASE-8-1-CAMERA-FRAMEWORK-CONTRACTS.md); [8.2 follow/obstruction design](development/PHASE-8-2-THIRD-PERSON-FOLLOW-OBSTRUCTION-DESIGN.md); [8.3 camera modes & aim](development/PHASE-8-3-CAMERA-MODES-AIM.md); [three-perspective architecture decision](development/PHASE-8-3-CAMERA-PERSPECTIVES-DESIGN.md); [8.4 gameplay interaction](development/PHASE-8-4-GAMEPLAY-INTERACTION-DESIGN.md); [8.5 integrated regression](development/PHASE-8-5-INTEGRATED-REGRESSION-DESIGN.md) |
-| 9 | Audio & Visual Effects | PLANNED | Not started |
+| 8 | Camera & Gameplay Framework | **COMPLETED — 2026-12-23** | [Phase 8.5 integrated regression](development/PHASE-8-5-INTEGRATED-REGRESSION-DESIGN.md); final acceptance and all eight user-confirmed visual checks recorded in [Phase Checkpoints](development/PHASE-CHECKPOINTS.md) at `6fd8e6e` |
+| 9 | Audio & Visual Effects | **AUDIT RECORDED — architecture design next** | [Phase 9.0 baseline & architecture audit](development/PHASE-9-0-BASELINE-ARCHITECTURE-AUDIT.md); implementation has not started |
 | 10 | ZYNE Studio | PLANNED | Not started |
 | 11 | Build, Optimization & Release | PLANNED | Not started |
 
@@ -55,7 +55,7 @@ The initial architecture audit and first collision/trigger slice are recorded in
 | 6 | Physics & collision | 1–2 weeks | Collision and trigger detection work |
 | 7 | Character & animation | 2–3 weeks | Idle/walk/run/jump/fall transitions work |
 | 8 | Camera & gameplay framework | 2 weeks | Third-person character, aim mode, interactions |
-| 9 | Audio & visual effects | 1–2 weeks | Audio and basic effects without renderer instability |
+| 9 | Audio & visual effects | To be estimated after architecture decisions | Integrated audio and reusable VFX at the 2005–2013 game-generation capability reference, with stable rendering and documented performance budgets |
 | 10 | ZYNE Studio | 4–6 weeks | Create, edit, save, and run a simple level |
 | 11 | Build, optimization & release | 3–5 weeks | Sample project builds/runs without Studio |
 
@@ -69,7 +69,7 @@ Estimates are planning ranges, not guarantees. A tightly scoped first release is
 - **Phase 4:** See [Phase 4 — Assets & Resources](development/PHASE-4-ASSETS-RESOURCES.md).
 - **Phase 5:** Material and lighting foundation; 5.5.1 HDR; 5.5.2 Tone Mapping; 5.5.3 Exposure Control; 5.5.4 Material Texture Integration; directional lighting/shadow GPU pixel regressions and physical-GPU visual acceptance. Phase 5 closed 2026-12-01.
 - **Phase 6:** Physics and collision — **COMPLETED 2026-12-02**. The roadmap acceptance (collision and trigger detection work) passed CI #826 on Ubuntu and Windows and user-reported local/showcase validation. Scope includes AABB math, persistent scene colliders, deterministic overlap transitions, fixed-tick runtime integration, backward-compatible collision layers/masks, deterministic X-axis sweep-and-prune, and bounded axis-separated kinematic movement with solid blocking, wall sliding, and trigger pass-through. This does not claim rigid-body dynamics or a full character controller; those remain deferred. See [Phase 6 tracker](development/PHASE-6-PHYSICS-COLLISION.md) and [Collision Hardening Audit](development/PHASE-6-COLLISION-HARDENING-AUDIT.md).
-- **Phase 8:** Camera & Gameplay Framework — **IN PROGRESS**. 8.1 Camera Framework Contracts, 8.2 Third-Person Follow & Obstruction, and 8.3 Camera Modes & Aim / three-perspective showcase are accepted. On 2026-12-23, the user confirmed the physical-GPU showcase matrix passed: First Person mouse-look/WASD and smooth handoffs, Third Person Free orbit/obstruction, OTS Follow free-look/idle recenter, OTS Aim framing/facing/obstruction, shoulder switching, and V/C/Q transitions with model visibility restoration. Code CI #51014113498 and the recorded user-local five gates passed. **Phase 8.5 — Integrated Regression & Acceptance is IN PROGRESS.** Existing focused regressions have been audited and two cross-system integration tests passed at `048d9a5`; CI #51262205521 is green on Ubuntu, Windows, and Mesa lavapipe. Next: user-local five-gate validation, then the integrated physical-GPU showcase matrix. See the [Phase 8.5 plan](development/PHASE-8-5-INTEGRATED-REGRESSION-DESIGN.md). Aim is a behavior within Over-the-Shoulder, not a fourth perspective. See the [Phase 8 architecture audit](development/PHASE-8-CAMERA-GAMEPLAY-AUDIT.md), [8.2 tracker](development/PHASE-8-2-THIRD-PERSON-FOLLOW-OBSTRUCTION-DESIGN.md), [8.3 tracker](development/PHASE-8-3-CAMERA-MODES-AIM.md), and [three-perspective design](development/PHASE-8-3-CAMERA-PERSPECTIVES-DESIGN.md).
+- **Phase 8:** Camera & Gameplay Framework — **COMPLETED 2026-12-23**. All eight agreed visual checks passed, including three-perspective transitions, mouse-look/WASD alignment, OTS Follow/Aim, shoulder switching, obstruction/recovery, interaction/despawn, focus loss/regain, and resize during transition. The five local validation gates passed with 525 tests passed, 0 failed, and 3 ignored. The two cross-system integration tests passed, and CI passed Ubuntu, Windows, and Mesa lavapipe. The final closure is recorded at `6fd8e6e` in [Phase Checkpoints](development/PHASE-CHECKPOINTS.md).
 
 ## Milestones
 
@@ -332,3 +332,8 @@ Documentation closure commits `bdedaa9`, `2541ad6`, and `1dd9d3c` all passed Ubu
 - Both Phase 8 camera/gameplay cross-system integration tests passed: `camera_relative_movement_follow_and_interaction_share_live_world_position` and `third_person_and_ots_aim_keep_obstruction_recovery_in_the_same_scene`.
 - User confirmed the controllable-character showcase ran as planned and all eight agreed visual checks passed: perspective switching; mouse-look/WASD/facing; OTS Follow/Aim; shoulder switching while moving; obstruction/recovery; F interaction/despawn; focus loss/regain; and window resize during camera transition.
 - No further Phase 8 feature work is required for acceptance. Phase 9 planning may proceed separately; do not infer a Phase 9 implementation scope from this closure entry.
+
+
+## Phase 9 kickoff — baseline and architecture audit (2026-12-24)
+
+Phase 9.0 is recorded in [Phase 9.0 — Baseline & Architecture Audit](development/PHASE-9-0-BASELINE-ARCHITECTURE-AUDIT.md) at commit `5b2192d`. The audit confirms that the workspace currently has no audio backend or audio runtime, no particle/VFX subsystem, and no bloom implementation. Existing foundations include a modular Rust workspace, CPU-side asset registry/cache, serializable RON scenes, runtime lifecycle orchestration, a wgpu forward renderer, HDR `Rgba16Float` scene target, `Depth32Float` depth, and ACES presentation. Kira is documented only as a planned building block and is not an adopted dependency. No source code or dependency changed during the audit. Next: resolve audio backend, scene/resource contracts, CPU particle model, GPU transparency/depth path, bloom design, and measurable budgets before implementation.
