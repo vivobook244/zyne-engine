@@ -357,3 +357,16 @@ Phase 9.0 is recorded in [Phase 9.0 — Baseline & Architecture Audit](developme
 - Run locally with `cargo run -p zyne-audio --example audio_smoke` on a machine with an available audio output. Debian/Ubuntu may require `libasound2-dev`.
 - CI success validates compilation and device-independent tests only. **Physical audible output is not yet accepted**; the user must confirm sound and lifecycle behavior on local hardware.
 - Next: user pulls the smoke example and reports the audible-output result. Then proceed to Phase 9.2 spatial listener/emitter and runtime integration.
+
+
+## Phase 9.1 final acceptance — 2026-12-24
+
+**Phase 9.1 — Audio Foundation: ACCEPTED.** The Kira 0.12.6 static-voice adapter and runtime facade passed CI #1664 on Ubuntu, Windows, and Mesa lavapipe at `f0b2c38fe72ce59d6ed2a69ec41363d1686ccf04` ([run](https://github.com/vivobook244/zyne-engine/actions/runs/51523837528)). User-local formatting, strict Clippy, workspace tests (**535 passed, 0 failed, 3 ignored**), workspace check, and diff check passed. The user also ran the physical smoke example and confirmed that the 440 Hz tone was audible; playback, pause/resume, volume adjustment, stop, voice reclamation, and cleanup completed. This supersedes earlier Phase 9.1 notes that recorded physical acceptance as pending.
+
+## Phase 9.2 kickoff — Audio Scene Integration, Spatial Playback & Asset Pipeline (2026-12-24)
+
+The starting head is `f0b2c38`, with CI #1664 green on Ubuntu, Windows, and Mesa lavapipe. Source inspection confirms that scene entities already expose persistent IDs, parent relationships, local transforms, and a composed world-transform matrix; runtime owns application update/shutdown orchestration; and assets provides a backend-neutral registry plus generic CPU cache.
+
+The design record is [Phase 9.2 — Audio Scene Integration, Spatial Playback & Asset Pipeline](development/PHASE-9-2-AUDIO-SCENE-INTEGRATION-DESIGN.md), committed at `1d7775c`. The selected ownership boundary is: serializable listener/emitter settings in `zyne-scene`; audio resource metadata and cache residency in `zyne-assets`; Kira spatial voices hidden in `zyne-audio`; and listener selection, world-transform synchronization, and entity/scene/shutdown cleanup in `zyne-runtime`. Audio initialization remains opt-in so existing non-audio applications do not require an output device.
+
+**Status: Phase 9.2 design recorded; implementation not yet started.** Next: 9.2.1 scene listener/emitter contracts and backward-compatible RON persistence tests. See the detailed design record for implementation slices and acceptance criteria.
