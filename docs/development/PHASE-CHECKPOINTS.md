@@ -989,3 +989,14 @@ The user confirmed that all remaining physical-GPU showcase tests work correctly
 - Scene documents use RON schema version 1. Assets owns CPU-side import/registry/cache; scene owns serializable ECS data; graphics owns GPU resources; runtime owns lifecycle and orchestration.
 - Audit recorded the target capability reference (2005–2013 games), candidate crate ownership, open design questions, initial scope, deferred features, and recommended Phase 9.1–9.8 sequence.
 - **Status:** 9.0 baseline audit recorded. Architecture decisions, backend selection, subsystem contracts, and implementation acceptance criteria remain open. No source code or dependency changes were made.
+
+
+## Phase 9.1 — Audio backend decision (2026-12-24)
+
+- Compared Kira, Rodio, and CPAL against ZYNE's initial Windows/Linux desktop target, 2D/3D spatial audio, mixer/playback requirements, decoder formats, platform support, license, and workspace MSRV.
+- **Selected Kira 0.12.6** as the initial game-audio backend. Its documented feature set includes spatial tracks/listeners, distance attenuation and stereo spatialization, mixer/effect routing, tweens, and static/streaming sound playback.
+- Dependency policy: exact-pin Kira, disable defaults, and explicitly enable CPAL plus MP3, OGG/Vorbis, FLAC, WAV/PCM. Defer realtime thread-priority and D-Bus features.
+- CPAL uses WASAPI on Windows and ALSA by default on Linux; Linux builds require ALSA development headers.
+- Planned boundary: new `zyne-audio` hides Kira; runtime owns lifecycle/listener selection; scene stores serializable configuration only; assets owns CPU-side audio resources. No Kira/device handles are serialized.
+- Decision record: [Phase 9.1 Audio Architecture Decision](PHASE-9-1-AUDIO-ARCHITECTURE-DECISION.md), commit `80fda6c5d8fb4c3b953d7e6ba0de2621cc121c8f`.
+- **Status: backend decision RECORDED.** The dependency, `zyne-audio` crate, Cargo.lock update, Ubuntu ALSA build prerequisite, and Windows/Linux CI validation remain pending. This does not claim that audio playback is implemented.
