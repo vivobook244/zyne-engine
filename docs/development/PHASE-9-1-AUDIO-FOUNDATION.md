@@ -1,6 +1,6 @@
 # Phase 9.1 — Audio Foundation Contracts and Kira Adapter
 
-**Status:** Kira desktop backend and static-voice API implemented; cross-platform CI passed; physical-device acceptance pending.  
+**Status:** ACCEPTED — Kira desktop backend, static-voice API, cross-platform CI, local automated validation, and audible physical-device smoke test passed.  
 **Date:** 2026-12-24  
 **Branch:** `main`
 
@@ -38,9 +38,9 @@ This is the first desktop playback slice, not the complete audio system. The fol
 - Listener/emitter spatial playback and runtime transform/lifecycle synchronization.
 - Audio asset import/cache and scene persistence.
 - Audio mixer groups, crossfades, and advanced effect routing.
-- Integrated audio/VFX showcase and physical-device acceptance.
+- Integrated audio/VFX showcase (Phase 9.7).
 
-No real audio output is claimed until the user validates playback on a machine with an output device.
+Physical-device acceptance is now confirmed by the user: the 440 Hz tone was audible, and the smoke example completed playback, pause/resume, volume, stop, voice reclamation, and cleanup.
 
 ## Platform build prerequisite
 
@@ -66,4 +66,13 @@ A successful process exit alone is not sufficient for physical acceptance: confi
 
 ## Next step
 
-Complete the physical-device smoke test on the user's local machine. After the audible playback and lifecycle checks are confirmed, proceed to Phase 9.2 listener/emitter spatial playback and runtime integration.
+Phase 9.1 is ACCEPTED. Continue with [Phase 9.2 — Audio Scene Integration, Spatial Playback & Asset Pipeline](PHASE-9-2-AUDIO-SCENE-INTEGRATION-DESIGN.md).
+
+
+## Final acceptance — 2026-12-24
+
+- **Phase 9.1 ACCEPTED.** The latest code head `f0b2c38fe72ce59d6ed2a69ec41363d1686ccf04` passed CI #1664 on Ubuntu, Windows, and Mesa lavapipe ([run](https://github.com/vivobook244/zyne-engine/actions/runs/51523837528)).
+- User-local validation passed `cargo fmt --all -- --check`, strict locked workspace Clippy, `cargo test --locked --workspace` (**535 passed, 0 failed, 3 ignored**), `cargo check --locked --workspace`, and `git diff --check`.
+- The user ran `cargo run -p zyne-audio --example audio_smoke` successfully and explicitly confirmed hearing the generated 440 Hz tone. The example also completed pause, resume, volume adjustment, stop, finished-voice reclamation (0 active voices), and temporary-file cleanup.
+- The physical test confirms audible output on the user's local device. CI remains device-independent and is not represented as physical playback evidence.
+- **Next:** Phase 9.2 scene listener/emitter integration, spatial playback, and audio asset resolution.
