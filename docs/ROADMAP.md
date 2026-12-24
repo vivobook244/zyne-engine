@@ -3,7 +3,7 @@
 **Last reconciled:** 2026-12-24  
 **Repository:** `vivobook244/zyne-engine`  
 **Active branch:** `main`  
-**Documentation update:** Phase 8 was closed and accepted on 2026-12-23; the final acceptance is recorded at `6fd8e6e`. Phase 9.0 baseline audit was recorded at `5b2192d`. Phase 9.1 selected Kira 0.12.6, introduced backend-independent `zyne-audio` contracts, and implemented the initial static-voice desktop adapter; CI and physical-device acceptance remain pending.
+**Documentation update:** Phase 8 was closed and accepted on 2026-12-23; the final acceptance is recorded at `6fd8e6e`. Phase 9.0 baseline audit was recorded at `5b2192d`. Phase 9.1 selected Kira 0.12.6, introduced backend-independent `zyne-audio` contracts, and implemented the initial static-voice desktop adapter; CI #1658 passed on Ubuntu, Windows, and Mesa. A self-contained physical-device smoke example is available; local audible-output acceptance remains pending.
 
 This is the master roadmap and status index for Phases 0–11. Whenever a phase or subphase is passed, record the transition in its tracker or the latest active-work Markdown file, including date, commit, validation evidence, and remaining limitations. The consolidated historical index is [docs/development/PHASE-CHECKPOINTS.md](development/PHASE-CHECKPOINTS.md); update it alongside the detailed tracker so phase history can be traced from one place.
 
@@ -38,7 +38,7 @@ The initial architecture audit and first collision/trigger slice are recorded in
 | 6 | Physics & Collision | **COMPLETED — 2026-12-02** | [Phase 6 tracker](development/PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](development/PHASE-6-COLLISION-HARDENING-AUDIT.md); CI #826 and user-reported Kali validation/showcase acceptance |
 | 7 | Character & Animation | **COMPLETED — 2026-12-14** | [Phase 7 architecture audit](development/PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](development/PHASE-7-2-SKELETAL-ASSET-IMPORT.md); [Phase 7.3 tracker](development/PHASE-7-3-ANIMATION-RUNTIME.md); [Phase 7.4 tracker](development/PHASE-7-4-GPU-SKELETAL-SKINNING.md); [Phase 7.5 tracker](development/PHASE-7-5-CHARACTER-ANIMATION-STATE-MACHINE.md); [Phase 7.6 tracker](development/PHASE-7-6-CONTROLLABLE-CHARACTER-SHOWCASE.md); [Phase 7.7 tracker](development/PHASE-7-7-CONTROLLABLE-CHARACTER-POLISH.md) | 7.1–7.7 accepted. Final 7.7.5 head `d768bc7`; CI #1326 green on Ubuntu, Windows, and Mesa. User-local gates passed (462 passed, 0 failed, 3 ignored), and four physical-GPU camera/movement scenarios passed. |
 | 8 | Camera & Gameplay Framework | **COMPLETED — 2026-12-23** | [Phase 8.5 integrated regression](development/PHASE-8-5-INTEGRATED-REGRESSION-DESIGN.md); final acceptance and all eight user-confirmed visual checks recorded in [Phase Checkpoints](development/PHASE-CHECKPOINTS.md) at `6fd8e6e` |
-| 9 | Audio & Visual Effects | **IN PROGRESS — Kira static-voice adapter implemented; acceptance pending** | [Phase 9.0 audit](development/PHASE-9-0-BASELINE-ARCHITECTURE-AUDIT.md); [Phase 9.1 audio architecture decision](development/PHASE-9-1-AUDIO-ARCHITECTURE-DECISION.md); [Phase 9.1 audio foundation](development/PHASE-9-1-AUDIO-FOUNDATION.md) |
+| 9 | Audio & Visual Effects | **IN PROGRESS — Kira static-voice adapter implemented; CI green; physical-device acceptance pending** | [Phase 9.0 audit](development/PHASE-9-0-BASELINE-ARCHITECTURE-AUDIT.md); [Phase 9.1 audio architecture decision](development/PHASE-9-1-AUDIO-ARCHITECTURE-DECISION.md); [Phase 9.1 audio foundation](development/PHASE-9-1-AUDIO-FOUNDATION.md) |
 | 10 | ZYNE Studio | PLANNED | Not started |
 | 11 | Build, Optimization & Release | PLANNED | Not started |
 
@@ -348,3 +348,12 @@ Phase 9.0 is recorded in [Phase 9.0 — Baseline & Architecture Audit](developme
 - Planned ownership: `zyne-audio` encapsulates Kira; runtime owns lifecycle and listener selection; scene stores serializable configuration only; assets owns CPU-side audio resources. No backend handles enter scene documents.
 - Decision record: [Phase 9.1 Audio Architecture Decision](development/PHASE-9-1-AUDIO-ARCHITECTURE-DECISION.md), commit `80fda6c`.
 - **Status: backend decision RECORDED; Phase 9.1 foundation implementation and Windows/Linux validation remain pending.** Next: add the Kira dependency, `zyne-audio` adapter crate, lockfile update, and Linux CI build prerequisite.
+
+
+## Phase 9.1 — Cross-platform CI and physical-device smoke example (2026-12-24)
+
+- Kira 0.12.6 static-voice backend and public runtime facade passed CI #1658 on Ubuntu, Windows, and Mesa lavapipe. Ubuntu and Windows each reported **535 passed, 0 failed, 3 ignored** at the CI validation head.
+- Added `crates/zyne-audio/examples/audio_smoke.rs`. It generates a temporary 440 Hz PCM WAV, initializes the default output device, exercises playback, pause/resume, master/per-voice gain, stop, finished-voice reclamation, and removes the temporary file.
+- Run locally with `cargo run -p zyne-audio --example audio_smoke` on a machine with an available audio output. Debian/Ubuntu may require `libasound2-dev`.
+- CI success validates compilation and device-independent tests only. **Physical audible output is not yet accepted**; the user must confirm sound and lifecycle behavior on local hardware.
+- Next: user pulls the smoke example and reports the audible-output result. Then proceed to Phase 9.2 spatial listener/emitter and runtime integration.
