@@ -23,6 +23,7 @@ repository = "https://github.com/vivobook244/zyne-engine"
 [workspace.dependencies]
 bevy_ecs = { version = "=0.16.1", default-features = false, features = ["std"] }
 gltf = { version = "=1.4.1", default-features = false, features = ["import", "utils", "names"] }
+glam = "=0.34.4"
 image = { version = "=0.25.9", default-features = false }
 kira = { version = "=0.12.6", default-features = false, features = ["cpal", "mp3", "ogg", "vorbis", "flac", "wav", "pcm"] }
 ron = "=0.12.2"
