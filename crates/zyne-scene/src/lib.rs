@@ -693,15 +693,10 @@ mod tests {
     fn scene_document_rejects_invalid_audio_emitter_settings() {
         let mut scene = SceneDocument::new("Invalid Audio").unwrap();
         let mut entity = SceneEntityDocument::new("Emitter", Transform3d::identity()).unwrap();
-        entity.audio_emitter = Some(AudioEmitter {
-            clip: ResourceId::new(),
-            enabled: true,
-            gain: f32::NAN,
-            looping: false,
-            spatial_mode: AudioSpatialMode::ThreeDimensional,
-            reference_distance: 1.0,
-            max_distance: 10.0,
-        });
+        entity.audio_emitter = Some(AudioEmitter::new_unchecked_for_test(
+            ResourceId::new(),
+            f32::NAN,
+        ));
         scene.add_entity(entity).unwrap();
 
         assert!(matches!(
