@@ -93,8 +93,7 @@ impl AudioEngine {
                 listener_capacity: 1,
                 ..Capacities::default()
             },
-            main_track_builder: MainTrackBuilder::new()
-                .sound_capacity(config.max_active_voices()),
+            main_track_builder: MainTrackBuilder::new().sound_capacity(config.max_active_voices()),
             ..AudioManagerSettings::default()
         };
         let mut manager = AudioManager::<DefaultBackend>::new(settings)
@@ -234,7 +233,10 @@ impl AudioEngine {
         id: AudioVoiceId,
         position: AudioPosition3,
     ) -> Result<(), AudioError> {
-        let voice = self.voices.get_mut(&id).ok_or(AudioError::UnknownVoice(id))?;
+        let voice = self
+            .voices
+            .get_mut(&id)
+            .ok_or(AudioError::UnknownVoice(id))?;
         match voice {
             AudioVoice::TwoDimensional(_) => Err(AudioError::VoiceNotSpatial(id)),
             AudioVoice::ThreeDimensional { track, .. } => {
