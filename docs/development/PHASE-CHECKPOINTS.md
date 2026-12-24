@@ -1050,3 +1050,10 @@ The user confirmed that all remaining physical-GPU showcase tests work correctly
 - Added unit coverage for component RON round-trip, legacy entity RON compatibility, invalid emitter rejection, ECS component access/removal, and complete scene-world RON round-trip.
 - **Code status:** implementation committed on `main`; formatting, Clippy, workspace tests/check, and CI are not yet verified for this head. Do not mark 9.2.1 accepted until those gates pass.
 - **Next:** validate this code head, fix any failures, then proceed to 9.2.2 spatial playback API.
+
+
+### 9.2.1 validation correction — 2026-12-24
+
+- CI #1672 and #1677 first exposed rustfmt-only differences; formatting corrections were pushed. CI #1679 then exposed missing imports in the scene unit-test module; the imports were corrected in `11ac6c6`.
+- Latest source head: `11ac6c6340d34357d72c8a40a053fdc743369337`. CI #1681 is running against this corrected source head.
+- **Current status remains IMPLEMENTED / VALIDATION PENDING.** The earlier failures were formatting and test-module import issues; do not accept 9.2.1 until CI, user-local five-gate validation, and the relevant regression tests pass.
