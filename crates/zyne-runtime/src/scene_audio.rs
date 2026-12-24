@@ -2,11 +2,10 @@
 
 use std::collections::HashMap;
 
-use glam::{Mat4, Vec3, Vec4};
+use glam::{Mat4, Vec4};
 use zyne_assets::{AssetCache, AssetRegistry, ResourceKind};
 use zyne_audio::{AudioClip, AudioEngine, AudioError, AudioListenerPose, AudioPosition3, AudioSpatialSettings, AudioVoiceId};
-use zyne_core::ResourceId;
-use zyne_scene::{AudioEmitter, AudioListener, AudioSpatialMode, Scene, SceneEntityId, SceneId};
+use zyne_scene::{AudioEmitter, AudioSpatialMode, Scene, SceneEntityId, SceneId};
 
 /// Error raised while synchronizing scene audio with the active output device.
 #[derive(Debug)]
