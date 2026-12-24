@@ -132,12 +132,11 @@ impl VfxSystem {
         let instance = self
             .find_instance_mut(id)
             .ok_or(VfxSystemError::UnknownInstance { id })?;
-        let emitter = instance
-            .emitters
-            .get_mut(emitter_index)
-            .ok_or(VfxSystemError::EmitterIndexOutOfBounds {
+        let emitter = instance.emitters.get_mut(emitter_index).ok_or(
+            VfxSystemError::EmitterIndexOutOfBounds {
                 index: emitter_index,
-            })?;
+            },
+        )?;
         emitter.origin = origin;
         Ok(())
     }
@@ -152,8 +151,14 @@ impl VfxSystem {
         emitter_index: usize,
         count: u64,
     ) -> Result<(), VfxSystemError> {
-        let instance = self.find_instance_mut(id).ok_or(VfxSystemError::UnknownInstance { id })?;
-        let emitter = instance.emitters.get_mut(emitter_index).ok_or(VfxSystemError::EmitterIndexOutOfBounds { index: emitter_index })?;
+        let instance = self
+            .find_instance_mut(id)
+            .ok_or(VfxSystemError::UnknownInstance { id })?;
+        let emitter = instance.emitters.get_mut(emitter_index).ok_or(
+            VfxSystemError::EmitterIndexOutOfBounds {
+                index: emitter_index,
+            },
+        )?;
         emitter.pending_burst_count = emitter
             .pending_burst_count
             .checked_add(count)
@@ -217,9 +222,7 @@ impl VfxSystem {
     }
 
     fn find_instance_mut(&mut self, id: VfxInstanceId) -> Option<&mut EffectInstance> {
-        self.instances
-            .iter_mut()
-            .find(|instance| instance.id == id)
+        self.instances.iter_mut().find(|instance| instance.id == id)
     }
 }
 
