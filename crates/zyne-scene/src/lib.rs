@@ -1,5 +1,6 @@
 //! Scene identity and serializable document contracts for ZYNE.
 
+mod audio;
 mod lighting;
 mod world;
 
@@ -10,6 +11,7 @@ use uuid::Uuid;
 use zyne_core::ResourceId;
 use zyne_math::{Aabb3, Transform3d};
 
+pub use audio::{AudioEmitter, AudioEmitterError, AudioListener, AudioSpatialMode};
 pub use lighting::{DirectionalLight, LightError, PointLight, SpotLight};
 pub use world::{Scene, SceneColliderSnapshot, SceneLoadError, SceneSaveError};
 
@@ -201,6 +203,10 @@ pub struct SceneEntityDocument {
     spot_light: Option<SpotLight>,
     #[serde(default)]
     collider: Option<Collider3d>,
+    #[serde(default)]
+    audio_emitter: Option<AudioEmitter>,
+    #[serde(default)]
+    audio_listener: Option<AudioListener>,
 }
 
 impl SceneEntityDocument {
@@ -238,6 +244,8 @@ impl SceneEntityDocument {
             point_light: None,
             spot_light: None,
             collider: None,
+            audio_emitter: None,
+            audio_listener: None,
         })
     }
 
@@ -328,6 +336,24 @@ impl SceneEntityDocument {
     /// Sets or removes the collider attached to this entity document.
     pub fn set_collider(&mut self, collider: Option<Collider3d>) {
         self.collider = collider;
+    }
+
+    /// Returns the audio emitter configuration attached to this entity.
+    #[must_use]
+    pub const fn audio_emitter(&self) -> Option<AudioEmitter> { self.audio_emitter }
+
+    /// Sets or removes the audio emitter configuration.
+    pub fn set_audio_emitter(&mut self, emitter: Option<AudioEmitter>) {
+        self.audio_emitter = emitter;
+    }
+
+    /// Returns the audio listener marker attached to this entity.
+    #[must_use]
+    pub const fn audio_listener(&self) -> Option<AudioListener> { self.audio_listener }
+
+    /// Sets or removes the audio listener marker.
+    pub fn set_audio_listener(&mut self, listener: Option<AudioListener>) {
+        self.audio_listener = listener;
     }
 
     /// Adds a persistent asset reference while rejecting duplicates.
@@ -458,6 +484,9 @@ impl SceneDocument {
             if !ids.insert(entity.id) {
                 return Err(SceneError::DuplicateEntityId { id: entity.id });
             }
+            if entity.audio_emitter.is_some_and(|emitter| !emitter.is_valid()) {
+                return Err(SceneError::InvalidAudioEmitter { entity_id: entity.id });
+            }
             parents.insert(entity.id, entity.parent);
             let mut resource_ids = HashSet::with_capacity(entity.asset_references.len());
             for resource_id in &entity.asset_references {
@@ -514,6 +543,9 @@ pub enum SceneError {
         entity_id: SceneEntityId,
         resource_id: ResourceId,
     },
+    InvalidAudioEmitter {
+        entity_id: SceneEntityId,
+    },
     UnsupportedSchemaVersion {
         found: u32,
         expected: u32,
@@ -550,6 +582,9 @@ impl std::fmt::Display for SceneError {
                 formatter,
                 "scene entity {entity_id:?} contains duplicate asset reference {resource_id}"
             ),
+            Self::InvalidAudioEmitter { entity_id } => {
+                write!(formatter, "scene entity {entity_id:?} has invalid audio emitter settings")
+            }
             Self::UnsupportedSchemaVersion { found, expected } => write!(
                 formatter,
                 "unsupported scene schema version {found}; expected {expected}"
@@ -594,6 +629,71 @@ mod tests {
         assert_eq!(scene.entities().len(), 2);
         assert_ne!(scene.entities()[0].id(), scene.entities()[1].id());
         assert_eq!(scene.validate(), Ok(()));
+    }
+
+    #[test]
+    fn audio_components_round_trip_through_ron() {
+        let mut entity = SceneEntityDocument::new("Audio Entity", Transform3d::identity()).unwrap();
+        let emitter = AudioEmitter::with_settings(
+            ResourceId::new(),
+            true,
+            0.65,
+            true,
+            AudioSpatialMode::ThreeDimensional,
+            2.0,
+            80.0,
+        ).unwrap();
+        let listener = AudioListener::new(10);
+        entity.set_audio_emitter(Some(emitter));
+        entity.set_audio_listener(Some(listener));
+
+        let encoded = ron::ser::to_string(&entity).unwrap();
+        let decoded: SceneEntityDocument = ron::de::from_str(&encoded).unwrap();
+
+        assert_eq!(decoded.audio_emitter(), Some(emitter));
+        assert_eq!(decoded.audio_listener(), Some(listener));
+    }
+
+    #[test]
+    fn legacy_scene_entity_ron_without_audio_fields_remains_loadable() {
+        #[derive(Serialize)]
+        struct LegacyEntity {
+            id: SceneEntityId,
+            name: String,
+            transform: Transform3d,
+        }
+
+        let legacy = LegacyEntity {
+            id: SceneEntityId::from_uuid(Uuid::from_u128(7)),
+            name: "Legacy Entity".to_owned(),
+            transform: Transform3d::identity(),
+        };
+        let encoded = ron::ser::to_string(&legacy).unwrap();
+        let decoded: SceneEntityDocument = ron::de::from_str(&encoded).unwrap();
+
+        assert_eq!(decoded.audio_emitter(), None);
+        assert_eq!(decoded.audio_listener(), None);
+    }
+
+    #[test]
+    fn scene_document_rejects_invalid_audio_emitter_settings() {
+        let mut scene = SceneDocument::new("Invalid Audio").unwrap();
+        let mut entity = SceneEntityDocument::new("Emitter", Transform3d::identity()).unwrap();
+        entity.audio_emitter = Some(AudioEmitter {
+            clip: ResourceId::new(),
+            enabled: true,
+            gain: f32::NAN,
+            looping: false,
+            spatial_mode: AudioSpatialMode::ThreeDimensional,
+            reference_distance: 1.0,
+            max_distance: 10.0,
+        });
+        scene.add_entity(entity).unwrap();
+
+        assert!(matches!(
+            scene.validate(),
+            Err(SceneError::InvalidAudioEmitter { .. })
+        ));
     }
 
     #[test]
