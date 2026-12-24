@@ -32,4 +32,4 @@ CI verifies formatting, strict Clippy, workspace tests/check, the headless audio
 
 ## Status
 
-Implementation is on `main`. CI #1724 passed on Ubuntu, Windows, and Mesa lavapipe. User-local validation is pending; this increment must not be marked accepted until the user confirms the five local validation gates.
+**Status: ACCEPTED — 2026-12-25.** CI #1724 passed on Ubuntu, Windows, and Mesa lavapipe. The user confirmed all five local validation gates passed on Kali Linux: formatting, strict locked workspace Clippy, locked workspace tests (**535 passed, 0 failed, 3 ignored**), locked workspace check, and `git diff --check`. The two workspace metadata warnings (`authors` and `repository`) are non-fatal. Physical 3D spatial playback and acoustic quality remain deferred to the integrated audio/VFX showcase.
