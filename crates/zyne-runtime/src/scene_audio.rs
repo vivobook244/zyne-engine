@@ -206,8 +206,7 @@ impl SceneAudioSynchronizer {
         };
         let revision = clip_cache.revision(resource_id).unwrap_or(0);
         let needs_restart = self.voices.get(&entity_id).is_none_or(|state| {
-            playback_config_changed(state.emitter, emitter)
-                || state.asset_revision != revision
+            playback_config_changed(state.emitter, emitter) || state.asset_revision != revision
         });
 
         if needs_restart {
@@ -283,10 +282,8 @@ fn start_voice(
         AudioSpatialMode::TwoDimensional if emitter.looping() => audio.play_looping(clip)?,
         AudioSpatialMode::TwoDimensional => audio.play(clip)?,
         AudioSpatialMode::ThreeDimensional => {
-            let spatial = AudioSpatialSettings::new(
-                emitter.reference_distance(),
-                emitter.max_distance(),
-            )?;
+            let spatial =
+                AudioSpatialSettings::new(emitter.reference_distance(), emitter.max_distance())?;
             if emitter.looping() {
                 audio.play_spatial_looping(clip, position, spatial)?
             } else {
