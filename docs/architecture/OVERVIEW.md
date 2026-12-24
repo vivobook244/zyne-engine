@@ -16,14 +16,14 @@ zyne-runtime -> zyne-audio
                               -> zyne-math
              -> zyne-scene
 
-zyne-audio has no workspace-crate dependencies; its backend adapter is planned to depend on Kira.
+zyne-audio -> Kira 0.12.6 (CPAL desktop output and Symphonia decoding).
 zyne-scene -> zyne-math
 zyne-assets -> zyne-core
 zyne-math has no workspace-crate dependencies.
 zyne-core has no workspace-crate dependencies.
 ~~~
 
-This is the graph currently declared by the crate manifests. Cargo metadata and workspace compilation validate that it resolves without a dependency cycle. The Phase 9.1 decision selects Kira 0.12.6 behind a planned `zyne-audio` crate; that crate and edge are not yet present in the manifest graph. The intended direction is `zyne-runtime -> zyne-audio -> Kira/CPAL`, with no reverse dependency from audio into runtime, scene, or graphics. Preserve the direction rules below.
+This is the graph declared by the crate manifests. Cargo metadata and workspace compilation validate that it resolves without a dependency cycle. Phase 9.1 now implements the initial Kira 0.12.6 adapter behind `zyne-audio`; the intended direction is `zyne-runtime -> zyne-audio -> Kira/CPAL`, with no reverse dependency from audio into runtime, scene, or graphics. Preserve the direction rules below.
 
 ## Crate ownership
 

@@ -4,6 +4,10 @@
 //! Concrete device and playback integration belongs here as a backend adapter;
 //! the runtime coordinates lifecycle and scene synchronization.
 
+mod backend;
+
+pub use backend::{AudioClip, AudioEngine};
+
 use std::fmt;
 
 /// Configuration shared by audio backends.
@@ -156,6 +160,10 @@ pub enum AudioError {
     Playback(String),
     /// The configured simultaneous voice budget has been reached.
     VoiceLimitReached,
+    /// A requested voice identifier is not owned by this audio engine.
+    UnknownVoice(AudioVoiceId),
+    /// The audio engine exhausted its non-zero voice identifier range.
+    VoiceIdExhausted,
 }
 
 impl fmt::Display for AudioError {
@@ -173,6 +181,8 @@ impl fmt::Display for AudioError {
             Self::AssetLoad(message) => write!(formatter, "audio asset load failed: {message}"),
             Self::Playback(message) => write!(formatter, "audio playback failed: {message}"),
             Self::VoiceLimitReached => formatter.write_str("audio voice limit reached"),
+            Self::UnknownVoice(id) => write!(formatter, "unknown audio voice: {}", id.get()),
+            Self::VoiceIdExhausted => formatter.write_str("audio voice identifier space exhausted"),
         }
     }
 }

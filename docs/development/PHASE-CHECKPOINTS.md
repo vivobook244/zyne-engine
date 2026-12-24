@@ -1000,3 +1000,15 @@ The user confirmed that all remaining physical-GPU showcase tests work correctly
 - Planned boundary: new `zyne-audio` hides Kira; runtime owns lifecycle/listener selection; scene stores serializable configuration only; assets owns CPU-side audio resources. No Kira/device handles are serialized.
 - Decision record: [Phase 9.1 Audio Architecture Decision](PHASE-9-1-AUDIO-ARCHITECTURE-DECISION.md), commit `80fda6c5d8fb4c3b953d7e6ba0de2621cc121c8f`.
 - **Status: backend decision RECORDED.** The dependency, `zyne-audio` crate, Cargo.lock update, Ubuntu ALSA build prerequisite, and Windows/Linux CI validation remain pending. This does not claim that audio playback is implemented.
+
+
+## Phase 9.1 — Kira desktop backend foundation (2026-12-24)
+
+- Implemented the initial Kira 0.12.6 adapter in `zyne-audio`; the adapter owns the Kira manager, output device, static sound handles, and voice bookkeeping.
+- Added explicit device initialization and stable ZYNE error mapping, decoded static clips, configured voice limits, ZYNE-owned voice IDs, per-voice/master gain, pause/resume/stop, playback-state mapping, and finished-voice reclamation.
+- Kira remains hidden behind `zyne-audio`; the public runtime facade exposes only ZYNE-owned types.
+- Added the Linux ALSA development package to the Ubuntu CI path. The initial lockfile resolution is performed by the push workflow so Cargo's generated dependency graph can be committed rather than hand-edited.
+- Device-independent tests cover gain validation/conversion and all Kira playback-state mappings. No physical audio device is opened by unit tests.
+- **Not included:** streaming music, spatial listener/emitter integration, scene persistence, asset pipeline integration, advanced mixer routing, or an integrated showcase.
+- **Status:** implementation committed; automated CI pending. Physical output, pause/resume/stop, volume, and shutdown still require user-local device validation.
+- **Next:** resolve/commit the Kira lockfile, pass Ubuntu/Windows CI, then perform the local audio-device smoke test before starting Phase 9.2.
