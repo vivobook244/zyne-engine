@@ -94,8 +94,7 @@ impl AudioEngine {
                 ..Capacities::default()
             },
             main_track_builder: MainTrackBuilder::new()
-                .sound_capacity(config.max_active_voices())
-                .sub_track_capacity(config.max_active_voices()),
+                .sound_capacity(config.max_active_voices()),
             ..AudioManagerSettings::default()
         };
         let mut manager = AudioManager::<DefaultBackend>::new(settings)
