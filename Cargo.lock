@@ -3624,6 +3624,7 @@ dependencies = [
 name = "zyne-runtime"
 version = "0.1.0"
 dependencies = [
+ "glam",
  "tracing",
  "tracing-subscriber",
  "zyne-assets",
