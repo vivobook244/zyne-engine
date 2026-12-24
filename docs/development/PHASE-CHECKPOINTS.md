@@ -1048,12 +1048,15 @@ The user confirmed that all remaining physical-GPU showcase tests work correctly
 - `SceneEntityDocument` stores optional audio components with Serde defaults, preserving compatibility with older RON documents that omit those fields.
 - `Scene` exposes set/get/remove accessors backed by ECS components; scene-to-document and document-to-scene paths preserve both audio components.
 - Added unit coverage for component RON round-trip, legacy entity RON compatibility, invalid emitter rejection, ECS component access/removal, and complete scene-world RON round-trip.
-- **Code status:** implementation committed on `main`; formatting, Clippy, workspace tests/check, and CI are not yet verified for this head. Do not mark 9.2.1 accepted until those gates pass.
-- **Next:** validate this code head, fix any failures, then proceed to 9.2.2 spatial playback API.
+- **Code status:** implementation committed on `main`; latest formatting correction is `e52b63424123c9b14a40edb33389d68f9dd93dd4`.
+- CI #1685: **SUCCESS** on Ubuntu, Windows, and Mesa lavapipe ([run](https://github.com/vivobook244/zyne-engine/actions/runs/51543349136)).
+- CI validates the source head; user-local five-gate validation remains pending. Do not mark 9.2.1 accepted until the user confirms local validation.
+- **Next:** user pulls `main` and runs formatting, strict Clippy, workspace tests, workspace check, and diff check. After acceptance, proceed to 9.2.2 spatial playback API.
 
 
 ### 9.2.1 validation correction — 2026-12-24
 
-- CI #1672 and #1677 first exposed rustfmt-only differences; formatting corrections were pushed. CI #1679 then exposed missing imports in the scene unit-test module; the imports were corrected in `11ac6c6`.
-- Latest source head: `11ac6c6340d34357d72c8a40a053fdc743369337`. CI #1681 is running against this corrected source head.
-- **Current status remains IMPLEMENTED / VALIDATION PENDING.** The earlier failures were formatting and test-module import issues; do not accept 9.2.1 until CI, user-local five-gate validation, and the relevant regression tests pass.
+- CI #1672, #1677, #1679, and #1684 exposed rustfmt differences and test-fixture/import issues; fixes were applied incrementally.
+- Latest implementation head: `e52b63424123c9b14a40edb33389d68f9dd93dd4`.
+- CI #1685 is **SUCCESS** on Ubuntu, Windows, and Mesa lavapipe.
+- **Current status: IMPLEMENTED / CI GREEN / USER LOCAL VALIDATION PENDING.** The user-local validation gate remains open; 9.2.1 is not yet accepted.
