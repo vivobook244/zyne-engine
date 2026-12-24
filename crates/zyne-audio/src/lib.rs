@@ -10,6 +10,8 @@ pub use backend::{AudioClip, AudioEngine};
 
 use std::fmt;
 
+const MAX_ACTIVE_AUDIO_VOICES: usize = 4096;
+
 /// Configuration shared by audio backends.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AudioEngineConfig {
@@ -26,16 +28,16 @@ impl AudioEngineConfig {
     /// # Errors
     ///
     /// Returns an error when the volume is non-finite or outside its supported
-    /// range, or when the voice capacity is zero.
+    /// range, or when the voice capacity is outside 1 to 4096.
     pub fn new(master_volume: f32, max_active_voices: usize) -> Result<Self, AudioError> {
         if !master_volume.is_finite() || !(0.0..=1.0).contains(&master_volume) {
             return Err(AudioError::InvalidConfiguration(
                 "master volume must be finite and between 0.0 and 1.0",
             ));
         }
-        if max_active_voices == 0 {
+        if max_active_voices == 0 || max_active_voices > MAX_ACTIVE_AUDIO_VOICES {
             return Err(AudioError::InvalidConfiguration(
-                "maximum active voices must be greater than zero",
+                "maximum active voices must be between 1 and 4096",
             ));
         }
 
@@ -219,6 +221,7 @@ mod tests {
         assert!(AudioEngineConfig::new(-0.1, 1).is_err());
         assert!(AudioEngineConfig::new(1.1, 1).is_err());
         assert!(AudioEngineConfig::new(1.0, 0).is_err());
+        assert!(AudioEngineConfig::new(1.0, 4097).is_err());
     }
 
     #[test]

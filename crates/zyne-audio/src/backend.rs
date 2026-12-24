@@ -4,6 +4,7 @@ use std::{collections::HashMap, path::Path};
 
 use kira::{
     AudioManager, AudioManagerSettings, Decibels, DefaultBackend, Tween,
+    track::MainTrackBuilder,
     sound::{
         PlaybackState as KiraPlaybackState,
         static_sound::{StaticSoundData, StaticSoundHandle},
@@ -56,7 +57,12 @@ impl AudioEngine {
     ///
     /// Returns a backend-unavailable error if Kira cannot initialize audio output.
     pub fn new(config: AudioEngineConfig) -> Result<Self, AudioError> {
-        let mut manager = AudioManager::<DefaultBackend>::new(AudioManagerSettings::default())
+        let settings = AudioManagerSettings {
+            main_track_builder: MainTrackBuilder::new()
+                .sound_capacity(config.max_active_voices()),
+            ..AudioManagerSettings::default()
+        };
+        let mut manager = AudioManager::<DefaultBackend>::new(settings)
             .map_err(|error| AudioError::BackendUnavailable(format!("{error:?}")))?;
         manager
             .main_track()
