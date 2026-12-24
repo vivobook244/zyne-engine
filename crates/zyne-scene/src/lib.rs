@@ -340,7 +340,9 @@ impl SceneEntityDocument {
 
     /// Returns the audio emitter configuration attached to this entity.
     #[must_use]
-    pub const fn audio_emitter(&self) -> Option<AudioEmitter> { self.audio_emitter }
+    pub const fn audio_emitter(&self) -> Option<AudioEmitter> {
+        self.audio_emitter
+    }
 
     /// Sets or removes the audio emitter configuration.
     pub fn set_audio_emitter(&mut self, emitter: Option<AudioEmitter>) {
@@ -349,7 +351,9 @@ impl SceneEntityDocument {
 
     /// Returns the audio listener marker attached to this entity.
     #[must_use]
-    pub const fn audio_listener(&self) -> Option<AudioListener> { self.audio_listener }
+    pub const fn audio_listener(&self) -> Option<AudioListener> {
+        self.audio_listener
+    }
 
     /// Sets or removes the audio listener marker.
     pub fn set_audio_listener(&mut self, listener: Option<AudioListener>) {
@@ -484,8 +488,13 @@ impl SceneDocument {
             if !ids.insert(entity.id) {
                 return Err(SceneError::DuplicateEntityId { id: entity.id });
             }
-            if entity.audio_emitter.is_some_and(|emitter| !emitter.is_valid()) {
-                return Err(SceneError::InvalidAudioEmitter { entity_id: entity.id });
+            if entity
+                .audio_emitter
+                .is_some_and(|emitter| !emitter.is_valid())
+            {
+                return Err(SceneError::InvalidAudioEmitter {
+                    entity_id: entity.id,
+                });
             }
             parents.insert(entity.id, entity.parent);
             let mut resource_ids = HashSet::with_capacity(entity.asset_references.len());
@@ -583,7 +592,10 @@ impl std::fmt::Display for SceneError {
                 "scene entity {entity_id:?} contains duplicate asset reference {resource_id}"
             ),
             Self::InvalidAudioEmitter { entity_id } => {
-                write!(formatter, "scene entity {entity_id:?} has invalid audio emitter settings")
+                write!(
+                    formatter,
+                    "scene entity {entity_id:?} has invalid audio emitter settings"
+                )
             }
             Self::UnsupportedSchemaVersion { found, expected } => write!(
                 formatter,
@@ -642,7 +654,8 @@ mod tests {
             AudioSpatialMode::ThreeDimensional,
             2.0,
             80.0,
-        ).unwrap();
+        )
+        .unwrap();
         let listener = AudioListener::new(10);
         entity.set_audio_emitter(Some(emitter));
         entity.set_audio_listener(Some(listener));
