@@ -1,6 +1,6 @@
 # Phase 9.3 — VFX Contracts & Deterministic CPU Particle Simulation
 
-**Status:** DESIGN RECORDED — implementation has not started.  
+**Status:** 9.3.2 IMPLEMENTED — awaiting CI and user-local validation.  
 **Date:** 2026-12-25  
 **Branch:** `main`  
 **Design baseline:** `9f8144ee671bf684ccf04247331ed63fa3da2c28`  
@@ -157,4 +157,4 @@ Each slice must pass formatting, strict locked Clippy, workspace tests/check, di
 
 ## 11. Next task
 
-Begin **9.3.1 — Crate scaffold and public contracts**. Implement only the validated public types, constructors, typed errors, workspace membership, and focused unit tests. Do not implement particle spawning or GPU rendering in this first slice.
+Current checkpoint: **9.3.2 — Effect/emitter ownership and lifecycle** is implemented and awaiting CI plus user-local validation. The implementation adds monotonic effect instance IDs, per-effect emitter ownership in authored order, finite origin validation and per-emitter origin updates, checked queued burst counts, effect removal, and clear-without-ID-reset behavior. Burst requests are queued only; no particle spawning or simulation step is implemented yet.\n\nAfter 9.3.2 is accepted, begin **9.3.3 — Deterministic spawning**: per-emitter seeded PRNG, rate accumulator, burst ordering, stable particle IDs, and deterministic capacity handling.
