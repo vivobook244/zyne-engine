@@ -19,10 +19,7 @@ const FREQUENCY_HZ: f64 = 440.0;
 const DURATION_SECONDS: u32 = 4;
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let path = std::env::temp_dir().join(format!(
-        "zyne-audio-smoke-{}.wav",
-        std::process::id()
-    ));
+    let path = std::env::temp_dir().join(format!("zyne-audio-smoke-{}.wav", std::process::id()));
 
     write_test_wave(&path)?;
     let playback_result = run_playback_smoke(&path);
