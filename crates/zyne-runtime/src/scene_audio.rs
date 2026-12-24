@@ -7,6 +7,51 @@ use zyne_assets::{AssetCache, AssetRegistry, ResourceKind};
 use zyne_audio::{AudioClip, AudioEngine, AudioError, AudioListenerPose, AudioPosition3, AudioSpatialSettings, AudioVoiceId};
 use zyne_scene::{AudioEmitter, AudioSpatialMode, Scene, SceneEntityId, SceneId};
 
+/// Borrowed scene and audio resources exposed to one synchronization update.
+pub struct SceneAudioData<'a> {
+    scene: &'a Scene,
+    registry: &'a AssetRegistry,
+    clip_cache: &'a AssetCache<AudioClip>,
+    audio: &'a mut AudioEngine,
+}
+
+impl<'a> SceneAudioData<'a> {
+    /// Creates a disjoint borrowed view of the resources needed for scene audio.
+    #[must_use]
+    pub fn new(
+        scene: &'a Scene,
+        registry: &'a AssetRegistry,
+        clip_cache: &'a AssetCache<AudioClip>,
+        audio: &'a mut AudioEngine,
+    ) -> Self {
+        Self { scene, registry, clip_cache, audio }
+    }
+
+    /// Synchronizes scene emitters and listeners with the supplied synchronizer.
+    pub fn update(
+        &mut self,
+        synchronizer: &mut SceneAudioSynchronizer,
+    ) -> Result<(), SceneAudioSyncError> {
+        synchronizer.update(self.scene, self.registry, self.clip_cache, self.audio)
+    }
+}
+
+/// Engine contract for applications that opt into runtime-managed scene audio.
+///
+/// The game initializes and owns the output device and decoded audio cache.
+pub trait SceneAudioEngine: crate::SceneEngine {
+    /// Returns the scene, asset registry, decoded audio cache, and audio device.
+    fn scene_audio_data(&mut self) -> SceneAudioData<'_>;
+
+    /// Synchronizes scene audio after the variable update callback.
+    fn update_scene_audio(
+        &mut self,
+        synchronizer: &mut SceneAudioSynchronizer,
+    ) -> Result<(), SceneAudioSyncError> {
+        self.scene_audio_data().update(synchronizer)
+    }
+}
+
 /// Error raised while synchronizing scene audio with the active output device.
 #[derive(Debug)]
 pub enum SceneAudioSyncError {
