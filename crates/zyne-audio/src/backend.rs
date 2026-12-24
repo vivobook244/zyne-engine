@@ -178,11 +178,33 @@ impl AudioEngine {
     /// Returns an error if the voice budget or identifier space is exhausted, or
     /// Kira rejects the playback request.
     pub fn play(&mut self, clip: &AudioClip) -> Result<AudioVoiceId, AudioError> {
+        self.play_with_looping(clip, false)
+    }
+
+    /// Starts a decoded clip as a looping, non-spatial 2D voice.
+    ///
+    /// # Errors
+    ///
+    /// Returns the same errors as `play`.
+    pub fn play_looping(&mut self, clip: &AudioClip) -> Result<AudioVoiceId, AudioError> {
+        self.play_with_looping(clip, true)
+    }
+
+    fn play_with_looping(
+        &mut self,
+        clip: &AudioClip,
+        looping: bool,
+    ) -> Result<AudioVoiceId, AudioError> {
         self.reap_finished_voices();
         let id = self.allocate_voice_id()?;
+        let data = if looping {
+            clip.data.clone().loop_region(..)
+        } else {
+            clip.data.clone()
+        };
         let handle = self
             .manager
-            .play(clip.data.clone())
+            .play(data)
             .map_err(|error| AudioError::Playback(format!("{error:?}")))?;
         self.voices.insert(id, AudioVoice::TwoDimensional(handle));
         Ok(id)
@@ -203,8 +225,38 @@ impl AudioEngine {
         position: AudioPosition3,
         spatial: AudioSpatialSettings,
     ) -> Result<AudioVoiceId, AudioError> {
+        self.play_spatial_with_looping(clip, position, spatial, false)
+    }
+
+    /// Starts a looping 3D clip with listener-relative attenuation and stereo
+    /// spatialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns the same errors as `play_spatial`.
+    pub fn play_spatial_looping(
+        &mut self,
+        clip: &AudioClip,
+        position: AudioPosition3,
+        spatial: AudioSpatialSettings,
+    ) -> Result<AudioVoiceId, AudioError> {
+        self.play_spatial_with_looping(clip, position, spatial, true)
+    }
+
+    fn play_spatial_with_looping(
+        &mut self,
+        clip: &AudioClip,
+        position: AudioPosition3,
+        spatial: AudioSpatialSettings,
+        looping: bool,
+    ) -> Result<AudioVoiceId, AudioError> {
         self.reap_finished_voices();
         let id = self.allocate_voice_id()?;
+        let data = if looping {
+            clip.data.clone().loop_region(..)
+        } else {
+            clip.data.clone()
+        };
         let mut track = self
             .manager
             .add_spatial_sub_track(
@@ -216,7 +268,7 @@ impl AudioEngine {
             )
             .map_err(|error| AudioError::Playback(format!("{error:?}")))?;
         let sound = track
-            .play(clip.data.clone())
+            .play(data)
             .map_err(|error| AudioError::Playback(format!("{error:?}")))?;
         self.voices.insert(
             id,
