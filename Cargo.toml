@@ -9,6 +9,7 @@ members = [
     "crates/zyne-scene",
     "crates/zyne-assets",
     "crates/zyne-audio",
+    "crates/zyne-vfx",
     "crates/zyne-physics",
 ]
 
