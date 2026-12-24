@@ -1108,7 +1108,7 @@ The user confirmed that all remaining physical-GPU showcase tests work correctly
 - Design contract: [Phase 9.3 VFX Contracts & CPU Particle Simulation](PHASE-9-3-VFX-CONTRACTS-CPU-PARTICLE-SIMULATION.md), recorded at `4315011`.
 - Repository audit at baseline `9f8144e` confirmed that no VFX crate or particle simulation existed. The renderer is a forward opaque scene path with HDR `Rgba16Float`, `Depth32Float`, and ACES presentation; it has no transparent particle pass or depth-sampling path. The CPU VFX subsystem must remain renderer-independent.
 - **9.3.1 implementation:** added the dependency-free `zyne-vfx` crate, workspace membership, validated `ParticleEmitterSettings` / `ParticleEmitterConfig`, ordered `VfxEffectDefinition`, typed `VfxError`, and focused unit tests for numeric validation, capacity bounds, empty effects, and stable authored order.
-- Implementation commits: `3c8dfb8` (crate scaffold), `deb5c63` (public contracts and tests), `5ce8ee6` (workspace membership), `cefd413` (strict-lint cleanup).
+- Implementation commits: `3c8dfb8` (crate scaffold), `deb5c63` (public contracts and tests), `5ce8ee6` (workspace membership), `cefd413` (strict-lint cleanup), `d9b29df` (Windows rustfmt correction).
 - **Status: IMPLEMENTED / CI PENDING / USER-LOCAL VALIDATION PENDING.** Do not mark 9.3.1 accepted until Ubuntu, Windows, and Mesa CI pass and the user confirms all five local validation gates.
 - No particle simulation, scene/ECS integration, asset pipeline, GPU rendering, transparency, bloom, or visual showcase is included in 9.3.1.
 - **Next:** complete CI and user-local validation, then proceed to 9.3.2 effect/emitter ownership and lifecycle.
