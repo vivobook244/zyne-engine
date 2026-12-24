@@ -1,0 +1,104 @@
+# Phase 9.2 — Audio Scene Integration, Spatial Playback & Asset Pipeline
+
+**Status:** DESIGN RECORDED — implementation not yet started.  
+**Date:** 2026-12-24  
+**Branch:** `main`  
+**Design baseline:** `f0b2c38fe72ce59d6ed2a69ec41363d1686ccf04`  
+**Prerequisite:** Phase 9.1 Audio Foundation accepted after CI and user-confirmed physical playback.
+
+## 1. Goal
+
+Turn the Phase 9.1 static-clip playback primitive into a scene-aware game-audio system. A game should be able to assign an audio source to an entity, position it from the entity's world transform, choose a listener deterministically, and have runtime-owned playback stop/release correctly when the entity or scene is removed.
+
+Keep the API ZYNE-owned. Kira types, device handles, spatial tracks, and voice handles must remain private to `zyne-audio`.
+
+## 2. Findings from the current source
+
+- `zyne-scene` owns persistent entity IDs, ECS entities, local transforms, parent relationships, RON documents, and deterministic entity creation order.
+- `Scene::entity_world_transform` already composes the full parent chain into a column-major matrix. Audio synchronization must use this rather than local translation so parented emitters follow their actual world position.
+- `SceneEntityDocument` uses serde defaults for optional component data; this provides a backwards-compatible path to add optional audio listener/emitter configuration without changing the current schema version, provided the new fields deserialize as absent/default for older RON documents.
+- `zyne-assets` has a typed `ResourceKind`, persistent `AssetRegistry`, and generic CPU-side `AssetCache<T>`. The generic cache can hold audio data without making the asset crate depend on Kira or the audio crate.
+- `zyne-runtime` owns the application loop and shutdown callback. Existing scene runtime integration is opt-in through traits and dedicated `Application::run_scene_*` entry points; audio must follow that pattern so non-audio applications do not initialize an audio device.
+- Phase 9.1 currently loads decoded static clips from a filesystem path. There is no scene binding, spatial voice API, audio resource kind, or runtime synchronization yet.
+
+## 3. Ownership decisions
+
+| Concern | Owner | Contract |
+|---|---|---|
+| Serializable listener/emitter settings | `zyne-scene` | Plain validated data and stable `ResourceId` references only; no backend types |
+| Audio source metadata and generic cache residency | `zyne-assets` | Add an audio resource kind; keep the generic cache backend-agnostic |
+| Spatial tracks, listener state, voices and device | `zyne-audio` | Kira adapter; expose ZYNE value types and operations only |
+| Active listener choice, transform sync, scene/entity cleanup, shutdown | `zyne-runtime` | Opt-in audio scene runtime integration |
+| Game-specific playback policy | Game engine | Decides when to trigger one-shots and gameplay sounds |
+
+No dependency cycle: `zyne-assets` and `zyne-scene` must not depend on `zyne-audio`; runtime may depend on all three.
+
+## 4. Scene data model
+
+Add optional serializable components to `SceneEntityDocument` and corresponding ECS storage/accessors:
+
+- `AudioEmitter`: audio clip `ResourceId`, enabled flag, linear gain, looping flag, spatial mode (2D or 3D), reference distance, maximum distance, and attenuation/rolloff setting supported by the selected backend.
+- `AudioListener`: enabled flag and integer priority.
+- Existing entities without either component remain unchanged and silent.
+- Validate finite gains/distances and valid ranges at construction/deserialization boundaries. Defaults must be safe and documented.
+- Listener selection: highest priority wins; ties resolve to the earliest live entity in scene creation order. If no enabled listener exists, the audio scene runs without a listener and must not panic or select an arbitrary ECS entity.
+- Scene component values reference audio assets by `ResourceId`; paths and decoded clips are not embedded in scene documents.
+
+The first implementation should keep one active listener per scene. Multiple simultaneous listeners and split-screen listener mixing are deferred.
+
+## 5. Spatial transform contract
+
+- Use `Scene::entity_world_transform` for both listener and emitter transforms, not the local transform.
+- Extract translation from the world matrix's final column.
+- Derive listener forward/up vectors from the composed world basis, normalize them, and handle degenerate basis vectors with a reported runtime diagnostic rather than passing invalid values to the backend.
+- Emitter position updates are synchronized once per variable frame after successful game update and before render submission.
+- 2D emitters bypass spatial attenuation/panning; 3D emitters use Kira spatial playback with listener-relative attenuation and stereo positioning.
+- The initial milestone does not promise Doppler shift, occlusion, reverb, or acoustic ray tracing.
+
+## 6. Runtime lifecycle and playback policy
+
+- Audio initialization is opt-in through a dedicated scene-audio application entry point. Existing `run`, `run_scene`, physics, and animation entry points must not initialize an audio device.
+- Runtime owns the audio engine and a map keyed by persistent `SceneEntityId`; the game owns intent and supplies/assigns clip references.
+- A looping emitter starts once when it becomes enabled and its clip is resident. Per-frame synchronization updates transform/gain; it must not restart the voice every frame.
+- When an emitter is disabled, removed, changes clip, or its entity is despawned, stop the associated voice and release it after backend completion.
+- One-shot playback is an explicit runtime/game request and is not implicitly retriggered by transform synchronization.
+- On scene replacement/unload, stop all scene-owned voices and clear listener/emitter bindings before the audio engine/device is dropped.
+- On application shutdown, engine shutdown callback completes before audio backend destruction, matching the existing runtime shutdown ordering.
+- Device/backend errors are returned through the established `ZyneError::Subsystem` boundary; no panic or silent fallback.
+
+## 7. Asset pipeline
+
+- Add `ResourceKind::Audio` to the asset registry without changing existing resource identities or cache behavior.
+- Reuse generic `AssetCache<T>`; do not create a second audio-specific registry.
+- The audio runtime resolves a scene's audio `ResourceId` against the registry and a typed loaded cache. Missing, wrong-kind, unloaded, or failed resources produce explicit diagnostics and do not crash scene loading.
+- Keep decoded backend data owned by `zyne-audio`; asset metadata/cache ownership remains CPU-side and backend-neutral.
+- The first asset slice may continue to use decoded static clips for SFX. Streaming long-form music is a separate follow-up because it has different lifetime and memory behavior.
+
+## 8. Implementation sequence
+
+1. **9.2.1 — Scene audio contracts:** add validated serializable listener/emitter data, ECS attach/query APIs, document round-trip and old-RON compatibility tests.
+2. **9.2.2 — Spatial backend API:** add ZYNE-owned listener/emitter values and Kira spatial voice creation/update/stop behind `zyne-audio`; add device-independent mapping/validation tests.
+3. **9.2.3 — Runtime synchronization:** add opt-in audio scene trait/entry point, deterministic listener selection, world-transform synchronization, no-restart behavior, and entity/scene/shutdown cleanup tests.
+4. **9.2.4 — Audio asset integration:** add `ResourceKind::Audio`, typed cache use, reference validation, and missing/unloaded/wrong-kind diagnostics.
+5. **9.2.5 — Integration showcase:** add a small spatial audio scene with a moving emitter and listener, then user-local physical output review.
+
+Each slice must pass formatting, strict Clippy, workspace tests/check, diff check, and cross-platform CI before the next slice. Physical-device acceptance is required for the final showcase, not for every pure contract change.
+
+## 9. Acceptance criteria
+
+- [ ] Old scene RON documents without audio data still load unchanged.
+- [ ] Listener/emitter data validates and round-trips through RON.
+- [ ] Parented emitters/listeners use world rather than local transforms.
+- [ ] Listener selection is deterministic and handles no-listener/multiple-listener cases.
+- [ ] 3D playback changes position relative to the active listener; 2D playback remains non-spatial.
+- [ ] Looping emitters do not restart on each frame.
+- [ ] Disable, clip change, entity despawn, scene unload, and application shutdown release voices.
+- [ ] Missing/unloaded/wrong-kind audio resources are reported safely.
+- [ ] Existing non-audio application entry points remain device-independent.
+- [ ] CI passes Ubuntu, Windows, and Mesa jobs; user confirms the integrated spatial showcase is audible and behaves correctly.
+
+## 10. Explicit non-goals
+
+Streaming music, Doppler, acoustic occlusion, reverb, audio middleware/editor, split-screen multi-listener mixing, dynamic audio graph authoring, and advanced audio effects are not required to complete this milestone. They may be evaluated after the initial scene integration is stable.
+
+**Next task:** implement 9.2.1 scene audio contracts and backwards-compatible RON persistence.
