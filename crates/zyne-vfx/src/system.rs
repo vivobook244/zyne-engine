@@ -245,10 +245,15 @@ fn create_particle(emitter: &mut EmitterInstance, id: u64) -> Particle {
     for (axis, component) in velocity.iter_mut().enumerate() {
         *component = sample_range(&mut emitter.rng_state, settings.initial_velocity_min[axis], settings.initial_velocity_max[axis]);
     }
-    Particle { id, position: emitter.origin, velocity, lifetime }
+    let particle = Particle { id, position: emitter.origin, velocity, lifetime };
+    debug_assert!(particle.position.iter().all(|value| value.is_finite()));
+    debug_assert!(particle.velocity.iter().all(|value| value.is_finite()));
+    debug_assert!(particle.lifetime.is_finite() && particle.lifetime > 0.0);
+    particle
 }
 fn sample_range(state: &mut u64, minimum: f32, maximum: f32) -> f32 {
-    minimum + (maximum - minimum) * next_random_unit(state)
+    let unit = f64::from(next_random_unit(state));
+    (f64::from(minimum) + (f64::from(maximum) - f64::from(minimum)) * unit) as f32
 }
 fn next_random_unit(state: &mut u64) -> f32 {
     // xorshift64*: deterministic and independent for each emitter.
