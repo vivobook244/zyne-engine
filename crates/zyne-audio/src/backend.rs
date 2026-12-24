@@ -2,16 +2,21 @@
 
 use std::{collections::HashMap, path::Path};
 
+use glam::{Quat, Vec3};
 use kira::{
-    AudioManager, AudioManagerSettings, Decibels, DefaultBackend, Tween,
+    AudioManager, AudioManagerSettings, Capacities, Decibels, DefaultBackend, Tween,
+    listener::ListenerHandle,
     sound::{
         PlaybackState as KiraPlaybackState,
         static_sound::{StaticSoundData, StaticSoundHandle},
     },
-    track::MainTrackBuilder,
+    track::{MainTrackBuilder, SpatialTrackBuilder, SpatialTrackHandle},
 };
 
-use crate::{AudioEngineConfig, AudioError, AudioPlaybackState, AudioVoiceId};
+use crate::{
+    AudioEngineConfig, AudioError, AudioListenerPose, AudioPlaybackState, AudioPosition3,
+    AudioSpatialSettings, AudioVoiceId,
+};
 
 /// A decoded, reusable audio clip suitable for short sound effects.
 #[derive(Clone)]
@@ -35,30 +40,62 @@ impl AudioClip {
     }
 }
 
-/// Owns the Kira output device, mixer, and active static sound voices.
+enum AudioVoice {
+    TwoDimensional(StaticSoundHandle),
+    ThreeDimensional {
+        sound: StaticSoundHandle,
+        track: SpatialTrackHandle,
+    },
+}
+
+impl AudioVoice {
+    fn sound(&self) -> &StaticSoundHandle {
+        match self {
+            Self::TwoDimensional(sound) | Self::ThreeDimensional { sound, .. } => sound,
+        }
+    }
+
+    fn sound_mut(&mut self) -> &mut StaticSoundHandle {
+        match self {
+            Self::TwoDimensional(sound) | Self::ThreeDimensional { sound, .. } => sound,
+        }
+    }
+}
+
+/// Owns the Kira output device, mixer, listener, and active sound voices.
 ///
 /// The backend manager and all Kira handles remain private to this crate.
 pub struct AudioEngine {
     // Handles are dropped before the manager so their command writers remain valid.
-    voices: HashMap<AudioVoiceId, StaticSoundHandle>,
+    voices: HashMap<AudioVoiceId, AudioVoice>,
+    listener: ListenerHandle,
     manager: AudioManager<DefaultBackend>,
     next_voice_id: u64,
     max_active_voices: usize,
     master_volume: f32,
+    listener_pose: AudioListenerPose,
 }
 
 impl AudioEngine {
-    /// Initializes the default desktop audio output backend.
+    /// Initializes the default desktop audio output backend and its single listener.
     ///
     /// This operation is explicit and fallible; it does not silently fall back
     /// to a fake or headless audio device.
     ///
     /// # Errors
     ///
-    /// Returns a backend-unavailable error if Kira cannot initialize audio output.
+    /// Returns a backend-unavailable error if Kira cannot initialize audio output
+    /// or allocate the listener.
     pub fn new(config: AudioEngineConfig) -> Result<Self, AudioError> {
         let settings = AudioManagerSettings {
-            main_track_builder: MainTrackBuilder::new().sound_capacity(config.max_active_voices()),
+            capacities: Capacities {
+                sub_track_capacity: config.max_active_voices(),
+                listener_capacity: 1,
+                ..Capacities::default()
+            },
+            main_track_builder: MainTrackBuilder::new()
+                .sound_capacity(config.max_active_voices())
+                .sub_track_capacity(config.max_active_voices()),
             ..AudioManagerSettings::default()
         };
         let mut manager = AudioManager::<DefaultBackend>::new(settings)
@@ -67,12 +104,19 @@ impl AudioEngine {
             .main_track()
             .set_volume(gain_to_decibels(config.master_volume()), Tween::default());
 
+        let listener_pose = AudioListenerPose::default();
+        let listener = manager
+            .add_listener(Vec3::ZERO, Quat::IDENTITY)
+            .map_err(|error| AudioError::BackendUnavailable(format!("{error:?}")))?;
+
         Ok(Self {
             voices: HashMap::new(),
+            listener,
             manager,
             next_voice_id: 1,
             max_active_voices: config.max_active_voices(),
             master_volume: config.master_volume(),
+            listener_pose,
         })
     }
 
@@ -109,7 +153,25 @@ impl AudioEngine {
         Ok(())
     }
 
-    /// Starts a decoded clip and returns its engine-owned voice identifier.
+    /// Updates the world position and orientation of the engine's single listener.
+    pub fn set_listener_pose(&mut self, pose: AudioListenerPose) {
+        self.listener.set_position(
+            Vec3::from_array(pose.position().to_array()),
+            Tween::default(),
+        );
+        let [x, y, z, w] = pose.orientation_xyzw();
+        self.listener
+            .set_orientation(Quat::from_xyzw(x, y, z, w), Tween::default());
+        self.listener_pose = pose;
+    }
+
+    /// Returns the most recently assigned listener pose.
+    #[must_use]
+    pub const fn listener_pose(&self) -> AudioListenerPose {
+        self.listener_pose
+    }
+
+    /// Starts a decoded clip as a non-spatial 2D voice.
     ///
     /// Finished voices are reclaimed before checking the configured voice budget.
     ///
@@ -119,19 +181,68 @@ impl AudioEngine {
     /// Kira rejects the playback request.
     pub fn play(&mut self, clip: &AudioClip) -> Result<AudioVoiceId, AudioError> {
         self.reap_finished_voices();
-        if self.voices.len() >= self.max_active_voices {
-            return Err(AudioError::VoiceLimitReached);
-        }
-
-        let id = AudioVoiceId::new(self.next_voice_id).ok_or(AudioError::VoiceIdExhausted)?;
-        self.next_voice_id = self.next_voice_id.checked_add(1).unwrap_or(0);
-
+        let id = self.allocate_voice_id()?;
         let handle = self
             .manager
             .play(clip.data.clone())
             .map_err(|error| AudioError::Playback(format!("{error:?}")))?;
-        self.voices.insert(id, handle);
+        self.voices.insert(id, AudioVoice::TwoDimensional(handle));
         Ok(id)
+    }
+
+    /// Starts a decoded clip at a world position with listener-relative attenuation
+    /// and stereo spatialization.
+    ///
+    /// The returned voice can be moved with set_spatial_voice_position.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the voice budget or identifier space is exhausted, or
+    /// Kira rejects track/voice creation.
+    pub fn play_spatial(
+        &mut self,
+        clip: &AudioClip,
+        position: AudioPosition3,
+        spatial: AudioSpatialSettings,
+    ) -> Result<AudioVoiceId, AudioError> {
+        self.reap_finished_voices();
+        let id = self.allocate_voice_id()?;
+        let track = self
+            .manager
+            .add_spatial_sub_track(
+                &self.listener,
+                Vec3::from_array(position.to_array()),
+                SpatialTrackBuilder::new()
+                    .distances((spatial.reference_distance(), spatial.max_distance()))
+                    .sound_capacity(1),
+            )
+            .map_err(|error| AudioError::Playback(format!("{error:?}")))?;
+        let sound = track
+            .play(clip.data.clone())
+            .map_err(|error| AudioError::Playback(format!("{error:?}")))?;
+        self.voices
+            .insert(id, AudioVoice::ThreeDimensional { sound, track });
+        Ok(id)
+    }
+
+    /// Moves an active 3D voice to a new world position.
+    ///
+    /// # Errors
+    ///
+    /// Returns UnknownVoice for an inactive ID or VoiceNotSpatial for a 2D voice.
+    pub fn set_spatial_voice_position(
+        &mut self,
+        id: AudioVoiceId,
+        position: AudioPosition3,
+    ) -> Result<(), AudioError> {
+        let voice = self.voices.get_mut(&id).ok_or(AudioError::UnknownVoice(id))?;
+        match voice {
+            AudioVoice::TwoDimensional(_) => Err(AudioError::VoiceNotSpatial(id)),
+            AudioVoice::ThreeDimensional { track, .. } => {
+                track.set_position(Vec3::from_array(position.to_array()), Tween::default());
+                Ok(())
+            }
+        }
     }
 
     /// Returns the current state of a voice, or None when it is unknown.
@@ -139,7 +250,7 @@ impl AudioEngine {
     pub fn voice_state(&self, id: AudioVoiceId) -> Option<AudioPlaybackState> {
         self.voices
             .get(&id)
-            .map(|voice| map_playback_state(voice.state()))
+            .map(|voice| map_playback_state(voice.sound().state()))
     }
 
     /// Pauses a voice using Kira's default fade tween.
@@ -188,11 +299,23 @@ impl AudioEngine {
     /// Removes voices whose playback has fully stopped.
     pub fn reap_finished_voices(&mut self) {
         self.voices
-            .retain(|_, voice| voice.state() != KiraPlaybackState::Stopped);
+            .retain(|_, voice| voice.sound().state() != KiraPlaybackState::Stopped);
+    }
+
+    fn allocate_voice_id(&mut self) -> Result<AudioVoiceId, AudioError> {
+        if self.voices.len() >= self.max_active_voices {
+            return Err(AudioError::VoiceLimitReached);
+        }
+        let id = AudioVoiceId::new(self.next_voice_id).ok_or(AudioError::VoiceIdExhausted)?;
+        self.next_voice_id = self.next_voice_id.checked_add(1).unwrap_or(0);
+        Ok(id)
     }
 
     fn voice_mut(&mut self, id: AudioVoiceId) -> Result<&mut StaticSoundHandle, AudioError> {
-        self.voices.get_mut(&id).ok_or(AudioError::UnknownVoice(id))
+        self.voices
+            .get_mut(&id)
+            .map(AudioVoice::sound_mut)
+            .ok_or(AudioError::UnknownVoice(id))
     }
 }
 
