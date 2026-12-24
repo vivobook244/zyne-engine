@@ -141,11 +141,15 @@ impl AudioListener {
 
     /// Returns whether this listener participates in runtime selection.
     #[must_use]
-    pub const fn enabled(self) -> bool { self.enabled }
+    pub const fn enabled(self) -> bool {
+        self.enabled
+    }
 
     /// Returns the listener selection priority.
     #[must_use]
-    pub const fn priority(self) -> i32 { self.priority }
+    pub const fn priority(self) -> i32 {
+        self.priority
+    }
 
     /// Returns a copy with the enabled flag changed.
     #[must_use]
