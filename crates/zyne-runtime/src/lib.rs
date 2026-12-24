@@ -23,6 +23,7 @@ mod joint_palette;
 mod mesh_conversion;
 mod over_shoulder_camera;
 mod scene_assets;
+mod scene_audio;
 mod scene_character_animation;
 mod scene_loading;
 mod scene_materials;
@@ -80,6 +81,7 @@ pub use mesh_conversion::{PrimitiveMeshError, imported_primitive_to_mesh_data};
 pub use over_shoulder_camera::{
     CameraShoulder, OverShoulderCameraConfig, OverShoulderCameraController, OverShoulderCameraError,
 };
+pub use scene_audio::{SceneAudioData, SceneAudioEngine, SceneAudioSyncError, SceneAudioSynchronizer};
 pub use scene_assets::{
     MissingAssetReference, ResolvedSceneAssetReference, SceneAssetResolverError,
     SceneAssetRuntimeStatus, SceneAssetStatusReport, SceneAssetValidationReport,
