@@ -1,6 +1,6 @@
 # Phase 9.2 — Audio Scene Integration, Spatial Playback & Asset Pipeline
 
-**Status:** 9.2.1 IMPLEMENTED — CI GREEN; user-local validation pending.  
+**Status:** 9.2.1 ACCEPTED; 9.2.2 spatial backend implementation in progress.  
 **Date:** 2026-12-24  
 **Branch:** `main`  
 **Design baseline:** `f0b2c38fe72ce59d6ed2a69ec41363d1686ccf04`  
@@ -101,7 +101,7 @@ Each slice must pass formatting, strict Clippy, workspace tests/check, diff chec
 
 Streaming music, Doppler, acoustic occlusion, reverb, audio middleware/editor, split-screen multi-listener mixing, dynamic audio graph authoring, and advanced audio effects are not required to complete this milestone. They may be evaluated after the initial scene integration is stable.
 
-**Next task:** user-local validation of 9.2.1. After acceptance, implement 9.2.2 spatial backend API.
+**Next task:** complete CI validation for 9.2.2 spatial backend API, then proceed to 9.2.3 runtime synchronization.
 
 
 ## 9.2.1 implementation checkpoint — 2026-12-24
@@ -123,4 +123,30 @@ Commits: `53d1091`, `2a117e3`, `c73d085`.
 - Latest implementation/style commit: `e52b63424123c9b14a40edb33389d68f9dd93dd4`.
 - CI #1685 passed Ubuntu, Windows, and Mesa lavapipe ([run](https://github.com/vivobook244/zyne-engine/actions/runs/51543349136)).
 - Earlier CI attempts exposed formatting and test-fixture/import issues; these were corrected before the successful run.
-- **Status: IMPLEMENTED / CI GREEN / USER LOCAL VALIDATION PENDING.** User-local formatting, strict Clippy, workspace tests/check, and diff check remain required before acceptance.
+- User-local validation on 2026-12-24: formatting, strict locked Clippy, workspace tests (535 passed, 0 failed, 3 ignored), workspace check, and diff check all passed.
+- **Status: ACCEPTED.** The user confirmed all five local gates passed after pulling `a44bcca52827b0b701a4100de0a5054779f10e5a`.
+
+
+## 9.2.2 spatial backend implementation checkpoint — 2026-12-24
+
+The first backend slice is now pushed to main:
+
+- Added validated ZYNE-owned `AudioListenerPose` and `AudioSpatialSettings` value types. Listener quaternions are finite, non-zero, and normalized; attenuation distances are finite, positive, and strictly ordered.
+- Added a persistent single Kira listener owned by `AudioEngine`. Runtime listener selection can update this listener's world pose without recreating spatial tracks or restarting voices.
+- Added spatial playback using a Kira spatial sub-track per 3D voice. Each voice retains both the sound handle and its spatial track so position can be updated and the track can be released with the voice.
+- Kept 2D playback on the existing non-spatial manager path. A 2D voice rejects spatial-position updates with a typed error.
+- Configured Kira listener and sub-track capacities from the ZYNE voice budget.
+- Re-exported the new public contracts through `zyne-runtime`; Kira types remain private to `zyne-audio`.
+
+Implementation commits:
+- `e35d653` — workspace glam dependency.
+- `158eea8` — audio crate dependency.
+- `23efb1d` — lockfile update.
+- `6399fc0` — listener and spatial settings contracts.
+- `cecf444` — Kira spatial voice backend.
+- `4dbcb0e` — runtime public re-exports.
+- `1d62156` — spatial contract test imports.
+
+**Status:** IMPLEMENTED — automated CI validation pending. Device-independent tests cover listener quaternion normalization/rejection and spatial distance validation. Physical spatial playback remains part of the later integrated showcase.
+
+**Next:** resolve CI formatting/compile/test feedback for 9.2.2. Do not start 9.2.3 until this slice is CI-green and the user has completed local validation.
