@@ -1085,3 +1085,15 @@ The user confirmed that all remaining physical-GPU showcase tests work correctly
 - The ignored tests are GPU-adapter-dependent tests; the corresponding CI Mesa lavapipe GPU regression job passed in CI #1703. This local run does not claim a separate physical spatial-audio listening test.
 - CI #1703: SUCCESS on Ubuntu workspace validation, Windows workspace validation, and Mesa lavapipe GPU regressions ([run](https://github.com/vivobook244/zyne-engine/actions/runs/51553181769)).
 - **Next:** 9.2.3 — runtime synchronization: deterministic active-listener selection, parent-aware world-transform synchronization, emitter voice lifecycle, and cleanup on disable/removal/despawn/scene unload/shutdown. Physical 3D spatial playback remains for the integrated showcase.
+
+
+## Phase 9.2.3 — Runtime audio synchronization (2026-12-25)
+
+- Implementation commit: `19461ae` added `SceneAudioSynchronizer`, borrowed `SceneAudioData`, the opt-in `SceneAudioEngine` contract, and `Application::run_scene_with_audio`. Follow-up commit `1e38798` resolved strict Clippy float-comparison findings by comparing exact `f32` bit representations for emitter gain and attenuation configuration.
+- Runtime synchronization selects the highest-priority enabled listener (first entity wins ties), resolves listener/emitter world transforms, and synchronizes 2D/3D one-shot and looping voices with the typed audio asset cache.
+- Gain changes update the active voice without restarting it. Playback configuration or asset revision changes restart playback; completed one-shots do not restart each frame. Disabled, stale, removed, and previous-scene voices are stopped.
+- The application integration is opt-in; existing scene application entry points remain independent of audio device initialization. The game still owns the audio engine, decoded cache, and shutdown policy; `SceneAudioSynchronizer::stop_all` is available for explicit cleanup.
+- Design/usage details: [Phase 9.2 Audio Runtime Synchronization](PHASE-9-2-AUDIO-RUNTIME-SYNCHRONIZATION.md).
+- CI #1724: **SUCCESS** on Ubuntu, Windows, and Mesa lavapipe ([run](https://github.com/vivobook244/zyne-engine/actions/runs/51631313165)). Formatting, strict Clippy, workspace tests/check, headless audio lifecycle smoke example, and GPU regressions passed.
+- **Current status: IMPLEMENTED / CI GREEN / USER LOCAL VALIDATION PENDING.** Do not mark 9.2.3 accepted until the user confirms all five local validation gates on the latest documented `main` head. Physical 3D spatial playback remains for the integrated showcase.
+- **Next after acceptance:** Phase 9.3 — VFX contracts and deterministic CPU particle simulation.
