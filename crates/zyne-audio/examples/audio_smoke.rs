@@ -1,6 +1,6 @@
 //! Physical-device smoke test for the initial Kira desktop audio backend.
 //!
-//! Run with: cargo run -p zyne-audio --example audio_smoke
+//! Run with: `cargo run -p zyne-audio --example audio_smoke`
 
 use std::{
     error::Error,
