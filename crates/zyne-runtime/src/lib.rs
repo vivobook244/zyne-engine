@@ -81,11 +81,13 @@ pub use mesh_conversion::{PrimitiveMeshError, imported_primitive_to_mesh_data};
 pub use over_shoulder_camera::{
     CameraShoulder, OverShoulderCameraConfig, OverShoulderCameraController, OverShoulderCameraError,
 };
-pub use scene_audio::{SceneAudioData, SceneAudioEngine, SceneAudioSyncError, SceneAudioSynchronizer};
 pub use scene_assets::{
     MissingAssetReference, ResolvedSceneAssetReference, SceneAssetResolverError,
     SceneAssetRuntimeStatus, SceneAssetStatusReport, SceneAssetValidationReport,
     resolve_scene_asset_statuses, validate_scene_asset_references,
+};
+pub use scene_audio::{
+    SceneAudioData, SceneAudioEngine, SceneAudioSyncError, SceneAudioSynchronizer,
 };
 pub use scene_character_animation::{SceneCharacterAnimationData, SceneCharacterAnimationError};
 pub use scene_loading::{LoadedScene, SceneAssetLoadError, load_scene_with_asset_diagnostics};
