@@ -130,11 +130,19 @@ pub enum VfxError {
 impl fmt::Display for VfxError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyEffect => formatter.write_str("a VFX effect must contain at least one emitter"),
-            Self::InvalidSpawnRate => formatter.write_str("particle spawn rate must be finite and non-negative"),
-            Self::InvalidLifetimeRange => formatter.write_str("particle lifetime bounds must be finite, positive, and ordered"),
+            Self::EmptyEffect => {
+                formatter.write_str("a VFX effect must contain at least one emitter")
+            }
+            Self::InvalidSpawnRate => {
+                formatter.write_str("particle spawn rate must be finite and non-negative")
+            }
+            Self::InvalidLifetimeRange => formatter
+                .write_str("particle lifetime bounds must be finite, positive, and ordered"),
             Self::InvalidVelocityRange { axis } => {
-                write!(formatter, "minimum initial velocity exceeds maximum on axis {axis}")
+                write!(
+                    formatter,
+                    "minimum initial velocity exceeds maximum on axis {axis}"
+                )
             }
             Self::NonFiniteParameter { field } => write!(formatter, "{field} must be finite"),
             Self::InvalidColorChannel { field, channel } => {
@@ -178,16 +186,22 @@ fn validate_settings(settings: &ParticleEmitterSettings) -> Result<(), VfxError>
         .enumerate()
     {
         if !minimum.is_finite() {
-            return Err(VfxError::NonFiniteParameter { field: "initial_velocity_min" });
+            return Err(VfxError::NonFiniteParameter {
+                field: "initial_velocity_min",
+            });
         }
         if !maximum.is_finite() {
-            return Err(VfxError::NonFiniteParameter { field: "initial_velocity_max" });
+            return Err(VfxError::NonFiniteParameter {
+                field: "initial_velocity_max",
+            });
         }
         if minimum > maximum {
             return Err(VfxError::InvalidVelocityRange { axis });
         }
         if !acceleration.is_finite() {
-            return Err(VfxError::NonFiniteParameter { field: "acceleration" });
+            return Err(VfxError::NonFiniteParameter {
+                field: "acceleration",
+            });
         }
     }
 
@@ -253,7 +267,10 @@ mod tests {
                 spawn_rate,
                 ..ParticleEmitterSettings::default()
             };
-            assert_eq!(ParticleEmitterConfig::new(settings), Err(VfxError::InvalidSpawnRate));
+            assert_eq!(
+                ParticleEmitterConfig::new(settings),
+                Err(VfxError::InvalidSpawnRate)
+            );
         }
     }
 
@@ -296,7 +313,9 @@ mod tests {
         };
         assert_eq!(
             ParticleEmitterConfig::new(non_finite),
-            Err(VfxError::NonFiniteParameter { field: "initial_velocity_max" })
+            Err(VfxError::NonFiniteParameter {
+                field: "initial_velocity_max"
+            })
         );
     }
 
@@ -308,7 +327,9 @@ mod tests {
         };
         assert_eq!(
             ParticleEmitterConfig::new(settings),
-            Err(VfxError::NonFiniteParameter { field: "acceleration" })
+            Err(VfxError::NonFiniteParameter {
+                field: "acceleration"
+            })
         );
     }
 
@@ -320,7 +341,10 @@ mod tests {
         };
         assert_eq!(
             ParticleEmitterConfig::new(settings),
-            Err(VfxError::InvalidColorChannel { field: "start_color", channel: 1 })
+            Err(VfxError::InvalidColorChannel {
+                field: "start_color",
+                channel: 1
+            })
         );
 
         let non_finite = ParticleEmitterSettings {
@@ -342,7 +366,9 @@ mod tests {
             };
             assert!(matches!(
                 ParticleEmitterConfig::new(settings),
-                Err(VfxError::InvalidParticleSize { field: "start_size" })
+                Err(VfxError::InvalidParticleSize {
+                    field: "start_size"
+                })
             ));
         }
     }
@@ -356,14 +382,19 @@ mod tests {
             };
             assert_eq!(
                 ParticleEmitterConfig::new(settings),
-                Err(VfxError::InvalidParticleCapacity { requested: max_particles })
+                Err(VfxError::InvalidParticleCapacity {
+                    requested: max_particles
+                })
             );
         }
     }
 
     #[test]
     fn effect_requires_at_least_one_emitter() {
-        assert_eq!(VfxEffectDefinition::new(Vec::new()), Err(VfxError::EmptyEffect));
+        assert_eq!(
+            VfxEffectDefinition::new(Vec::new()),
+            Err(VfxError::EmptyEffect)
+        );
     }
 
     #[test]
