@@ -318,7 +318,10 @@ impl std::error::Error for AudioError {}
 
 #[cfg(test)]
 mod tests {
-    use super::{AudioEngineConfig, AudioError, AudioPosition3, AudioVoiceId};
+    use super::{
+        AudioEngineConfig, AudioError, AudioListenerPose, AudioPosition3, AudioSpatialSettings,
+        AudioVoiceId,
+    };
 
     #[test]
     fn default_audio_config_has_safe_initial_limits() {
