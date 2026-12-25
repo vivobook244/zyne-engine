@@ -278,7 +278,9 @@ impl VfxSystem {
                 .find_instance_mut(plan.instance_id)
                 .and_then(|instance| instance.emitters.get_mut(plan.emitter_index))
             else {
-                return Err(VfxSystemError::UnknownInstance { id: plan.instance_id });
+                return Err(VfxSystemError::UnknownInstance {
+                    id: plan.instance_id,
+                });
             };
             for offset in 0..plan.spawned {
                 let particle = create_particle(emitter, emitter.next_particle_id + offset);
