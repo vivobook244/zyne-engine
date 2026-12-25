@@ -126,6 +126,9 @@ impl VfxSystem {
     }
 
     /// Spawns a validated definition using seed zero.
+    ///
+    /// # Errors
+    /// Returns an error when the origin is non-finite or an instance ID cannot be allocated.
     pub fn spawn_effect(
         &mut self,
         definition: &VfxEffectDefinition,
@@ -136,6 +139,9 @@ impl VfxSystem {
 
     /// Spawns a validated definition with an explicit seed. Each emitter's
     /// stream is derived from the effect seed and authored emitter index.
+    ///
+    /// # Errors
+    /// Returns an error when the origin is non-finite or an instance ID cannot be allocated.
     pub fn spawn_effect_with_seed(
         &mut self,
         definition: &VfxEffectDefinition,
@@ -169,6 +175,9 @@ impl VfxSystem {
     }
 
     /// Updates one emitter origin without changing other emitters.
+    ///
+    /// # Errors
+    /// Returns an error for a non-finite origin, unknown effect, or invalid emitter index.
     pub fn set_emitter_origin(
         &mut self,
         id: VfxInstanceId,
@@ -189,6 +198,9 @@ impl VfxSystem {
     }
 
     /// Queues particles for the next spawning step.
+    ///
+    /// # Errors
+    /// Returns an error for an unknown effect, invalid emitter index, or request-count overflow.
     pub fn request_burst(
         &mut self,
         id: VfxInstanceId,
@@ -215,6 +227,9 @@ impl VfxSystem {
     /// This slice creates age-zero particles but does not yet integrate or expire them.
     ///
     /// All emitter plans are validated before any state is mutated.
+    ///
+    /// # Errors
+    /// Returns an error for an invalid delta, spawn-count overflow, or exhausted particle IDs.
     pub fn step_spawning(
         &mut self,
         delta_seconds: f32,
@@ -230,8 +245,8 @@ impl VfxSystem {
                 if !rate_total.is_finite() || rate_total.floor() >= 18_446_744_073_709_551_616.0 {
                     return Err(VfxSystemError::SpawnCountOverflow { emitter_index });
                 }
-                let rate_requests = rate_total.floor() as u64;
-                let next_accumulator = rate_total - rate_requests as f64;
+                let rate_requests = whole_spawn_requests(rate_total);
+                let next_accumulator = rate_total.fract();
                 let requested = emitter
                     .pending_burst_count
                     .checked_add(rate_requests)
@@ -241,7 +256,7 @@ impl VfxSystem {
                     .settings()
                     .max_particles
                     .saturating_sub(emitter.particles.len());
-                let spawned = requested.min(available as u64);
+                let spawned = requested.min(u64::try_from(available).unwrap_or(u64::MAX));
                 let next_particle_id = emitter
                     .next_particle_id
                     .checked_add(spawned)
@@ -259,10 +274,12 @@ impl VfxSystem {
 
         let mut reports = Vec::with_capacity(plans.len());
         for plan in plans {
-            let emitter = self
+            let Some(emitter) = self
                 .find_instance_mut(plan.instance_id)
                 .and_then(|instance| instance.emitters.get_mut(plan.emitter_index))
-                .expect("spawn plan references an existing emitter");
+            else {
+                return Err(VfxSystemError::UnknownInstance { id: plan.instance_id });
+            };
             for offset in 0..plan.spawned {
                 let particle = create_particle(emitter, emitter.next_particle_id + offset);
                 emitter.particles.push(particle);
@@ -353,6 +370,12 @@ struct SpawnPlan {
     next_particle_id: u64,
 }
 
+// The checked upper bound in `step_spawning` guarantees this value is below 2^64.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+fn whole_spawn_requests(value: f64) -> u64 {
+    value.floor() as u64
+}
+
 fn create_particle(emitter: &mut EmitterInstance, id: u64) -> Particle {
     let settings = emitter.config.settings();
     let lifetime = sample_range(
@@ -379,6 +402,8 @@ fn create_particle(emitter: &mut EmitterInstance, id: u64) -> Particle {
     debug_assert!(particle.lifetime.is_finite() && particle.lifetime > 0.0);
     particle
 }
+// Convex interpolation of finite f32 endpoints remains in their representable range.
+#[allow(clippy::cast_possible_truncation)]
 fn sample_range(state: &mut u64, minimum: f32, maximum: f32) -> f32 {
     let unit = f64::from(next_random_unit(state));
     (f64::from(minimum) + (f64::from(maximum) - f64::from(minimum)) * unit) as f32
@@ -391,7 +416,7 @@ fn next_random_unit(state: &mut u64) -> f32 {
     value ^= value >> 27;
     *state = value;
     let output = value.wrapping_mul(0x2545_F491_4F6C_DD1D);
-    (output >> 40) as u32 as f32 / 16_777_216.0
+    f32::from_bits(0x3F80_0000 | ((output >> 41) as u32)) - 1.0
 }
 fn derive_emitter_seed(effect_seed: u64, emitter_index: usize) -> u64 {
     let mut value = effect_seed
