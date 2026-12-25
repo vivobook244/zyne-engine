@@ -404,8 +404,13 @@ impl VfxSystem {
                 let settings = emitter.config.settings();
                 for particle in &emitter.particles {
                     let normalized_age = (particle.age / particle.lifetime).clamp(0.0, 1.0);
-                    let color = std::array::from_fn(|channel| interpolate(
-                        settings.start_color[channel], settings.end_color[channel], normalized_age));
+                    let color = std::array::from_fn(|channel| {
+                        interpolate(
+                            settings.start_color[channel],
+                            settings.end_color[channel],
+                            normalized_age,
+                        )
+                    });
                     let size = interpolate(settings.start_size, settings.end_size, normalized_age);
                     result.push(VfxParticleSnapshot {
                         instance_id: instance.id,
@@ -459,7 +464,9 @@ impl VfxSystem {
                     particle.position = position;
                     particle.age = age;
                 }
-                emitter.particles.retain(|particle| particle.age < particle.lifetime);
+                emitter
+                    .particles
+                    .retain(|particle| particle.age < particle.lifetime);
             }
         }
         Ok(())
@@ -781,15 +788,19 @@ mod tests {
     #[test]
     fn step_integrates_with_semi_implicit_euler_and_exposes_snapshot() {
         let config = ParticleEmitterConfig::new(ParticleEmitterSettings {
-            spawn_rate: 0.0, lifetime_min: 2.0, lifetime_max: 2.0,
+            spawn_rate: 0.0,
+            lifetime_min: 2.0,
+            lifetime_max: 2.0,
             initial_velocity_min: [1.0, 0.0, 0.0],
             initial_velocity_max: [1.0, 0.0, 0.0],
             acceleration: [2.0, 0.0, 0.0],
             start_color: [1.0, 0.0, 0.0, 1.0],
             end_color: [0.0, 0.0, 1.0, 0.0],
-            start_size: 2.0, end_size: 0.0,
+            start_size: 2.0,
+            end_size: 0.0,
             ..ParticleEmitterSettings::default()
-        }).unwrap();
+        })
+        .unwrap();
         let effect = VfxEffectDefinition::new(vec![config]).unwrap();
         let mut system = VfxSystem::new();
         let id = system.spawn_effect(&effect, [0.0; 3]).unwrap();
@@ -809,9 +820,13 @@ mod tests {
     #[test]
     fn step_expires_at_lifetime_and_reuses_capacity() {
         let config = ParticleEmitterConfig::new(ParticleEmitterSettings {
-            spawn_rate: 0.0, lifetime_min: 0.5, lifetime_max: 0.5,
-            max_particles: 1, ..ParticleEmitterSettings::default()
-        }).unwrap();
+            spawn_rate: 0.0,
+            lifetime_min: 0.5,
+            lifetime_max: 0.5,
+            max_particles: 1,
+            ..ParticleEmitterSettings::default()
+        })
+        .unwrap();
         let effect = VfxEffectDefinition::new(vec![config]).unwrap();
         let mut system = VfxSystem::new();
         let id = system.spawn_effect(&effect, [0.0; 3]).unwrap();
@@ -829,27 +844,36 @@ mod tests {
     #[test]
     fn step_rolls_back_when_integration_overflows() {
         let config = ParticleEmitterConfig::new(ParticleEmitterSettings {
-            spawn_rate: 0.0, initial_velocity_min: [f32::MAX; 3],
-            initial_velocity_max: [f32::MAX; 3], acceleration: [f32::MAX; 3],
+            spawn_rate: 0.0,
+            initial_velocity_min: [f32::MAX; 3],
+            initial_velocity_max: [f32::MAX; 3],
+            acceleration: [f32::MAX; 3],
             ..ParticleEmitterSettings::default()
-        }).unwrap();
+        })
+        .unwrap();
         let effect = VfxEffectDefinition::new(vec![config]).unwrap();
         let mut system = VfxSystem::new();
         let id = system.spawn_effect(&effect, [0.0; 3]).unwrap();
         system.request_burst(id, 0, 1).unwrap();
         system.step(0.1).unwrap();
         let before = system.snapshots();
-        assert_eq!(system.step(f32::MAX), Err(VfxSystemError::InvalidParticleState {
-            emitter_index: 0, particle_id: 1
-        }));
+        assert_eq!(
+            system.step(f32::MAX),
+            Err(VfxSystemError::InvalidParticleState {
+                emitter_index: 0,
+                particle_id: 1
+            })
+        );
         assert_eq!(system.snapshots(), before);
     }
 
     #[test]
     fn snapshots_preserve_effect_emitter_and_particle_order() {
         let config = ParticleEmitterConfig::new(ParticleEmitterSettings {
-            spawn_rate: 0.0, ..ParticleEmitterSettings::default()
-        }).unwrap();
+            spawn_rate: 0.0,
+            ..ParticleEmitterSettings::default()
+        })
+        .unwrap();
         let effect = VfxEffectDefinition::new(vec![config, config]).unwrap();
         let mut system = VfxSystem::new();
         let first = system.spawn_effect(&effect, [0.0; 3]).unwrap();
@@ -859,10 +883,22 @@ mod tests {
             system.request_burst(id, 1, 1).unwrap();
             system.step(0.1).unwrap();
         }
-        let keys = system.snapshots().iter()
+        let keys = system
+            .snapshots()
+            .iter()
             .map(|item| (item.instance_id.get(), item.emitter_index, item.particle_id))
             .collect::<Vec<_>>();
-        assert_eq!(keys, vec![(1, 0, 1), (1, 0, 2), (1, 1, 1), (2, 0, 1), (2, 0, 2), (2, 1, 1)]);
+        assert_eq!(
+            keys,
+            vec![
+                (1, 0, 1),
+                (1, 0, 2),
+                (1, 1, 1),
+                (2, 0, 1),
+                (2, 0, 2),
+                (2, 1, 1)
+            ]
+        );
     }
 
     #[test]
