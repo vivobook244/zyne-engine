@@ -845,7 +845,7 @@ mod tests {
         system.request_burst(id, 0, 1).unwrap();
         system.step(0.1).unwrap();
         system.request_burst(id, 0, 1).unwrap();
-        let report = system.step(0.4).unwrap()[0];
+        let report = system.step(0.5).unwrap()[0];
         assert_eq!((report.spawned, report.capacity_dropped), (1, 0));
         let particles = system.snapshots();
         assert_eq!(particles.len(), 1);
