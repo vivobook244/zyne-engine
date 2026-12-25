@@ -29,7 +29,10 @@ pub enum VfxSystemError {
     /// A simulation delta must be finite and greater than zero.
     InvalidDelta,
     /// Integration produced a non-finite particle value; the step was rolled back.
-    InvalidParticleState { emitter_index: usize, particle_id: u64 },
+    InvalidParticleState {
+        emitter_index: usize,
+        particle_id: u64,
+    },
     /// A rate or combined spawn request cannot be represented by u64.
     SpawnCountOverflow { emitter_index: usize },
     /// The emitter cannot allocate another unique particle identity.
@@ -54,7 +57,13 @@ impl fmt::Display for VfxSystemError {
                 f.write_str("pending VFX burst request count would overflow")
             }
             Self::InvalidDelta => f.write_str("VFX simulation delta must be finite and positive"),
-            Self::InvalidParticleState { emitter_index, particle_id } => write!(f, "VFX integration produced a non-finite value for emitter {emitter_index}, particle {particle_id}"),
+            Self::InvalidParticleState {
+                emitter_index,
+                particle_id,
+            } => write!(
+                f,
+                "VFX integration produced a non-finite value for emitter {emitter_index}, particle {particle_id}"
+            ),
             Self::SpawnCountOverflow { emitter_index } => write!(
                 f,
                 "VFX spawn request count overflowed for emitter {emitter_index}"
@@ -258,7 +267,10 @@ impl VfxSystem {
     /// # Errors
     /// Returns an error for an invalid delta, non-finite integration result,
     /// spawn-count overflow, or exhausted particle IDs.
-    pub fn step(&mut self, delta_seconds: f32) -> Result<Vec<VfxEmitterSpawnReport>, VfxSystemError> {
+    pub fn step(
+        &mut self,
+        delta_seconds: f32,
+    ) -> Result<Vec<VfxEmitterSpawnReport>, VfxSystemError> {
         if !delta_seconds.is_finite() || delta_seconds <= 0.0 {
             return Err(VfxSystemError::InvalidDelta);
         }
