@@ -114,6 +114,7 @@ struct Particle {
     position: [f32; 3],
     velocity: [f32; 3],
     lifetime: f32,
+    age: f32,
 }
 #[derive(Debug, Clone, PartialEq)]
 struct EmitterInstance {
@@ -131,8 +132,8 @@ struct EffectInstance {
     emitters: Vec<EmitterInstance>,
 }
 
-/// Owns active effects in insertion order. Bursts are admitted before rate
-/// requests. Particles occupy capacity until the integration slice adds expiry.
+/// Owns active effects in insertion order. Each step integrates and expires
+/// existing particles before admitting bursts and rate-based spawns.
 #[derive(Debug)]
 pub struct VfxSystem {
     instances: Vec<EffectInstance>,
@@ -250,9 +251,27 @@ impl VfxSystem {
         Ok(())
     }
 
+    /// Advances existing particles, expires completed particles, then spawns new ones.
+    /// Uses semi-implicit Euler: velocity, position, then age. Expired particles
+    /// are removed before capacity is calculated. The operation is transactional.
+    ///
+    /// # Errors
+    /// Returns an error for an invalid delta, non-finite integration result,
+    /// spawn-count overflow, or exhausted particle IDs.
+    pub fn step(&mut self, delta_seconds: f32) -> Result<Vec<VfxEmitterSpawnReport>, VfxSystemError> {
+        if !delta_seconds.is_finite() || delta_seconds <= 0.0 {
+            return Err(VfxSystemError::InvalidDelta);
+        }
+        let mut candidate = self.clone();
+        candidate.integrate_existing(delta_seconds)?;
+        let reports = candidate.step_spawning(delta_seconds)?;
+        *self = candidate;
+        Ok(reports)
+    }
+
     /// Advances rate accumulators and admits burst requests before rate requests.
     /// Newest excess requests are dropped. A burst is consumed even if dropped.
-    /// This slice creates age-zero particles but does not yet integrate or expire them.
+    /// This lower-level operation only spawns; use [`Self::step`] for simulation.
     ///
     /// All emitter plans are validated before any state is mutated.
     ///
@@ -376,6 +395,36 @@ impl VfxSystem {
             .and_then(|instance| instance.emitters.get(index))
             .map(|emitter| emitter.pending_burst_count)
     }
+    /// Returns a stable immutable snapshot in effect, emitter, and spawn order.
+    #[must_use]
+    pub fn snapshots(&self) -> Vec<VfxParticleSnapshot> {
+        let mut result = Vec::new();
+        for instance in &self.instances {
+            for (emitter_index, emitter) in instance.emitters.iter().enumerate() {
+                let settings = emitter.config.settings();
+                for particle in &emitter.particles {
+                    let normalized_age = (particle.age / particle.lifetime).clamp(0.0, 1.0);
+                    let color = std::array::from_fn(|channel| interpolate(
+                        settings.start_color[channel], settings.end_color[channel], normalized_age));
+                    let size = interpolate(settings.start_size, settings.end_size, normalized_age);
+                    result.push(VfxParticleSnapshot {
+                        instance_id: instance.id,
+                        emitter_index,
+                        particle_id: particle.id,
+                        position: particle.position,
+                        velocity: particle.velocity,
+                        age_seconds: particle.age,
+                        lifetime_seconds: particle.lifetime,
+                        normalized_age,
+                        color,
+                        size,
+                    });
+                }
+            }
+        }
+        result
+    }
+
     /// Returns the number of live particles owned by an emitter.
     #[must_use]
     pub fn particle_count(&self, id: VfxInstanceId, index: usize) -> Option<usize> {
@@ -385,6 +434,37 @@ impl VfxSystem {
             .and_then(|instance| instance.emitters.get(index))
             .map(|emitter| emitter.particles.len())
     }
+    fn integrate_existing(&mut self, delta_seconds: f32) -> Result<(), VfxSystemError> {
+        for instance in &mut self.instances {
+            for (emitter_index, emitter) in instance.emitters.iter_mut().enumerate() {
+                let acceleration = emitter.config.settings().acceleration;
+                for particle in &mut emitter.particles {
+                    let mut velocity = particle.velocity;
+                    let mut position = particle.position;
+                    for axis in 0..3 {
+                        velocity[axis] += acceleration[axis] * delta_seconds;
+                        position[axis] += velocity[axis] * delta_seconds;
+                    }
+                    let age = particle.age + delta_seconds;
+                    if !velocity.iter().all(|value| value.is_finite())
+                        || !position.iter().all(|value| value.is_finite())
+                        || !age.is_finite()
+                    {
+                        return Err(VfxSystemError::InvalidParticleState {
+                            emitter_index,
+                            particle_id: particle.id,
+                        });
+                    }
+                    particle.velocity = velocity;
+                    particle.position = position;
+                    particle.age = age;
+                }
+                emitter.particles.retain(|particle| particle.age < particle.lifetime);
+            }
+        }
+        Ok(())
+    }
+
     fn find_instance_mut(&mut self, id: VfxInstanceId) -> Option<&mut EffectInstance> {
         self.instances.iter_mut().find(|instance| instance.id == id)
     }
@@ -426,6 +506,7 @@ fn create_particle(emitter: &mut EmitterInstance, id: u64) -> Particle {
         position: emitter.origin,
         velocity,
         lifetime,
+        age: 0.0,
     };
     debug_assert!(particle.position.iter().all(|value| value.is_finite()));
     debug_assert!(particle.velocity.iter().all(|value| value.is_finite()));
@@ -461,6 +542,11 @@ fn derive_emitter_seed(effect_seed: u64, emitter_index: usize) -> u64 {
         value
     }
 }
+fn interpolate(start: f32, end: f32, amount: f32) -> f32 {
+    let amount = f64::from(amount);
+    (f64::from(start) + (f64::from(end) - f64::from(start)) * amount) as f32
+}
+
 fn validate_origin(origin: [f32; 3]) -> Result<(), VfxSystemError> {
     for (axis, value) in origin.into_iter().enumerate() {
         if !value.is_finite() {
