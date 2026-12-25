@@ -542,6 +542,8 @@ fn derive_emitter_seed(effect_seed: u64, emitter_index: usize) -> u64 {
         value
     }
 }
+// Convex interpolation of finite f32 endpoints stays within the f32 range.
+#[allow(clippy::cast_possible_truncation)]
 fn interpolate(start: f32, end: f32, amount: f32) -> f32 {
     let amount = f64::from(amount);
     (f64::from(start) + (f64::from(end) - f64::from(start)) * amount) as f32
