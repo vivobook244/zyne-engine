@@ -2,7 +2,7 @@
 //!
 //! This crate intentionally contains no GPU, scene, runtime, asset, audio, or
 //! filesystem integration. Deterministic CPU spawning is available; particle
-//! integration and snapshots are introduced in later Phase 9.3 increments.
+//! deterministic spawning, semi-implicit CPU integration, expiry, and stable immutable snapshots.
 
 use std::fmt;
 
