@@ -134,7 +134,7 @@ struct EffectInstance {
 
 /// Owns active effects in insertion order. Each step integrates and expires
 /// existing particles before admitting bursts and rate-based spawns.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct VfxSystem {
     instances: Vec<EffectInstance>,
     next_instance_id: u64,
@@ -776,6 +776,93 @@ mod tests {
             .collect::<Vec<_>>();
         assert_eq!(ids, vec![1, 2]);
     }
+    #[test]
+    fn step_integrates_with_semi_implicit_euler_and_exposes_snapshot() {
+        let config = ParticleEmitterConfig::new(ParticleEmitterSettings {
+            spawn_rate: 0.0, lifetime_min: 2.0, lifetime_max: 2.0,
+            initial_velocity_min: [1.0, 0.0, 0.0],
+            initial_velocity_max: [1.0, 0.0, 0.0],
+            acceleration: [2.0, 0.0, 0.0],
+            start_color: [1.0, 0.0, 0.0, 1.0],
+            end_color: [0.0, 0.0, 1.0, 0.0],
+            start_size: 2.0, end_size: 0.0,
+            ..ParticleEmitterSettings::default()
+        }).unwrap();
+        let effect = VfxEffectDefinition::new(vec![config]).unwrap();
+        let mut system = VfxSystem::new();
+        let id = system.spawn_effect(&effect, [0.0; 3]).unwrap();
+        system.request_burst(id, 0, 1).unwrap();
+        system.step(0.5).unwrap();
+        assert_eq!(system.snapshots()[0].age_seconds, 0.0);
+        system.step(0.5).unwrap();
+        let particle = system.snapshots()[0];
+        assert_eq!(particle.velocity, [2.0, 0.0, 0.0]);
+        assert_eq!(particle.position, [1.0, 0.0, 0.0]);
+        assert_eq!(particle.age_seconds, 0.5);
+        assert_eq!(particle.normalized_age, 0.25);
+        assert_eq!(particle.color, [0.75, 0.0, 0.25, 0.75]);
+        assert_eq!(particle.size, 1.5);
+    }
+
+    #[test]
+    fn step_expires_at_lifetime_and_reuses_capacity() {
+        let config = ParticleEmitterConfig::new(ParticleEmitterSettings {
+            spawn_rate: 0.0, lifetime_min: 0.5, lifetime_max: 0.5,
+            max_particles: 1, ..ParticleEmitterSettings::default()
+        }).unwrap();
+        let effect = VfxEffectDefinition::new(vec![config]).unwrap();
+        let mut system = VfxSystem::new();
+        let id = system.spawn_effect(&effect, [0.0; 3]).unwrap();
+        system.request_burst(id, 0, 1).unwrap();
+        system.step(0.1).unwrap();
+        system.request_burst(id, 0, 1).unwrap();
+        let report = system.step(0.4).unwrap()[0];
+        assert_eq!((report.spawned, report.capacity_dropped), (1, 0));
+        let particles = system.snapshots();
+        assert_eq!(particles.len(), 1);
+        assert_eq!(particles[0].particle_id, 2);
+        assert_eq!(particles[0].age_seconds, 0.0);
+    }
+
+    #[test]
+    fn step_rolls_back_when_integration_overflows() {
+        let config = ParticleEmitterConfig::new(ParticleEmitterSettings {
+            spawn_rate: 0.0, initial_velocity_min: [f32::MAX; 3],
+            initial_velocity_max: [f32::MAX; 3], acceleration: [f32::MAX; 3],
+            ..ParticleEmitterSettings::default()
+        }).unwrap();
+        let effect = VfxEffectDefinition::new(vec![config]).unwrap();
+        let mut system = VfxSystem::new();
+        let id = system.spawn_effect(&effect, [0.0; 3]).unwrap();
+        system.request_burst(id, 0, 1).unwrap();
+        system.step(0.1).unwrap();
+        let before = system.snapshots();
+        assert_eq!(system.step(f32::MAX), Err(VfxSystemError::InvalidParticleState {
+            emitter_index: 0, particle_id: 1
+        }));
+        assert_eq!(system.snapshots(), before);
+    }
+
+    #[test]
+    fn snapshots_preserve_effect_emitter_and_particle_order() {
+        let config = ParticleEmitterConfig::new(ParticleEmitterSettings {
+            spawn_rate: 0.0, ..ParticleEmitterSettings::default()
+        }).unwrap();
+        let effect = VfxEffectDefinition::new(vec![config, config]).unwrap();
+        let mut system = VfxSystem::new();
+        let first = system.spawn_effect(&effect, [0.0; 3]).unwrap();
+        let second = system.spawn_effect(&effect, [1.0; 3]).unwrap();
+        for id in [first, second] {
+            system.request_burst(id, 0, 2).unwrap();
+            system.request_burst(id, 1, 1).unwrap();
+            system.step(0.1).unwrap();
+        }
+        let keys = system.snapshots().iter()
+            .map(|item| (item.instance_id.get(), item.emitter_index, item.particle_id))
+            .collect::<Vec<_>>();
+        assert_eq!(keys, vec![(1, 0, 1), (1, 0, 2), (1, 1, 1), (2, 0, 1), (2, 0, 2), (2, 1, 1)]);
+    }
+
     #[test]
     fn invalid_delta_does_not_consume_bursts_or_change_particles() {
         let mut system = VfxSystem::new();
