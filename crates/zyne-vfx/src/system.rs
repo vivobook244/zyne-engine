@@ -28,6 +28,8 @@ pub enum VfxSystemError {
     BurstCountOverflow,
     /// A simulation delta must be finite and greater than zero.
     InvalidDelta,
+    /// Integration produced a non-finite particle value; the step was rolled back.
+    InvalidParticleState { emitter_index: usize, particle_id: u64 },
     /// A rate or combined spawn request cannot be represented by u64.
     SpawnCountOverflow { emitter_index: usize },
     /// The emitter cannot allocate another unique particle identity.
@@ -51,7 +53,8 @@ impl fmt::Display for VfxSystemError {
             Self::BurstCountOverflow => {
                 f.write_str("pending VFX burst request count would overflow")
             }
-            Self::InvalidDelta => f.write_str("VFX spawning delta must be finite and positive"),
+            Self::InvalidDelta => f.write_str("VFX simulation delta must be finite and positive"),
+            Self::InvalidParticleState { emitter_index, particle_id } => write!(f, "VFX integration produced a non-finite value for emitter {emitter_index}, particle {particle_id}"),
             Self::SpawnCountOverflow { emitter_index } => write!(
                 f,
                 "VFX spawn request count overflowed for emitter {emitter_index}"
@@ -64,6 +67,31 @@ impl fmt::Display for VfxSystemError {
     }
 }
 impl std::error::Error for VfxSystemError {}
+
+/// Immutable renderer-neutral state for one live particle.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct VfxParticleSnapshot {
+    /// Owning effect instance.
+    pub instance_id: VfxInstanceId,
+    /// Emitter index in authored effect order.
+    pub emitter_index: usize,
+    /// Monotonic particle identity within its emitter instance.
+    pub particle_id: u64,
+    /// Current world-space position.
+    pub position: [f32; 3],
+    /// Current velocity in world units per second.
+    pub velocity: [f32; 3],
+    /// Current age in seconds.
+    pub age_seconds: f32,
+    /// Configured lifetime in seconds.
+    pub lifetime_seconds: f32,
+    /// Age divided by lifetime, clamped to [0, 1].
+    pub normalized_age: f32,
+    /// Current interpolated linear RGBA color.
+    pub color: [f32; 4],
+    /// Current interpolated world-space size.
+    pub size: f32,
+}
 
 /// Per-emitter result of one spawning step.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
