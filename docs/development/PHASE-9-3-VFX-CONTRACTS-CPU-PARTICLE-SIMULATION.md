@@ -1,6 +1,6 @@
 # Phase 9.3 — VFX Contracts & Deterministic CPU Particle Simulation
 
-**Status:** 9.3.3 IMPLEMENTED — awaiting CI and user-local validation.  
+**Status:** 9.3.4 IMPLEMENTED — awaiting CI and user-local validation.  
 **Date:** 2026-12-25  
 **Branch:** `main`  
 **Design baseline:** `9f8144ee671bf684ccf04247331ed63fa3da2c28`  
@@ -135,7 +135,7 @@ Implement in small, independently testable increments on `main`:
 1. **9.3.1 — Crate scaffold and public contracts:** add `zyne-vfx` to the workspace; define public validated configuration/value types and typed errors. No simulation loop yet.
 2. **9.3.2 — Effect/emitter ownership and lifecycle:** implement validated effect instances, monotonic IDs, origin updates, burst requests, removal, and clear behavior.
 3. **9.3.3 — Deterministic spawning:** implement per-emitter seeded PRNG, rate accumulator, burst ordering, stable IDs, and deterministic capacity handling.
-4. **9.3.4 — CPU particle integration and snapshots:** implement fixed-step advancement, stable expiration, semi-implicit integration, and color/size evolution.
+4. **9.3.4 — CPU particle integration and snapshots:** implemented semi-implicit Euler advancement, stable expiration, color/size evolution, and immutable ordered snapshots.
 5. **9.3.5 — Regression and acceptance:** complete edge-case tests, API documentation, workspace integration, and CI validation.
 
 Each slice must pass formatting, strict locked Clippy, workspace tests/check, diff check, and CI before the next slice. User-local validation remains required before marking the final slice accepted.
@@ -149,12 +149,21 @@ Each slice must pass formatting, strict locked Clippy, workspace tests/check, di
 - [ ] Rate and burst spawning have documented deterministic ordering.
 - [ ] Capacity is bounded and overflow drops newest requests deterministically.
 - [ ] Particle IDs do not wrap or get reused.
-- [ ] Fixed-step integration, expiration, normalized age, color, and size evolution are tested.
+- [x] Fixed-step integration, expiration, normalized age, color, and size evolution are tested.
 - [ ] Invalid configuration/time input is rejected without corrupting prior valid state.
-- [ ] Snapshots are immutable and stable-ordered.
+- [x] Snapshots are immutable and stable-ordered.
 - [ ] No GPU, device, window, filesystem, wall-clock, or audio dependency is required to run tests.
 - [ ] All five local validation gates and Ubuntu, Windows, and Mesa CI pass.
 
-## 11. Next task
+## 11. Current implementation checkpoint
 
-Current checkpoint: **9.3.2 — Effect/emitter ownership and lifecycle** is implemented and awaiting CI plus user-local validation. The implementation adds monotonic effect instance IDs, per-effect emitter ownership in authored order, finite origin validation and per-emitter origin updates, checked queued burst counts, effect removal, and clear-without-ID-reset behavior. Burst requests are queued only; no particle spawning or simulation step is implemented yet.\n\nAfter 9.3.2 is accepted, begin **9.3.3 — Deterministic spawning**: per-emitter seeded PRNG, rate accumulator, burst ordering, stable particle IDs, and deterministic capacity handling.
+**9.3.1 — Contracts and crate scaffold:** implemented.  
+**9.3.2 — Effect/emitter ownership and lifecycle:** implemented.  
+**9.3.3 — Deterministic spawning:** implemented.  
+**9.3.4 — CPU integration and snapshots:** implemented; awaiting CI and user-local validation.
+
+The public `VfxSystem::step(delta_seconds)` operation is transactional. It integrates existing particles using semi-implicit Euler (velocity, position, age), removes particles whose age reaches lifetime, then admits burst requests before rate requests. If integration or spawning fails, the original system remains unchanged.
+
+New particles are admitted after integration and begin at age zero. Expired particles release capacity before spawning. `VfxSystem::snapshots()` returns immutable values in effect insertion order, authored emitter order, and particle spawn order. Each snapshot includes identity, position, velocity, age/lifetime, normalized age, interpolated linear RGBA color, and interpolated size.
+
+No renderer, GPU, scene, runtime, assets, or audio integration is introduced. Next: **9.3.5 — Regression & Acceptance** after CI and user-local validation pass.
