@@ -420,4 +420,6 @@ mod tests {
 
 mod system;
 
-pub use system::{VfxEmitterSpawnReport, VfxInstanceId, VfxSystem, VfxSystemError};
+pub use system::{
+    VfxEmitterSpawnReport, VfxInstanceId, VfxParticleSnapshot, VfxSystem, VfxSystemError,
+};
