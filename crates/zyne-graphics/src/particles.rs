@@ -234,11 +234,7 @@ impl ParticlePipeline {
         let position = camera.position();
         let target = camera.target();
         let forward = normalize(sub(target, position));
-        particles.sort_by(|a, b| {
-            let depth_a = dot(sub(a.center, position), forward);
-            let depth_b = dot(sub(b.center, position), forward);
-            depth_b.total_cmp(&depth_a).then_with(|| a.sort_key.cmp(&b.sort_key))
-        });
+        sort_back_to_front(particles, position, forward);
 
         let count = u32::try_from(particles.len())
             .map_err(|_| crate::GraphicsError::TooManyParticles)?;
@@ -307,9 +303,22 @@ fn normalize(vector: [f32; 3]) -> [f32; 3] {
     [vector[0] / length, vector[1] / length, vector[2] / length]
 }
 
+fn sort_back_to_front(
+    particles: &mut [ParticleRenderInstance],
+    camera_position: [f32; 3],
+    camera_forward: [f32; 3],
+) {
+    particles.sort_by(|a, b| {
+        let depth_a = dot(sub(a.center, camera_position), camera_forward);
+        let depth_b = dot(sub(b.center, camera_position), camera_forward);
+        depth_b.total_cmp(&depth_a).then_with(|| a.sort_key.cmp(&b.sort_key))
+    });
+}
+
 #[cfg(test)]
 mod tests {
-    use super::ParticleRenderInstance;
+    use super::{ParticleRenderInstance, sort_back_to_front};
+    use zyne_math::Camera3d;
 
     #[test]
     fn particle_instance_rejects_invalid_geometry_and_color() {
@@ -317,6 +326,32 @@ mod tests {
         assert!(ParticleRenderInstance::new([f32::NAN, 0.0, 0.0], 1.0, [1.0; 4], 0).is_err());
         assert!(ParticleRenderInstance::new([0.0; 3], 1.0, [1.0, -0.1, 0.0, 1.0], 0).is_err());
         assert!(ParticleRenderInstance::new([0.0; 3], 1.0, [1.0, 1.0, 1.0, 1.1], 0).is_err());
+    }
+
+    #[test]
+    fn particle_sort_is_back_to_front_with_stable_identity_ties() {
+        let camera = Camera3d::new(
+            [0.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 1.0, 0.0],
+            60.0_f32.to_radians(), 1.0, 0.1, 100.0,
+        ).expect("test camera should be valid");
+        let mut particles = [
+            ParticleRenderInstance::new([0.0, 0.0, 2.0], 1.0, [1.0; 4], 20).unwrap(),
+            ParticleRenderInstance::new([0.0, 0.0, 5.0], 1.0, [1.0; 4], 30).unwrap(),
+            ParticleRenderInstance::new([0.0, 0.0, 5.0], 1.0, [1.0; 4], 10).unwrap(),
+        ];
+        sort_back_to_front(&mut particles, camera.position(), [0.0, 0.0, 1.0]);
+        assert_eq!(particles.map(|particle| particle.sort_key()), [10, 30, 20]);
+    }
+
+    #[test]
+    fn particle_shader_parses_and_passes_wgsl_validation() {
+        let source = include_str!("shaders/particles.wgsl");
+        let module = naga::front::wgsl::parse_str(source)
+            .expect("particles.wgsl should parse as valid WGSL syntax");
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::all(),
+        ).validate(&module).expect("particles.wgsl should pass Naga semantic validation");
     }
 
     #[test]
