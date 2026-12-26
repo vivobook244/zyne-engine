@@ -13,6 +13,7 @@ use crate::{
     GraphicsError, LightingData, MeshData, MeshRenderBatch,
     context::{create_depth_texture, encode_scene_passes},
     mesh::GpuMesh,
+    particles::{ParticlePipeline, ParticleRenderInstance},
     pipeline::CubePipeline,
 };
 
@@ -33,6 +34,7 @@ pub struct HeadlessGraphicsContext {
     _depth_texture: wgpu::Texture,
     depth_view: wgpu::TextureView,
     pipeline: CubePipeline,
+    particle_pipeline: ParticlePipeline,
 }
 
 impl HeadlessGraphicsContext {
@@ -85,6 +87,7 @@ impl HeadlessGraphicsContext {
             let target_view = target.create_view(&wgpu::TextureViewDescriptor::default());
             let (depth_texture, depth_view) = create_depth_texture(&device, width, height);
             let pipeline = CubePipeline::new(&device, &queue, wgpu::TextureFormat::Rgba8Unorm);
+            let particle_pipeline = ParticlePipeline::new(&device, wgpu::TextureFormat::Rgba8Unorm);
 
             Ok(Self {
                 _instance: instance,
@@ -99,6 +102,7 @@ impl HeadlessGraphicsContext {
                 _depth_texture: depth_texture,
                 depth_view,
                 pipeline,
+                particle_pipeline,
             })
         })
     }
@@ -174,6 +178,30 @@ impl HeadlessGraphicsContext {
         batches: &[MeshRenderBatch<'_>],
         lighting: &LightingData,
     ) -> Result<Vec<u8>, GraphicsError> {
+        self.render_and_read_pixels_internal(camera, batches, lighting, None)
+    }
+
+    /// Renders a transparent particle batch over an otherwise empty headless scene.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when particle input is invalid, GPU encoding fails, or
+    /// readback cannot complete.
+    pub fn render_particles_and_read_pixels(
+        &mut self,
+        camera: Option<&Camera3d>,
+        particles: &mut [ParticleRenderInstance],
+    ) -> Result<Vec<u8>, GraphicsError> {
+        self.render_and_read_pixels_internal(camera, &[], &LightingData::default(), Some(particles))
+    }
+
+    fn render_and_read_pixels_internal(
+        &mut self,
+        camera: Option<&Camera3d>,
+        batches: &[MeshRenderBatch<'_>],
+        lighting: &LightingData,
+        particles: Option<&mut [ParticleRenderInstance]>,
+    ) -> Result<Vec<u8>, GraphicsError> {
         let bytes_per_row = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
         let padded_bytes_per_row = self
             .width
@@ -211,6 +239,12 @@ impl HeadlessGraphicsContext {
             Some(batches),
             Some(lighting),
         )?;
+        if let Some(particles) = particles {
+            self.particle_pipeline.encode(
+                &self.device, &self.queue, &mut encoder, &self.target_view,
+                &self.depth_view, self.width, self.height, camera, particles,
+            )?;
+        }
         encoder.copy_texture_to_buffer(
             wgpu::TexelCopyTextureInfo {
                 texture: &self.target,
