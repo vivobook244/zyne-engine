@@ -390,7 +390,14 @@ impl GraphicsContext {
         lighting: &LightingData,
         particles: &mut [ParticleRenderInstance],
     ) -> Result<FrameOutcome, GraphicsError> {
-        self.render_frame_internal(camera, None, None, Some(batches), Some(lighting), Some(particles))
+        self.render_frame_internal(
+            camera,
+            None,
+            None,
+            Some(batches),
+            Some(lighting),
+            Some(particles),
+        )
     }
 
     // Keep frame acquisition, resource updates, command encoding, and presentation
