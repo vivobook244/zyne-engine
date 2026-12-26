@@ -1134,3 +1134,15 @@ The user confirmed that all remaining physical-GPU showcase tests work correctly
 - **Architecture boundary:** `zyne-vfx` remains renderer-independent. Runtime maps immutable particle snapshots into a graphics-owned render input type; `zyne-graphics` owns GPU buffers, billboard pipeline, sorting contract, and pass encoding. Do not add a `zyne-vfx` dependency to the graphics crate unless a later audit proves it necessary.
 - Detailed design and acceptance: [Phase 9.4 GPU Particle Rendering Design](PHASE-9-4-GPU-PARTICLE-RENDERING-DESIGN.md), committed at `4b6b848`.
 - **Status:** design kickoff recorded; no source code or dependency changes. Next: review/accept the design, then implement 9.4.1 billboard pipeline and headless pixel regressions.
+
+
+## Phase 9.4.1 implementation checkpoint — 2026-12-26
+
+- **Status:** IMPLEMENTED ON `main`; CI and user-local validation pending. This is not an acceptance claim.
+- Added `ParticleRenderInstance` as a graphics-owned validated input (world center, positive diameter, linear RGBA, stable sort key). The graphics crate does not depend on `zyne-vfx`.
+- Added a camera-facing billboard shader and alpha-blended pipeline targeting the current scene color target. The particle pass loads the opaque color/depth contents, depth-tests with `LessEqual`, and disables depth writes.
+- Added deterministic CPU back-to-front sorting by view depth, with the caller's stable sort key as a tie-breaker. GPU instance upload is batched, capacity-reused, and checked against the device's maximum buffer size.
+- Added `GraphicsContext::render_frame_with_particles` and a headless pixel-readback path. Added tests for particle input validation, stable ordering, WGSL validation, alpha composition, and depth-buffer occlusion. GPU pixel tests are ignored by default and are explicitly enabled on GPU CI/host.
+- Source changes: `particles.rs`, `shaders/particles.wgsl`, `context.rs`, `headless.rs`, `error.rs`, and `lib.rs`.
+- Latest code commit at this checkpoint: `3ca058f8d052423f8651a11b8fd3b445f9e4ce01`. GitHub Actions run #1781 is queued/running; do not accept 9.4.1 until CI and all five user-local gates pass, and the GPU pixel regressions are confirmed.
+- Known scope boundary: no depth sampling/soft particles, sprite textures/atlases, additive blend, trails/beams, compute simulation, or bloom.
