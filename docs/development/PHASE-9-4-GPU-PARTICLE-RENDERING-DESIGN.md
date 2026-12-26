@@ -3,7 +3,7 @@
 **Date:** 2026-12-26  
 **Repository:** `vivobook244/zyne-engine`  
 **Branch:** `main`  
-**Status:** DESIGN KICKOFF RECORDED — implementation not started.  
+**Status:** DESIGN ACCEPTED; 9.4.1 IMPLEMENTED ON `main` — CI and user-local validation pending.  
 **Prerequisite:** Phase 9.3 CPU particle simulation accepted at `d1bbeeccb7dbe6ee45fcebf7672451c6f02c7295`.  
 **Architecture reference:** [Phase 9.0 baseline audit](PHASE-9-0-BASELINE-ARCHITECTURE-AUDIT.md) and [Phase 9.3 VFX contracts](PHASE-9-3-VFX-CONTRACTS-CPU-PARTICLE-SIMULATION.md).
 
@@ -92,3 +92,19 @@ Each slice must pass formatting, strict locked Clippy, workspace tests/check, `g
 **9.4 design kickoff:** recorded on 2026-12-26. No source code, dependency, shader, pipeline, render target, or depth-resource behavior has changed.
 
 **Next action:** implement 9.4.1 only after the design is reviewed. Preserve the CPU VFX API and the renderer's existing HDR/opaque pipeline behavior.
+
+
+## 8. Phase 9.4.1 implementation checkpoint — 2026-12-26
+
+**Status:** implementation is committed to `main`; CI and user-local validation are pending. This is not acceptance.
+
+Implemented first-slice contracts:
+
+- Renderer-owned `ParticleRenderInstance` with validated world center, positive size, linear RGBA, and stable sort key; no dependency from graphics to `zyne-vfx`.
+- Camera-facing quad billboard shader using the active camera right/up basis.
+- Explicit standard alpha blending into the current scene target; opaque depth is loaded and tested with `LessEqual`; particle depth writes are disabled.
+- CPU back-to-front view-depth sort with deterministic sort-key tie breaking.
+- Batched per-frame instance upload with reusable GPU capacity and checked growth against `max_buffer_size`.
+- Windowed frame API and headless readback API; tests cover input validation, sorting, WGSL semantic validation, alpha composition, and depth-buffer occlusion.
+
+**Latest code commit:** `3ca058f8d052423f8651a11b8fd3b445f9e4ce01`. GPU pixel tests are ignored by default; the dedicated GPU CI path must explicitly run them. Acceptance requires all five local validation gates, Ubuntu/Windows/Mesa CI, and user confirmation of physical-GPU visuals.
