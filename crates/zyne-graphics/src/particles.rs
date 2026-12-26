@@ -1,8 +1,8 @@
 //! Camera-facing, alpha-blended GPU particle billboards.
 
 use bytemuck::{Pod, Zeroable};
-use zyne_math::Camera3d;
 use wgpu::util::DeviceExt;
+use zyne_math::Camera3d;
 
 /// One renderer-facing particle. The caller supplies a stable key used to
 /// break equal-depth sorting ties deterministically.
@@ -43,19 +43,27 @@ impl ParticleRenderInstance {
 
     /// Returns the world-space particle center.
     #[must_use]
-    pub const fn center(&self) -> [f32; 3] { self.center }
+    pub const fn center(&self) -> [f32; 3] {
+        self.center
+    }
 
     /// Returns the particle diameter in world units.
     #[must_use]
-    pub const fn size(&self) -> f32 { self.size }
+    pub const fn size(&self) -> f32 {
+        self.size
+    }
 
     /// Returns linear RGBA color.
     #[must_use]
-    pub const fn color(&self) -> [f32; 4] { self.color }
+    pub const fn color(&self) -> [f32; 4] {
+        self.color
+    }
 
     /// Returns the stable sorting identity supplied by the caller.
     #[must_use]
-    pub const fn sort_key(&self) -> u64 { self.sort_key }
+    pub const fn sort_key(&self) -> u64 {
+        self.sort_key
+    }
 }
 
 #[repr(C)]
@@ -68,7 +76,12 @@ struct ParticleGpuInstance {
 impl From<ParticleRenderInstance> for ParticleGpuInstance {
     fn from(value: ParticleRenderInstance) -> Self {
         Self {
-            center_size: [value.center[0], value.center[1], value.center[2], value.size],
+            center_size: [
+                value.center[0],
+                value.center[1],
+                value.center[2],
+                value.size,
+            ],
             color: value.color,
         }
     }
@@ -207,8 +220,12 @@ impl ParticlePipeline {
         camera: Option<&Camera3d>,
         particles: &mut [ParticleRenderInstance],
     ) -> Result<(), crate::GraphicsError> {
-        if particles.is_empty() { return Ok(()); }
-        if width == 0 || height == 0 { return Ok(()); }
+        if particles.is_empty() {
+            return Ok(());
+        }
+        if width == 0 || height == 0 {
+            return Ok(());
+        }
 
         let default_camera;
         let camera = if let Some(camera) = camera {
@@ -217,9 +234,15 @@ impl ParticlePipeline {
             #[allow(clippy::cast_precision_loss)]
             let aspect = width as f32 / height as f32;
             default_camera = Camera3d::new(
-                [4.0, 2.8, 4.0], [0.0, 0.0, 0.0], [0.0, 1.0, 0.0],
-                55.0_f32.to_radians(), aspect, 0.1, 100.0,
-            ).expect("built-in particle camera must be valid");
+                [4.0, 2.8, 4.0],
+                [0.0, 0.0, 0.0],
+                [0.0, 1.0, 0.0],
+                55.0_f32.to_radians(),
+                aspect,
+                0.1,
+                100.0,
+            )
+            .expect("built-in particle camera must be valid");
             &default_camera
         };
 
@@ -238,8 +261,8 @@ impl ParticlePipeline {
         let forward = normalize(sub(target, position));
         sort_back_to_front(particles, position, forward);
 
-        let count = u32::try_from(particles.len())
-            .map_err(|_| crate::GraphicsError::TooManyParticles)?;
+        let count =
+            u32::try_from(particles.len()).map_err(|_| crate::GraphicsError::TooManyParticles)?;
         let required_bytes = u64::try_from(particles.len())
             .map_err(|_| crate::GraphicsError::TooManyParticles)?
             .checked_mul(std::mem::size_of::<ParticleGpuInstance>() as u64)
@@ -325,7 +348,9 @@ fn sort_back_to_front(
     particles.sort_by(|a, b| {
         let depth_a = dot(sub(a.center, camera_position), camera_forward);
         let depth_b = dot(sub(b.center, camera_position), camera_forward);
-        depth_b.total_cmp(&depth_a).then_with(|| a.sort_key.cmp(&b.sort_key))
+        depth_b
+            .total_cmp(&depth_a)
+            .then_with(|| a.sort_key.cmp(&b.sort_key))
     });
 }
 
@@ -345,9 +370,15 @@ mod tests {
     #[test]
     fn particle_sort_is_back_to_front_with_stable_identity_ties() {
         let camera = Camera3d::new(
-            [0.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 1.0, 0.0],
-            60.0_f32.to_radians(), 1.0, 0.1, 100.0,
-        ).expect("test camera should be valid");
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [0.0, 1.0, 0.0],
+            60.0_f32.to_radians(),
+            1.0,
+            0.1,
+            100.0,
+        )
+        .expect("test camera should be valid");
         let mut particles = [
             ParticleRenderInstance::new([0.0, 0.0, 2.0], 1.0, [1.0; 4], 20).unwrap(),
             ParticleRenderInstance::new([0.0, 0.0, 5.0], 1.0, [1.0; 4], 30).unwrap(),
@@ -365,13 +396,16 @@ mod tests {
         naga::valid::Validator::new(
             naga::valid::ValidationFlags::all(),
             naga::valid::Capabilities::all(),
-        ).validate(&module).expect("particles.wgsl should pass Naga semantic validation");
+        )
+        .validate(&module)
+        .expect("particles.wgsl should pass Naga semantic validation");
     }
 
     #[test]
     fn particle_instance_accepts_finite_linear_rgba() {
-        let particle = ParticleRenderInstance::new([1.0, 2.0, 3.0], 0.5, [2.0, 0.5, 0.25, 0.75], 42)
-            .expect("valid particle should be accepted");
+        let particle =
+            ParticleRenderInstance::new([1.0, 2.0, 3.0], 0.5, [2.0, 0.5, 0.25, 0.75], 42)
+                .expect("valid particle should be accepted");
         assert_eq!(particle.center(), [1.0, 2.0, 3.0]);
         assert_eq!(particle.size(), 0.5);
         assert_eq!(particle.sort_key(), 42);
