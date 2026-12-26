@@ -9,6 +9,7 @@ mod material;
 mod mesh;
 mod pipeline;
 mod presentation;
+mod particles;
 mod skinning;
 mod texture;
 
@@ -20,6 +21,7 @@ pub use lighting::{
     PointLightData, SpotLightData,
 };
 pub use material::MaterialData;
+pub use particles::ParticleRenderInstance;
 pub use mesh::{GpuMaterial, GpuMesh, MeshData, MeshError, MeshRenderBatch, MeshVertex};
 pub use skinning::{JointPalette, JointPaletteError, MAX_JOINT_PALETTE_JOINTS};
 pub use texture::{GpuTexture, TextureColorSpace};
