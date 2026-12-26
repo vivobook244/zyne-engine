@@ -84,3 +84,14 @@ jobs:
           WGPU_BACKEND: vulkan
           XDG_RUNTIME_DIR: /tmp/xdg-runtime
         run: cargo test --locked -p zyne-graphics headless_scene_pass_casts_independently_skinned_directional_shadows_into_pixel_output -- --ignored --nocapture
+
+      - name: Test particle alpha blending pixels
+        env:
+          WGPU_BACKEND: vulkan
+          XDG_RUNTIME_DIR: /tmp/xdg-runtime
+        run: cargo test --locked -p zyne-graphics particle_billboard_alpha_blends_into_the_scene_target -- --ignored --nocapture
+      - name: Test particle opaque-depth occlusion pixels
+        env:
+          WGPU_BACKEND: vulkan
+          XDG_RUNTIME_DIR: /tmp/xdg-runtime
+        run: cargo test --locked -p zyne-graphics opaque_depth_occluder_rejects_particle_fragments -- --ignored --nocapture
