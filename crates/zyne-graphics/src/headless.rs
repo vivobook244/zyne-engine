@@ -375,7 +375,6 @@ impl HeadlessGraphicsContext {
     }
 }
 
-
 #[cfg(test)]
 mod particle_pixel_tests {
     use super::HeadlessGraphicsContext;
