@@ -27,6 +27,10 @@ pub enum GraphicsError {
     InvalidExposure,
     /// Scene instance count exceeds the supported GPU buffer or draw range.
     TooManyInstances,
+    /// Particle input contains non-finite values or an invalid size/color.
+    InvalidParticleInstance,
+    /// Particle count exceeds the supported GPU buffer or draw range.
+    TooManyParticles,
     /// A mesh vertex or index buffer exceeds the device's supported size.
     MeshBufferTooLarge,
     /// Texture dimensions are zero or exceed the device's 2D texture limit.
@@ -83,6 +87,12 @@ impl fmt::Display for GraphicsError {
             ),
             Self::TooManyInstances => {
                 formatter.write_str("scene contains too many render instances for this GPU")
+            }
+            Self::InvalidParticleInstance => {
+                formatter.write_str("particle center, size, or linear RGBA color is invalid")
+            }
+            Self::TooManyParticles => {
+                formatter.write_str("particle batch exceeds the supported GPU buffer or draw range")
             }
             Self::MeshBufferTooLarge => {
                 formatter.write_str("mesh buffers exceed the supported GPU buffer size")
