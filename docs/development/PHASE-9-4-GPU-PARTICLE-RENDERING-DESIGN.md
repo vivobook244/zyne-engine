@@ -107,4 +107,4 @@ Implemented first-slice contracts:
 - Batched per-frame instance upload with reusable GPU capacity and checked growth against `max_buffer_size`.
 - Windowed frame API and headless readback API; tests cover input validation, sorting, WGSL semantic validation, alpha composition, and depth-buffer occlusion.
 
-**Latest code commit:** `3ca058f8d052423f8651a11b8fd3b445f9e4ce01`. GPU pixel tests are ignored by default; the dedicated GPU CI path must explicitly run them. Acceptance requires all five local validation gates, Ubuntu/Windows/Mesa CI, and user confirmation of physical-GPU visuals.
+**Latest code commit:** `c196b7f60a3902e9f0fc16dcbe05d05b8eeb0741`. GPU pixel tests are ignored by default; the dedicated GPU CI path explicitly runs both particle alpha-blending and opaque-depth-occlusion regressions. GitHub Actions run [#1799](https://github.com/vivobook244/zyne-engine/actions/runs/51899077470): Ubuntu validation and Mesa GPU pixel regressions have passed; Windows validation is still running at this checkpoint. Acceptance requires all five local validation gates, Ubuntu/Windows/Mesa CI, and user confirmation of physical-GPU visuals.
