@@ -240,8 +240,6 @@ impl ParticlePipeline {
 
         let count = u32::try_from(particles.len())
             .map_err(|_| crate::GraphicsError::TooManyParticles)?;
-        self.staging.clear();
-        self.staging.extend(particles.iter().copied().map(ParticleGpuInstance::from));
         let required_bytes = u64::try_from(particles.len())
             .map_err(|_| crate::GraphicsError::TooManyParticles)?
             .checked_mul(std::mem::size_of::<ParticleGpuInstance>() as u64)
@@ -271,6 +269,8 @@ impl ParticlePipeline {
             self.instance_capacity = capacity;
             self.staging.reserve(capacity.saturating_sub(self.staging.capacity()));
         }
+        self.staging.clear();
+        self.staging.extend(particles.iter().copied().map(ParticleGpuInstance::from));
         queue.write_buffer(&self.instance_buffer, 0, bytemuck::cast_slice(&self.staging));
 
         let color_attachments = [Some(wgpu::RenderPassColorAttachment {
