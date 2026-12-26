@@ -298,7 +298,7 @@ impl ParticlePipeline {
             });
             self.instance_capacity = capacity;
             self.staging
-                .reserve(capacity.saturating_sub(self.staging.capacity()));
+                .reserve(capacity.saturating_sub(self.staging.len()));
         }
         self.staging.clear();
         self.staging
@@ -389,9 +389,12 @@ mod tests {
         )
         .expect("test camera should be valid");
         let mut particles = [
-            ParticleRenderInstance::new([0.0, 0.0, 2.0], 1.0, [1.0; 4], 20).unwrap(),
-            ParticleRenderInstance::new([0.0, 0.0, 5.0], 1.0, [1.0; 4], 30).unwrap(),
-            ParticleRenderInstance::new([0.0, 0.0, 5.0], 1.0, [1.0; 4], 10).unwrap(),
+            ParticleRenderInstance::new([0.0, 0.0, 2.0], 1.0, [1.0; 4], 20)
+                .expect("particle input should be valid"),
+            ParticleRenderInstance::new([0.0, 0.0, 5.0], 1.0, [1.0; 4], 30)
+                .expect("particle input should be valid"),
+            ParticleRenderInstance::new([0.0, 0.0, 5.0], 1.0, [1.0; 4], 10)
+                .expect("particle input should be valid"),
         ];
         sort_back_to_front(&mut particles, camera.position(), [0.0, 0.0, 1.0]);
         assert_eq!(particles.map(|particle| particle.sort_key()), [10, 30, 20]);
