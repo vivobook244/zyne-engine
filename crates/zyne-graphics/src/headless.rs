@@ -181,6 +181,22 @@ impl HeadlessGraphicsContext {
         self.render_and_read_pixels_internal(camera, batches, lighting, None, None)
     }
 
+    /// Renders opaque mesh batches followed by a transparent particle batch and
+    /// reads back tightly packed row-major RGBA8 pixels.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when scene/particle encoding or GPU readback fails.
+    pub fn render_and_read_pixels_with_particles(
+        &mut self,
+        camera: Option<&Camera3d>,
+        batches: &[MeshRenderBatch<'_>],
+        lighting: &LightingData,
+        particles: &mut [ParticleRenderInstance],
+    ) -> Result<Vec<u8>, GraphicsError> {
+        self.render_and_read_pixels_internal(camera, batches, lighting, Some(particles), None)
+    }
+
     /// Renders a transparent particle batch over an otherwise empty headless scene.
     ///
     /// # Errors
