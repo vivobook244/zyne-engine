@@ -94,6 +94,7 @@ pub(super) struct ParticlePipeline {
     camera_bind_group: wgpu::BindGroup,
     instance_buffer: wgpu::Buffer,
     instance_capacity: usize,
+    staging: Vec<ParticleGpuInstance>,
 }
 
 impl ParticlePipeline {
@@ -190,6 +191,7 @@ impl ParticlePipeline {
             camera_bind_group,
             instance_buffer,
             instance_capacity: 1,
+            staging: Vec::with_capacity(1),
         }
     }
 
@@ -238,16 +240,28 @@ impl ParticlePipeline {
 
         let count = u32::try_from(particles.len())
             .map_err(|_| crate::GraphicsError::TooManyParticles)?;
+        self.staging.clear();
+        self.staging.extend(particles.iter().copied().map(ParticleGpuInstance::from));
+        let required_bytes = u64::try_from(particles.len())
+            .map_err(|_| crate::GraphicsError::TooManyParticles)?
+            .checked_mul(std::mem::size_of::<ParticleGpuInstance>() as u64)
+            .ok_or(crate::GraphicsError::TooManyParticles)?;
+        let maximum_buffer_size = device.limits().max_buffer_size;
+        if required_bytes > maximum_buffer_size {
+            return Err(crate::GraphicsError::TooManyParticles);
+        }
         if particles.len() > self.instance_capacity {
-            let capacity = particles.len().checked_next_power_of_two()
-                .ok_or(crate::GraphicsError::TooManyParticles)?;
-            let byte_size = u64::try_from(capacity)
+            let rounded_capacity = particles.len().checked_next_power_of_two()
+                .unwrap_or(particles.len());
+            let rounded_bytes = u64::try_from(rounded_capacity)
                 .map_err(|_| crate::GraphicsError::TooManyParticles)?
                 .checked_mul(std::mem::size_of::<ParticleGpuInstance>() as u64)
                 .ok_or(crate::GraphicsError::TooManyParticles)?;
-            if byte_size > device.limits().max_buffer_size {
-                return Err(crate::GraphicsError::TooManyParticles);
-            }
+            let (capacity, byte_size) = if rounded_bytes <= maximum_buffer_size {
+                (rounded_capacity, rounded_bytes)
+            } else {
+                (particles.len(), required_bytes)
+            };
             self.instance_buffer = device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("ZYNE Particle Instance Buffer"),
                 size: byte_size,
@@ -255,9 +269,9 @@ impl ParticlePipeline {
                 mapped_at_creation: false,
             });
             self.instance_capacity = capacity;
+            self.staging.reserve(capacity.saturating_sub(self.staging.capacity()));
         }
-        let gpu_instances = particles.iter().copied().map(ParticleGpuInstance::from).collect::<Vec<_>>();
-        queue.write_buffer(&self.instance_buffer, 0, bytemuck::cast_slice(&gpu_instances));
+        queue.write_buffer(&self.instance_buffer, 0, bytemuck::cast_slice(&self.staging));
 
         let color_attachments = [Some(wgpu::RenderPassColorAttachment {
             view: color_view,
