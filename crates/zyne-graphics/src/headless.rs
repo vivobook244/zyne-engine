@@ -178,7 +178,7 @@ impl HeadlessGraphicsContext {
         batches: &[MeshRenderBatch<'_>],
         lighting: &LightingData,
     ) -> Result<Vec<u8>, GraphicsError> {
-        self.render_and_read_pixels_internal(camera, batches, lighting, None)
+        self.render_and_read_pixels_internal(camera, batches, lighting, None, None)
     }
 
     /// Renders a transparent particle batch over an otherwise empty headless scene.
@@ -192,7 +192,7 @@ impl HeadlessGraphicsContext {
         camera: Option<&Camera3d>,
         particles: &mut [ParticleRenderInstance],
     ) -> Result<Vec<u8>, GraphicsError> {
-        self.render_and_read_pixels_internal(camera, &[], &LightingData::default(), Some(particles))
+        self.render_and_read_pixels_internal(camera, &[], &LightingData::default(), Some(particles), None)
     }
 
     fn render_and_read_pixels_internal(
@@ -201,6 +201,7 @@ impl HeadlessGraphicsContext {
         batches: &[MeshRenderBatch<'_>],
         lighting: &LightingData,
         particles: Option<&mut [ParticleRenderInstance]>,
+        depth_clear_override: Option<f32>,
     ) -> Result<Vec<u8>, GraphicsError> {
         let bytes_per_row = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
         let padded_bytes_per_row = self
@@ -239,6 +240,23 @@ impl HeadlessGraphicsContext {
             Some(batches),
             Some(lighting),
         )?;
+        if let Some(depth_clear) = depth_clear_override {
+            let mut depth_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("ZYNE Headless Particle Depth Occluder"),
+                color_attachments: &[],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &self.depth_view,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(depth_clear),
+                        store: wgpu::StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+            });
+            depth_pass.end();
+        }
         if let Some(particles) = particles {
             self.particle_pipeline.encode(
                 &self.device, &self.queue, &mut encoder, &self.target_view,
@@ -301,6 +319,17 @@ impl HeadlessGraphicsContext {
     /// # Errors
     ///
     /// Returns an error when rendering or GPU readback cannot complete.
+    #[cfg(test)]
+    fn render_particles_behind_depth_occluder(
+        &mut self,
+        camera: Option<&Camera3d>,
+        particles: &mut [ParticleRenderInstance],
+    ) -> Result<Vec<u8>, GraphicsError> {
+        self.render_and_read_pixels_internal(
+            camera, &[], &LightingData::default(), Some(particles), Some(0.0),
+        )
+    }
+
     pub fn render_mesh_and_read_pixels(
         &mut self,
         camera: Option<&Camera3d>,
@@ -311,5 +340,59 @@ impl HeadlessGraphicsContext {
         let transforms = [*transform];
         let batches = [MeshRenderBatch::new(mesh, &transforms)];
         self.render_and_read_pixels(camera, &batches, lighting)
+    }
+}
+
+
+#[cfg(test)]
+mod particle_pixel_tests {
+    use super::HeadlessGraphicsContext;
+    use crate::ParticleRenderInstance;
+    use zyne_math::Camera3d;
+
+    fn test_camera() -> Camera3d {
+        Camera3d::new(
+            [0.0, 0.0, -5.0],
+            [0.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            60.0_f32.to_radians(),
+            1.0,
+            0.1,
+            100.0,
+        ).expect("particle test camera should be valid")
+    }
+
+    fn test_particle() -> [ParticleRenderInstance; 1] {
+        [ParticleRenderInstance::new(
+            [0.0, 0.0, 0.0], 1.5, [1.0, 0.0, 0.0, 0.5], 1,
+        ).expect("particle test input should be valid")]
+    }
+
+    #[test]
+    #[ignore = "requires a headless GPU adapter; run explicitly on a GPU host"]
+    fn particle_billboard_alpha_blends_into_the_scene_target() {
+        let mut graphics = HeadlessGraphicsContext::new(64, 64)
+            .expect("headless GPU should initialize for particle pixel regression");
+        let camera = test_camera();
+        let mut particles = test_particle();
+        let pixels = graphics.render_particles_and_read_pixels(Some(&camera), &mut particles)
+            .expect("particle frame should render and read back");
+        let center = ((32 * 64 + 32) * 4) as usize;
+        assert!(pixels[center] > 110, "red channel should show alpha-blended particle: {:?}", &pixels[center..center + 4]);
+        assert!(pixels[center + 1] < 24, "green channel should remain near the scene clear color: {:?}", &pixels[center..center + 4]);
+        assert!(pixels[center + 2] < 30, "blue channel should remain near the scene clear color: {:?}", &pixels[center..center + 4]);
+    }
+
+    #[test]
+    #[ignore = "requires a headless GPU adapter; run explicitly on a GPU host"]
+    fn opaque_depth_occluder_rejects_particle_fragments() {
+        let mut graphics = HeadlessGraphicsContext::new(64, 64)
+            .expect("headless GPU should initialize for particle depth regression");
+        let camera = test_camera();
+        let mut particles = test_particle();
+        let pixels = graphics.render_particles_behind_depth_occluder(Some(&camera), &mut particles)
+            .expect("occluded particle frame should render and read back");
+        let center = ((32 * 64 + 32) * 4) as usize;
+        assert!(pixels[center] < 40, "occluded particle must not alter scene clear color: {:?}", &pixels[center..center + 4]);
     }
 }
