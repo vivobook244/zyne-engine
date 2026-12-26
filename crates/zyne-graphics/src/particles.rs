@@ -305,7 +305,11 @@ impl ParticlePipeline {
         self.staging.clear();
         self.staging
             .extend(particles.iter().copied().map(ParticleGpuInstance::from));
-        queue.write_buffer(&self.instance_buffer, 0, bytemuck::cast_slice(&self.staging));
+        queue.write_buffer(
+            &self.instance_buffer,
+            0,
+            bytemuck::cast_slice(&self.staging),
+        );
 
         let color_attachments = [Some(wgpu::RenderPassColorAttachment {
             view: color_view,
