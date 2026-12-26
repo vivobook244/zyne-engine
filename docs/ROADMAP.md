@@ -1,9 +1,9 @@
 # ZYNE Development Roadmap
 
-**Last reconciled:** 2026-12-25  
+**Last reconciled:** 2026-12-26  
 **Repository:** `vivobook244/zyne-engine`  
 **Active branch:** `main`  
-**Documentation update:** Phase 8 remains CLOSED. Phase 9.2.3 Runtime Audio Synchronization was accepted on 2026-12-25 at `cd76d47` after CI #1724 and user-confirmed local validation (535 passed, 0 failed, 3 ignored). Phase 9.3 design was recorded at `4315011`; 9.3.1 added the dependency-free `zyne-vfx` crate and validated definition contracts, with CI and user-local validation pending.
+**Documentation update:** Phase 8 remains CLOSED. Phase 9.3 VFX Contracts & Deterministic CPU Particle Simulation was accepted at `d1bbeeccb7dbe6ee45fcebf7672451c6f02c7295` after all five user-local gates and CI run [#51728173646](https://github.com/vivobook244/zyne-engine/actions/runs/51728173646) passed. Phase 9.4 GPU particle rendering design kickoff is recorded; implementation has not started.
 
 This is the master roadmap and status index for Phases 0–11. Whenever a phase or subphase is passed, record the transition in its tracker or the latest active-work Markdown file, including date, commit, validation evidence, and remaining limitations. The consolidated historical index is [docs/development/PHASE-CHECKPOINTS.md](development/PHASE-CHECKPOINTS.md); update it alongside the detailed tracker so phase history can be traced from one place.
 
@@ -38,7 +38,7 @@ The initial architecture audit and first collision/trigger slice are recorded in
 | 6 | Physics & Collision | **COMPLETED — 2026-12-02** | [Phase 6 tracker](development/PHASE-6-PHYSICS-COLLISION.md); [collision hardening audit](development/PHASE-6-COLLISION-HARDENING-AUDIT.md); CI #826 and user-reported Kali validation/showcase acceptance |
 | 7 | Character & Animation | **COMPLETED — 2026-12-14** | [Phase 7 architecture audit](development/PHASE-7-CHARACTER-ANIMATION-AUDIT.md); [Phase 7.2 tracker](development/PHASE-7-2-SKELETAL-ASSET-IMPORT.md); [Phase 7.3 tracker](development/PHASE-7-3-ANIMATION-RUNTIME.md); [Phase 7.4 tracker](development/PHASE-7-4-GPU-SKELETAL-SKINNING.md); [Phase 7.5 tracker](development/PHASE-7-5-CHARACTER-ANIMATION-STATE-MACHINE.md); [Phase 7.6 tracker](development/PHASE-7-6-CONTROLLABLE-CHARACTER-SHOWCASE.md); [Phase 7.7 tracker](development/PHASE-7-7-CONTROLLABLE-CHARACTER-POLISH.md) | 7.1–7.7 accepted. Final 7.7.5 head `d768bc7`; CI #1326 green on Ubuntu, Windows, and Mesa. User-local gates passed (462 passed, 0 failed, 3 ignored), and four physical-GPU camera/movement scenarios passed. |
 | 8 | Camera & Gameplay Framework | **COMPLETED — 2026-12-23** | [Phase 8.5 integrated regression](development/PHASE-8-5-INTEGRATED-REGRESSION-DESIGN.md); final acceptance and all eight user-confirmed visual checks recorded in [Phase Checkpoints](development/PHASE-CHECKPOINTS.md) at `6fd8e6e` |
-| 9 | Audio & Visual Effects | **IN PROGRESS — 9.0, 9.1, 9.2.1–9.2.3 ACCEPTED; 9.3.1 IMPLEMENTED / CI PENDING** | [Phase 9.0 audit](development/PHASE-9-0-BASELINE-ARCHITECTURE-AUDIT.md); [Phase 9.1 audio architecture decision](development/PHASE-9-1-AUDIO-ARCHITECTURE-DECISION.md); [Phase 9.1 audio foundation](development/PHASE-9-1-AUDIO-FOUNDATION.md); [Phase 9.2 design](development/PHASE-9-2-AUDIO-SCENE-INTEGRATION-DESIGN.md); [Phase 9.3 VFX design](development/PHASE-9-3-VFX-CONTRACTS-CPU-PARTICLE-SIMULATION.md) |
+| 9 | Audio & Visual Effects | **IN PROGRESS — 9.0–9.3 ACCEPTED; 9.4 DESIGN KICKOFF** | [Phase 9.0 audit](development/PHASE-9-0-BASELINE-ARCHITECTURE-AUDIT.md); [Phase 9.1 audio architecture decision](development/PHASE-9-1-AUDIO-ARCHITECTURE-DECISION.md); [Phase 9.1 audio foundation](development/PHASE-9-1-AUDIO-FOUNDATION.md); [Phase 9.2 design](development/PHASE-9-2-AUDIO-SCENE-INTEGRATION-DESIGN.md); [Phase 9.3 VFX design](development/PHASE-9-3-VFX-CONTRACTS-CPU-PARTICLE-SIMULATION.md); [Phase 9.4 GPU particle rendering design](development/PHASE-9-4-GPU-PARTICLE-RENDERING-DESIGN.md) |
 | 10 | ZYNE Studio | PLANNED | Not started |
 | 11 | Build, Optimization & Release | PLANNED | Not started |
 
@@ -370,3 +370,10 @@ The starting head is `f0b2c38`, with CI #1664 green on Ubuntu, Windows, and Mesa
 The design record is [Phase 9.2 — Audio Scene Integration, Spatial Playback & Asset Pipeline](development/PHASE-9-2-AUDIO-SCENE-INTEGRATION-DESIGN.md), committed at `1d7775c`. The selected ownership boundary is: serializable listener/emitter settings in `zyne-scene`; audio resource metadata and cache residency in `zyne-assets`; Kira spatial voices hidden in `zyne-audio`; and listener selection, world-transform synchronization, and entity/scene/shutdown cleanup in `zyne-runtime`. Audio initialization remains opt-in so existing non-audio applications do not require an output device.
 
 **Status: Phase 9.2 design recorded; implementation not yet started.** Next: 9.2.1 scene listener/emitter contracts and backward-compatible RON persistence tests. See the detailed design record for implementation slices and acceptance criteria.
+
+
+## Phase 9.3 acceptance and Phase 9.4 kickoff — 2026-12-26
+
+Phase 9.3 is accepted at `d1bbeeccb7dbe6ee45fcebf7672451c6f02c7295`. User-local formatting, strict locked Clippy, workspace tests, workspace check, and diff check passed. VFX tests reported 31 passed, 0 failed. GitHub Actions run [#51728173646](https://github.com/vivobook244/zyne-engine/actions/runs/51728173646) passed Ubuntu, Windows, and Mesa lavapipe jobs. The two non-fatal workspace metadata warnings for `authors` and `repository` remain unchanged.
+
+Phase 9.4 now begins with a design-first checkpoint: GPU billboards, alpha-blended transparent rendering into HDR, opaque-depth testing without particle depth writes, deterministic back-to-front ordering, bounded per-frame instance upload, and headless GPU pixel regressions. The first slice deliberately excludes depth sampling/soft particles, texture atlases, additive blending, trails/beams, compute simulation, bloom, and VFX asset/editor workflows. See [Phase 9.4 design](development/PHASE-9-4-GPU-PARTICLE-RENDERING-DESIGN.md). No Phase 9.4 implementation is claimed yet.
