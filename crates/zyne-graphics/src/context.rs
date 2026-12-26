@@ -13,6 +13,7 @@ use zyne_platform::PlatformWindow;
 use crate::{
     FrameOutcome, GpuMaterial, GpuTexture, GraphicsError, LightingData, MaterialData,
     mesh::{GpuMesh, MeshBounds, MeshData, MeshRenderBatch},
+    particles::{ParticlePipeline, ParticleRenderInstance},
     pipeline::CubePipeline,
     presentation::{HDR_FORMAT, HdrRenderTarget, PresentationPipeline, is_valid_exposure_ev},
     texture::TextureColorSpace,
@@ -50,6 +51,7 @@ pub struct GraphicsContext {
     surface: Surface<'static>,
     surface_config: SurfaceConfiguration,
     cube_pipeline: CubePipeline,
+    particle_pipeline: ParticlePipeline,
     hdr_target: HdrRenderTarget,
     presentation_pipeline: PresentationPipeline,
     presentation_bind_group: wgpu::BindGroup,
@@ -112,6 +114,7 @@ impl GraphicsContext {
         let surface_config = build_surface_configuration(&capabilities, size.width, size.height)?;
         surface.configure(&device, &surface_config);
         let cube_pipeline = CubePipeline::new(&device, &queue, HDR_FORMAT);
+        let particle_pipeline = ParticlePipeline::new(&device, HDR_FORMAT);
         let hdr_target = HdrRenderTarget::new(&device, surface_config.width, surface_config.height);
         let presentation_pipeline = PresentationPipeline::new(&device, surface_config.format);
         let presentation_bind_group =
@@ -140,6 +143,7 @@ impl GraphicsContext {
             surface,
             surface_config,
             cube_pipeline,
+            particle_pipeline,
             hdr_target,
             presentation_pipeline,
             presentation_bind_group,
@@ -247,7 +251,7 @@ impl GraphicsContext {
     /// Returns an error when frame acquisition cannot recover or GPU memory is
     /// exhausted.
     pub fn render_frame(&mut self) -> Result<FrameOutcome, GraphicsError> {
-        self.render_frame_internal(None, None, None, None, None)
+        self.render_frame_internal(None, None, None, None, None, None)
     }
 
     /// Sets presentation exposure compensation in EV stops.
@@ -284,7 +288,7 @@ impl GraphicsContext {
         &mut self,
         camera: &Camera3d,
     ) -> Result<FrameOutcome, GraphicsError> {
-        self.render_frame_internal(Some(camera), None, None, None, None)
+        self.render_frame_internal(Some(camera), None, None, None, None, None)
     }
 
     /// Renders all supplied transforms as instances of the built-in cube mesh.
@@ -301,7 +305,7 @@ impl GraphicsContext {
         camera: Option<&Camera3d>,
         transforms: &[Transform3d],
     ) -> Result<FrameOutcome, GraphicsError> {
-        self.render_frame_internal(camera, Some(transforms), None, None, None)
+        self.render_frame_internal(camera, Some(transforms), None, None, None, None)
     }
 
     /// Renders an uploaded mesh with one or more transforms using indexed drawing.
@@ -319,7 +323,7 @@ impl GraphicsContext {
         mesh: &GpuMesh,
         transforms: &[Transform3d],
     ) -> Result<FrameOutcome, GraphicsError> {
-        self.render_frame_internal(camera, Some(transforms), Some(mesh), None, None)
+        self.render_frame_internal(camera, Some(transforms), Some(mesh), None, None, None)
     }
 
     /// Renders multiple uploaded meshes in one frame using instanced indexed draws.
@@ -336,7 +340,7 @@ impl GraphicsContext {
         camera: Option<&Camera3d>,
         batches: &[MeshRenderBatch<'_>],
     ) -> Result<FrameOutcome, GraphicsError> {
-        self.render_frame_internal(camera, None, None, Some(batches), None)
+        self.render_frame_internal(camera, None, None, Some(batches), None, None)
     }
 
     /// Renders scene mesh batches using the supplied Blinn–Phong lighting snapshot.
@@ -350,7 +354,24 @@ impl GraphicsContext {
         batches: &[MeshRenderBatch<'_>],
         lighting: &LightingData,
     ) -> Result<FrameOutcome, GraphicsError> {
-        self.render_frame_internal(camera, None, None, Some(batches), Some(lighting))
+        self.render_frame_internal(camera, None, None, Some(batches), Some(lighting), None)
+    }
+
+    /// Renders the built-in scene and a batch of camera-facing transparent particles.
+    ///
+    /// Particles are sorted back-to-front in view space. Equal-depth particles use
+    /// their caller-supplied stable sort key as a deterministic tie-breaker.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when particle data is invalid, the instance buffer exceeds
+    /// device limits, or frame acquisition/presentation fails.
+    pub fn render_frame_with_particles(
+        &mut self,
+        camera: Option<&Camera3d>,
+        particles: &mut [ParticleRenderInstance],
+    ) -> Result<FrameOutcome, GraphicsError> {
+        self.render_frame_internal(camera, None, None, None, None, Some(particles))
     }
 
     // Keep frame acquisition, resource updates, command encoding, and presentation
@@ -363,6 +384,7 @@ impl GraphicsContext {
         mesh: Option<&GpuMesh>,
         mesh_batches: Option<&[MeshRenderBatch<'_>]>,
         lighting: Option<&LightingData>,
+        particles: Option<&mut [ParticleRenderInstance]>,
     ) -> Result<FrameOutcome, GraphicsError> {
         if self.surface_suspended {
             return Ok(FrameOutcome::Skipped);
@@ -396,6 +418,20 @@ impl GraphicsContext {
             mesh_batches,
             lighting,
         )?;
+
+        if let Some(particles) = particles {
+            self.particle_pipeline.encode(
+                &self.device,
+                &self.queue,
+                &mut encoder,
+                self.hdr_target.view(),
+                &self.depth_view,
+                self.surface_config.width,
+                self.surface_config.height,
+                camera,
+                particles,
+            )?;
+        }
 
         {
             let color_attachments = [Some(RenderPassColorAttachment {
