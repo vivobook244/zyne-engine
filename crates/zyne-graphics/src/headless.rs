@@ -217,6 +217,12 @@ impl HeadlessGraphicsContext {
         )
     }
 
+    /// Encodes scene and optional particle passes, then reads the target back.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when render encoding, GPU submission, or pixel readback fails.
+    #[allow(clippy::too_many_lines)]
     fn render_and_read_pixels_internal(
         &mut self,
         camera: Option<&Camera3d>,
@@ -342,11 +348,6 @@ impl HeadlessGraphicsContext {
         Ok(pixels)
     }
 
-    /// Renders a single non-instanced mesh using the supplied transform.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error when rendering or GPU readback cannot complete.
     #[cfg(test)]
     fn render_particles_behind_depth_occluder(
         &mut self,
@@ -362,6 +363,11 @@ impl HeadlessGraphicsContext {
         )
     }
 
+    /// Renders a single non-instanced mesh using the supplied transform.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when rendering or GPU readback cannot complete.
     pub fn render_mesh_and_read_pixels(
         &mut self,
         camera: Option<&Camera3d>,
