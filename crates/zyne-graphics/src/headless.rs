@@ -208,7 +208,13 @@ impl HeadlessGraphicsContext {
         camera: Option<&Camera3d>,
         particles: &mut [ParticleRenderInstance],
     ) -> Result<Vec<u8>, GraphicsError> {
-        self.render_and_read_pixels_internal(camera, &[], &LightingData::default(), Some(particles), None)
+        self.render_and_read_pixels_internal(
+            camera,
+            &[],
+            &LightingData::default(),
+            Some(particles),
+            None,
+        )
     }
 
     fn render_and_read_pixels_internal(
@@ -257,7 +263,7 @@ impl HeadlessGraphicsContext {
             Some(lighting),
         )?;
         if let Some(depth_clear) = depth_clear_override {
-            let depth_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            let _depth_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("ZYNE Headless Particle Depth Occluder"),
                 color_attachments: &[],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
@@ -271,12 +277,18 @@ impl HeadlessGraphicsContext {
                 timestamp_writes: None,
                 occlusion_query_set: None,
             });
-            depth_pass.end();
         }
         if let Some(particles) = particles {
             self.particle_pipeline.encode(
-                &self.device, &self.queue, &mut encoder, &self.target_view,
-                &self.depth_view, self.width, self.height, camera, particles,
+                &self.device,
+                &self.queue,
+                &mut encoder,
+                &self.target_view,
+                &self.depth_view,
+                self.width,
+                self.height,
+                camera,
+                particles,
             )?;
         }
         encoder.copy_texture_to_buffer(
@@ -342,7 +354,11 @@ impl HeadlessGraphicsContext {
         particles: &mut [ParticleRenderInstance],
     ) -> Result<Vec<u8>, GraphicsError> {
         self.render_and_read_pixels_internal(
-            camera, &[], &LightingData::default(), Some(particles), Some(0.0),
+            camera,
+            &[],
+            &LightingData::default(),
+            Some(particles),
+            Some(0.0),
         )
     }
 
@@ -375,13 +391,15 @@ mod particle_pixel_tests {
             1.0,
             0.1,
             100.0,
-        ).expect("particle test camera should be valid")
+        )
+        .expect("particle test camera should be valid")
     }
 
     fn test_particle() -> [ParticleRenderInstance; 1] {
-        [ParticleRenderInstance::new(
-            [0.0, 0.0, 0.0], 1.5, [1.0, 0.0, 0.0, 0.5], 1,
-        ).expect("particle test input should be valid")]
+        [
+            ParticleRenderInstance::new([0.0, 0.0, 0.0], 1.5, [1.0, 0.0, 0.0, 0.5], 1)
+                .expect("particle test input should be valid"),
+        ]
     }
 
     #[test]
@@ -391,12 +409,25 @@ mod particle_pixel_tests {
             .expect("headless GPU should initialize for particle pixel regression");
         let camera = test_camera();
         let mut particles = test_particle();
-        let pixels = graphics.render_particles_and_read_pixels(Some(&camera), &mut particles)
+        let pixels = graphics
+            .render_particles_and_read_pixels(Some(&camera), &mut particles)
             .expect("particle frame should render and read back");
         let center = ((32 * 64 + 32) * 4) as usize;
-        assert!(pixels[center] > 110, "red channel should show alpha-blended particle: {:?}", &pixels[center..center + 4]);
-        assert!(pixels[center + 1] < 24, "green channel should remain near the scene clear color: {:?}", &pixels[center..center + 4]);
-        assert!(pixels[center + 2] < 30, "blue channel should remain near the scene clear color: {:?}", &pixels[center..center + 4]);
+        assert!(
+            pixels[center] > 110,
+            "red channel should show alpha-blended particle: {:?}",
+            &pixels[center..center + 4]
+        );
+        assert!(
+            pixels[center + 1] < 24,
+            "green channel should remain near the scene clear color: {:?}",
+            &pixels[center..center + 4]
+        );
+        assert!(
+            pixels[center + 2] < 30,
+            "blue channel should remain near the scene clear color: {:?}",
+            &pixels[center..center + 4]
+        );
     }
 
     #[test]
@@ -406,9 +437,14 @@ mod particle_pixel_tests {
             .expect("headless GPU should initialize for particle depth regression");
         let camera = test_camera();
         let mut particles = test_particle();
-        let pixels = graphics.render_particles_behind_depth_occluder(Some(&camera), &mut particles)
+        let pixels = graphics
+            .render_particles_behind_depth_occluder(Some(&camera), &mut particles)
             .expect("occluded particle frame should render and read back");
         let center = ((32 * 64 + 32) * 4) as usize;
-        assert!(pixels[center] < 40, "occluded particle must not alter scene clear color: {:?}", &pixels[center..center + 4]);
+        assert!(
+            pixels[center] < 40,
+            "occluded particle must not alter scene clear color: {:?}",
+            &pixels[center..center + 4]
+        );
     }
 }
