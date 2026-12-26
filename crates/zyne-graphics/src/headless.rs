@@ -241,7 +241,7 @@ impl HeadlessGraphicsContext {
             Some(lighting),
         )?;
         if let Some(depth_clear) = depth_clear_override {
-            let mut depth_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            let depth_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("ZYNE Headless Particle Depth Occluder"),
                 color_attachments: &[],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
