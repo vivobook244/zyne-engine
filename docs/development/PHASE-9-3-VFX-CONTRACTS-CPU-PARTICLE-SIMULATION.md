@@ -1,6 +1,6 @@
 # Phase 9.3 — VFX Contracts & Deterministic CPU Particle Simulation
 
-**Status:** 9.3.4 IMPLEMENTED — awaiting CI and user-local validation.  
+**Status:** ACCEPTED — 2026-12-26 (9.3.1–9.3.5).  
 **Date:** 2026-12-25  
 **Branch:** `main`  
 **Design baseline:** `9f8144ee671bf684ccf04247331ed63fa3da2c28`  
@@ -142,28 +142,29 @@ Each slice must pass formatting, strict locked Clippy, workspace tests/check, di
 
 ## 10. Acceptance criteria
 
-- [ ] `zyne-vfx` is a workspace crate with no graphics/runtime/scene/assets/audio dependency.
-- [ ] Effect definitions validate atomically and have stable emitter order.
-- [ ] Effect/emitter/particle ownership and lifecycle are explicit and tested.
-- [ ] Seeded spawning is reproducible for identical input sequences.
-- [ ] Rate and burst spawning have documented deterministic ordering.
-- [ ] Capacity is bounded and overflow drops newest requests deterministically.
-- [ ] Particle IDs do not wrap or get reused.
+- [x] `zyne-vfx` is a workspace crate with no graphics/runtime/scene/assets/audio dependency.
+- [x] Effect definitions validate atomically and have stable emitter order.
+- [x] Effect/emitter/particle ownership and lifecycle are explicit and tested.
+- [x] Seeded spawning is reproducible for identical input sequences.
+- [x] Rate and burst spawning have documented deterministic ordering.
+- [x] Capacity is bounded and overflow drops newest requests deterministically.
+- [x] Particle IDs do not wrap or get reused.
 - [x] Fixed-step integration, expiration, normalized age, color, and size evolution are tested.
-- [ ] Invalid configuration/time input is rejected without corrupting prior valid state.
+- [x] Invalid configuration/time input is rejected without corrupting prior valid state.
 - [x] Snapshots are immutable and stable-ordered.
-- [ ] No GPU, device, window, filesystem, wall-clock, or audio dependency is required to run tests.
-- [ ] All five local validation gates and Ubuntu, Windows, and Mesa CI pass.
+- [x] No GPU, device, window, filesystem, wall-clock, or audio dependency is required to run tests.
+- [x] All five local validation gates and Ubuntu, Windows, and Mesa CI pass.
 
 ## 11. Current implementation checkpoint
 
 **9.3.1 — Contracts and crate scaffold:** implemented.  
 **9.3.2 — Effect/emitter ownership and lifecycle:** implemented.  
 **9.3.3 — Deterministic spawning:** implemented.  
-**9.3.4 — CPU integration and snapshots:** implemented; awaiting CI and user-local validation.
+**9.3.4 — CPU integration and snapshots:** ACCEPTED.  
+**9.3.5 — Regression and acceptance:** ACCEPTED — 2026-12-26.
 
 The public `VfxSystem::step(delta_seconds)` operation is transactional. It integrates existing particles using semi-implicit Euler (velocity, position, age), removes particles whose age reaches lifetime, then admits burst requests before rate requests. If integration or spawning fails, the original system remains unchanged.
 
 New particles are admitted after integration and begin at age zero. Expired particles release capacity before spawning. `VfxSystem::snapshots()` returns immutable values in effect insertion order, authored emitter order, and particle spawn order. Each snapshot includes identity, position, velocity, age/lifetime, normalized age, interpolated linear RGBA color, and interpolated size.
 
-No renderer, GPU, scene, runtime, assets, or audio integration is introduced. Next: **9.3.5 — Regression & Acceptance** after CI and user-local validation pass.
+No renderer, GPU, scene, runtime, assets, or audio integration is introduced. **Phase 9.3 is ACCEPTED.** Next: Phase 9.4 — GPU particle rendering and transparent/depth integration; see [Phase 9.4 design](PHASE-9-4-GPU-PARTICLE-RENDERING-DESIGN.md).
