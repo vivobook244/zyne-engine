@@ -38,7 +38,12 @@ impl ParticleRenderInstance {
         {
             return Err(crate::GraphicsError::InvalidParticleInstance);
         }
-        Ok(Self { center, size, color, sort_key })
+        Ok(Self {
+            center,
+            size,
+            color,
+            sort_key,
+        })
     }
 
     /// Returns the world-space particle center.
@@ -272,7 +277,9 @@ impl ParticlePipeline {
             return Err(crate::GraphicsError::TooManyParticles);
         }
         if particles.len() > self.instance_capacity {
-            let rounded_capacity = particles.len().checked_next_power_of_two()
+            let rounded_capacity = particles
+                .len()
+                .checked_next_power_of_two()
                 .unwrap_or(particles.len());
             let rounded_bytes = u64::try_from(rounded_capacity)
                 .map_err(|_| crate::GraphicsError::TooManyParticles)?
@@ -290,10 +297,12 @@ impl ParticlePipeline {
                 mapped_at_creation: false,
             });
             self.instance_capacity = capacity;
-            self.staging.reserve(capacity.saturating_sub(self.staging.capacity()));
+            self.staging
+                .reserve(capacity.saturating_sub(self.staging.capacity()));
         }
         self.staging.clear();
-        self.staging.extend(particles.iter().copied().map(ParticleGpuInstance::from));
+        self.staging
+            .extend(particles.iter().copied().map(ParticleGpuInstance::from));
         queue.write_buffer(&self.instance_buffer, 0, bytemuck::cast_slice(&self.staging));
 
         let color_attachments = [Some(wgpu::RenderPassColorAttachment {
