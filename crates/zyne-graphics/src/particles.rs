@@ -116,6 +116,7 @@ pub(super) struct ParticlePipeline {
 }
 
 impl ParticlePipeline {
+    #[allow(clippy::too_many_lines)]
     pub(super) fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Self {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("ZYNE Particle Billboard Shader"),
@@ -213,6 +214,7 @@ impl ParticlePipeline {
         }
     }
 
+    #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
     pub(super) fn encode(
         &mut self,
         device: &wgpu::Device,
