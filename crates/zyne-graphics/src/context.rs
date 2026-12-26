@@ -374,6 +374,25 @@ impl GraphicsContext {
         self.render_frame_internal(camera, None, None, None, None, Some(particles))
     }
 
+    /// Renders caller-supplied mesh batches and transparent particles in one frame.
+    ///
+    /// Opaque mesh batches render first; particles then render back-to-front into
+    /// the same scene target while testing (but not writing) opaque depth.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when scene or particle buffers exceed device limits,
+    /// particle data is invalid, or frame acquisition/presentation fails.
+    pub fn render_frame_with_mesh_batches_and_particles(
+        &mut self,
+        camera: Option<&Camera3d>,
+        batches: &[MeshRenderBatch<'_>],
+        lighting: &LightingData,
+        particles: &mut [ParticleRenderInstance],
+    ) -> Result<FrameOutcome, GraphicsError> {
+        self.render_frame_internal(camera, None, None, Some(batches), Some(lighting), Some(particles))
+    }
+
     // Keep frame acquisition, resource updates, command encoding, and presentation
     // together: splitting this lifecycle would obscure its ordering guarantees.
     #[allow(clippy::too_many_lines)]
