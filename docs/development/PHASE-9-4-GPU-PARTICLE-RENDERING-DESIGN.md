@@ -108,3 +108,40 @@ Implemented first-slice contracts:
 - Windowed frame API and headless readback API; tests cover input validation, sorting, WGSL semantic validation, alpha composition, and depth-buffer occlusion.
 
 **Latest code commit:** `c196b7f60a3902e9f0fc16dcbe05d05b8eeb0741`. GPU pixel tests are ignored by default; the dedicated GPU CI path explicitly runs both particle alpha-blending and opaque-depth-occlusion regressions. GitHub Actions run [#1799](https://github.com/vivobook244/zyne-engine/actions/runs/51899077470) passed **3/3 jobs**: Ubuntu workspace validation, Windows workspace validation, and Mesa lavapipe GPU pixel regressions. The GPU job passed both particle alpha-blending and opaque-depth-occlusion tests. **Still pending:** all five user-local validation gates and user confirmation of physical-GPU visuals. 9.4.1 is not yet accepted.
+
+
+## 9.4.2 — Textured particle sprites (scope correction, 2026-12-28)
+
+The original 9.4.2 entry above (sorting and edge-case completion) is already implemented in the 9.4.1 renderer: camera-depth back-to-front sorting with stable sort-key ties, finite-input validation, empty-batch handling, checked buffer growth, and front/behind depth pixel regressions. Do not duplicate that work under a new phase. The physical-window example also exercises camera motion, resize, and lifecycle handling.
+
+**Next implementation slice: replace flat-color-only billboards with sampled RGBA sprite textures while preserving the current renderer contract.**
+
+### Goals
+- Extend each particle instance with validated UV rectangle data and a documented tint/opacity contract.
+- Sample a renderer-owned GpuTexture in the particle fragment shader; retain the current camera-facing quad, HDR target, alpha blend, depth test, disabled depth writes, and stable back-to-front ordering.
+- Support transparent RGBA sprite images with linear filtering and a clear color-space rule. Alpha remains linear; RGB uses the texture's declared sRGB/linear interpretation.
+- Keep texture upload and ownership in zyne-graphics; keep authored/imported texture data renderer-independent in zyne-assets. Do not introduce a zyne-graphics dependency on zyne-vfx or runtime.
+- Preserve a flat-color fallback or equivalent compatibility path so existing callers and tests are not broken.
+- Avoid one texture bind group/draw per particle: batch particles by texture/material, with deterministic ordering constraints documented. For this first slice, one texture per particle batch is sufficient; do not claim arbitrary multi-texture batching.
+- Validate malformed UV rectangles, empty batches, texture dimension limits, and alpha handling. Add headless GPU pixel regressions for a transparent texel, a colored texel, tint/opacity, and opaque-depth occlusion with a textured sprite.
+
+### API/design decisions to settle before source changes
+1. Decide whether ParticleRenderInstance gains UVs and is submitted with one GpuTexture, or whether a separate textured instance/batch type is added. Prefer a separate type if it keeps existing public API source-compatible.
+2. Use a single explicit particle texture bind-group layout compatible with the existing sampled GpuTexture layout; do not expose raw wgpu handles publicly.
+3. Define UV origin/orientation and clamp behavior. The first slice uses a normalized UV rectangle and no atlas animation.
+4. Preserve standard alpha blending. Additive blending is not part of 9.4.2.
+5. Keep sorting stable within the single-texture batch. Multi-texture global sorting requires a later batching strategy; do not silently reorder translucent particles by texture.
+
+### Acceptance
+- Existing untextured particle API and showcase remain source-compatible.
+- Textured sprites display sampled RGBA pixels with correct transparent regions and tint/opacity.
+- The texture is sampled in linear HDR composition with correct sRGB handling.
+- Opaque geometry continues to occlude sprites; sprites do not write depth.
+- Invalid UV/texture input returns typed errors rather than panicking.
+- Headless pixel tests and all five local gates pass; Ubuntu, Windows, and Mesa GPU CI pass.
+- User confirms the new sprite showcase visually renders recognizable non-square-mask silhouettes rather than colored solid squares.
+
+### Explicit non-goals
+Sprite-sheet frame animation, texture-atlas animation, soft-particle depth fading, additive blending, trails, beams, compute simulation, and bloom remain deferred to later slices.
+
+**Status:** design/scope recorded only. No renderer source changes for 9.4.2 have been made yet.
