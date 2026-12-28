@@ -1186,3 +1186,5 @@ The user confirmed that all remaining physical-GPU showcase tests work correctly
 
 
 - **CI correction (2026-12-28):** first CI run for the UV-contract commits failed only at `cargo fmt --all -- --check` on Ubuntu and Windows. The Mesa GPU regression job passed all five pixel tests. Applied rustfmt's exact requested layout; rerun CI before considering this contract slice validated.
+
+- **CI #1820 correction (2026-12-28):** the first rustfmt correction removed the earlier formatting differences but left one extra blank line before the new UV-contract test module. Ubuntu and Windows therefore still failed `cargo fmt --all -- --check`; Mesa lavapipe passed all five GPU pixel regressions. Removed the remaining blank line in `97f62687dae28c69c85888e5cfac759213758214`. Await CI for this exact head; no acceptance claim.
