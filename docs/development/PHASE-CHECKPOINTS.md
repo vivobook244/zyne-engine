@@ -1174,3 +1174,12 @@ The user confirmed that all remaining physical-GPU showcase tests work correctly
 - **9.4.2 scope is now defined as Textured Particle Sprites.** The design addendum is in `docs/development/PHASE-9-4-GPU-PARTICLE-RENDERING-DESIGN.md` (commit `8e7f3a6c1724057385b1ef562b9c88954e5e60ba`). It calls for a source-compatible textured batch using sampled RGBA sprites, UV validation, tint/opacity, sRGB/linear correctness, alpha/depth GPU pixel tests, and preservation of the existing untextured API.
 - **Current status:** 9.4.1 CI and local gates pass; screenshot received; final camera-motion visual confirmation pending. 9.4.2 design/scope recorded; no 9.4.2 renderer source changes have been made yet.
 - **Next implementation action:** audit the existing `GpuTexture` bind-group layout and headless renderer API, then implement one-texture-per-particle-batch rendering without breaking the existing untextured entry points. Keep atlas animation, soft particles, additive blending, trails, beams, and bloom out of this slice.
+
+
+## Phase 9.4.2.1 — Textured sprite UV contract — 2026-12-28
+
+- Added public graphics-owned `ParticleSpriteRegion` with validated normalized UV bounds, documented top-left origin, and a full-texture constructor. Invalid, non-finite, out-of-range, and zero-area rectangles are rejected.
+- Exported the type from `zyne-graphics`. Existing `ParticleRenderInstance` and untextured render entry points remain unchanged.
+- Added unit coverage for valid subregions, full-texture UVs, invalid bounds, zero-area rectangles, and non-finite coordinates.
+- **Scope note:** this is input-contract groundwork only. Textured GPU sampling, tint/opacity application, window/headless render entry points, and GPU pixel regressions remain pending. Do not mark 9.4.2 complete.
+- **Next:** add a separate textured particle pipeline and instance payload, reuse the existing sampled-texture bind-group contract, then expose source-compatible window/headless render methods and GPU pixel tests.

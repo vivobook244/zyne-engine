@@ -369,10 +369,78 @@ fn sort_back_to_front(
     });
 }
 
+
+/// A normalized texture sub-rectangle used by a textured particle sprite.
+///
+/// Coordinates use a top-left origin: minimum is the upper-left UV and
+/// maximum is the lower-right UV. Both corners must lie in the inclusive
+/// zero-to-one range and describe a non-empty rectangle.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ParticleSpriteRegion {
+    minimum: [f32; 2],
+    maximum: [f32; 2],
+}
+
+impl ParticleSpriteRegion {
+    /// Creates a normalized, non-empty sprite UV rectangle.
+    ///
+    /// # Errors
+    ///
+    /// Returns `GraphicsError::InvalidParticleSpriteRegion` when a coordinate
+    /// is non-finite, outside zero-to-one, or the rectangle has no area.
+    pub fn new(minimum: [f32; 2], maximum: [f32; 2]) -> Result<Self, crate::GraphicsError> {
+        if !minimum.iter().chain(maximum.iter()).all(|value| value.is_finite())
+            || minimum.iter().any(|value| !(0.0..=1.0).contains(value))
+            || maximum.iter().any(|value| !(0.0..=1.0).contains(value))
+            || minimum[0] >= maximum[0]
+            || minimum[1] >= maximum[1]
+        {
+            return Err(crate::GraphicsError::InvalidParticleSpriteRegion);
+        }
+        Ok(Self { minimum, maximum })
+    }
+
+    /// Returns the upper-left UV coordinate.
+    #[must_use]
+    pub const fn minimum(&self) -> [f32; 2] {
+        self.minimum
+    }
+
+    /// Returns the lower-right UV coordinate.
+    #[must_use]
+    pub const fn maximum(&self) -> [f32; 2] {
+        self.maximum
+    }
+
+    /// Returns the full-texture region.
+    #[must_use]
+    pub const fn full_texture() -> Self {
+        Self { minimum: [0.0, 0.0], maximum: [1.0, 1.0] }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{ParticleRenderInstance, sort_back_to_front};
     use zyne_math::Camera3d;
+
+
+    #[test]
+    fn particle_sprite_region_validates_normalized_non_empty_uvs() {
+        let region = super::ParticleSpriteRegion::new([0.25, 0.1], [0.75, 0.9])
+            .expect("valid sprite region should be accepted");
+        assert_eq!(region.minimum(), [0.25, 0.1]);
+        assert_eq!(region.maximum(), [0.75, 0.9]);
+        assert_eq!(
+            super::ParticleSpriteRegion::full_texture(),
+            super::ParticleSpriteRegion::new([0.0, 0.0], [1.0, 1.0])
+                .expect("full texture UVs should be valid")
+        );
+        assert!(super::ParticleSpriteRegion::new([-0.1, 0.0], [1.0, 1.0]).is_err());
+        assert!(super::ParticleSpriteRegion::new([0.0, 0.0], [1.1, 1.0]).is_err());
+        assert!(super::ParticleSpriteRegion::new([0.5, 0.0], [0.5, 1.0]).is_err());
+        assert!(super::ParticleSpriteRegion::new([0.0, f32::NAN], [1.0, 1.0]).is_err());
+    }
 
     #[test]
     fn particle_instance_rejects_invalid_geometry_and_color() {

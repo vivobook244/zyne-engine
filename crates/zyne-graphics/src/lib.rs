@@ -22,7 +22,7 @@ pub use lighting::{
 };
 pub use material::MaterialData;
 pub use mesh::{GpuMaterial, GpuMesh, MeshData, MeshError, MeshRenderBatch, MeshVertex};
-pub use particles::ParticleRenderInstance;
+pub use particles::{ParticleRenderInstance, ParticleSpriteRegion};
 pub use skinning::{JointPalette, JointPaletteError, MAX_JOINT_PALETTE_JOINTS};
 pub use texture::{GpuTexture, TextureColorSpace};
 
