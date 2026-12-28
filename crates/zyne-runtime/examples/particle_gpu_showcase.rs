@@ -80,8 +80,8 @@ impl ParticleShowcase {
         )?);
 
         // A loose camera-facing field with varied diameters and alpha values.
-        for index in 0..24 {
-            let phase = f32::from(u8::try_from(index).map_err(|error| error.to_string())?)
+        for index in 0_usize..24_usize {
+            let phase = f32::from(u8::try_from(index).map_err(|error: std::num::TryFromIntError| error.to_string())?)
                 * 2.399_963_1
                 + elapsed * 0.12;
             let radius =
@@ -89,14 +89,14 @@ impl ParticleShowcase {
             let depth = (f32::from(u8::try_from(index % 5).map_err(|error| error.to_string())?)
                 - 2.0)
                 * 0.42;
-            let side = phase.cos() * radius;
+            let radial_offset = phase.cos() * radius;
             let vertical = (phase.sin() * 1.65)
                 + (f32::from(u8::try_from(index % 3).map_err(|error| error.to_string())?) - 1.0)
                     * 0.25;
             let center = [
-                right[0] * side + horizontal[0] * depth,
+                right[0] * radial_offset + horizontal[0] * depth,
                 vertical,
-                right[2] * side + horizontal[2] * depth,
+                right[2] * radial_offset + horizontal[2] * depth,
             ];
             let palette = [
                 [1.0, 0.24, 0.18],
@@ -108,10 +108,10 @@ impl ParticleShowcase {
             ];
             let color = palette[index % palette.len()];
             let alpha = [0.28, 0.42, 0.58, 0.72, 0.88][index % 5];
-            let size = [0.16, 0.24, 0.34, 0.46][index % 4];
+            let particle_size = [0.16, 0.24, 0.34, 0.46][index % 4];
             particles.push(particle(
                 center,
-                size,
+                particle_size,
                 [color[0], color[1], color[2], alpha],
                 u64::try_from(index)
                     .map_err(|error| error.to_string())?
@@ -123,7 +123,7 @@ impl ParticleShowcase {
     }
 
     fn draw(&mut self) -> Result<(), String> {
-        let Some(graphics) = self.graphics.as_mut() else {
+        let Some(graphics) = self.graphics.as_ref() else {
             return Ok(());
         };
         let (width, height) = graphics.surface_size();
@@ -133,6 +133,10 @@ impl ParticleShowcase {
 
         let camera = self.camera(width, height)?;
         let mut particles = self.particles()?;
+        let graphics = self
+            .graphics
+            .as_mut()
+            .ok_or_else(|| "showcase graphics context was not initialized".to_owned())?;
         let cube = self
             .cube
             .as_ref()
