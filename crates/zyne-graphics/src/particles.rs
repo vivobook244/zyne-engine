@@ -429,7 +429,6 @@ mod tests {
     use super::{ParticleRenderInstance, sort_back_to_front};
     use zyne_math::Camera3d;
 
-
     #[test]
     fn particle_sprite_region_validates_normalized_non_empty_uvs() {
         let region = super::ParticleSpriteRegion::new([0.25, 0.1], [0.75, 0.9])
