@@ -369,7 +369,6 @@ fn sort_back_to_front(
     });
 }
 
-
 /// A normalized texture sub-rectangle used by a textured particle sprite.
 ///
 /// Coordinates use a top-left origin: minimum is the upper-left UV and
@@ -389,7 +388,10 @@ impl ParticleSpriteRegion {
     /// Returns `GraphicsError::InvalidParticleSpriteRegion` when a coordinate
     /// is non-finite, outside zero-to-one, or the rectangle has no area.
     pub fn new(minimum: [f32; 2], maximum: [f32; 2]) -> Result<Self, crate::GraphicsError> {
-        if !minimum.iter().chain(maximum.iter()).all(|value| value.is_finite())
+        if !minimum
+            .iter()
+            .chain(maximum.iter())
+            .all(|value| value.is_finite())
             || minimum.iter().any(|value| !(0.0..=1.0).contains(value))
             || maximum.iter().any(|value| !(0.0..=1.0).contains(value))
             || minimum[0] >= maximum[0]
@@ -415,7 +417,10 @@ impl ParticleSpriteRegion {
     /// Returns the full-texture region.
     #[must_use]
     pub const fn full_texture() -> Self {
-        Self { minimum: [0.0, 0.0], maximum: [1.0, 1.0] }
+        Self {
+            minimum: [0.0, 0.0],
+            maximum: [1.0, 1.0],
+        }
     }
 }
 

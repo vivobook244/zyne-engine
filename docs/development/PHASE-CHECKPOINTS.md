@@ -1183,3 +1183,6 @@ The user confirmed that all remaining physical-GPU showcase tests work correctly
 - Added unit coverage for valid subregions, full-texture UVs, invalid bounds, zero-area rectangles, and non-finite coordinates.
 - **Scope note:** this is input-contract groundwork only. Textured GPU sampling, tint/opacity application, window/headless render entry points, and GPU pixel regressions remain pending. Do not mark 9.4.2 complete.
 - **Next:** add a separate textured particle pipeline and instance payload, reuse the existing sampled-texture bind-group contract, then expose source-compatible window/headless render methods and GPU pixel tests.
+
+
+- **CI correction (2026-12-28):** first CI run for the UV-contract commits failed only at `cargo fmt --all -- --check` on Ubuntu and Windows. The Mesa GPU regression job passed all five pixel tests. Applied rustfmt's exact requested layout; rerun CI before considering this contract slice validated.
