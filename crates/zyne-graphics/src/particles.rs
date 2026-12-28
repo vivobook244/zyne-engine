@@ -424,6 +424,56 @@ impl ParticleSpriteRegion {
     }
 }
 
+
+/// One renderer-facing textured particle. A batch uses one shared GPU texture;
+/// callers retain a stable identity key for deterministic depth-sort ties.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TexturedParticleRenderInstance {
+    center: [f32; 3], size: f32, tint: [f32; 4], opacity: f32,
+    region: ParticleSpriteRegion, sort_key: u64,
+}
+
+impl TexturedParticleRenderInstance {
+    /// Creates a textured billboard using linear tint and independent opacity.
+    /// Texture RGB is decoded according to the uploaded texture color space;
+    /// sampled alpha remains linear. Tint RGB multiplies sampled linear RGB,
+    /// while tint alpha and opacity multiply sampled alpha.
+    pub fn new(center: [f32; 3], size: f32, tint: [f32; 4], opacity: f32,
+        region: ParticleSpriteRegion, sort_key: u64) -> Result<Self, crate::GraphicsError> {
+        if !center.iter().all(|v| v.is_finite()) || !size.is_finite() || size <= 0.0
+            || !tint.iter().all(|v| v.is_finite()) || tint[..3].iter().any(|v| *v < 0.0)
+            || !(0.0..=1.0).contains(&tint[3]) || !opacity.is_finite()
+            || !(0.0..=1.0).contains(&opacity) {
+            return Err(crate::GraphicsError::InvalidParticleInstance);
+        }
+        Ok(Self { center, size, tint, opacity, region, sort_key })
+    }
+    #[must_use] pub const fn center(&self) -> [f32; 3] { self.center }
+    #[must_use] pub const fn size(&self) -> f32 { self.size }
+    #[must_use] pub const fn tint(&self) -> [f32; 4] { self.tint }
+    #[must_use] pub const fn opacity(&self) -> f32 { self.opacity }
+    #[must_use] pub const fn region(&self) -> ParticleSpriteRegion { self.region }
+    #[must_use] pub const fn sort_key(&self) -> u64 { self.sort_key }
+}
+
+
+    #[test]
+    fn textured_particle_instance_validates_tint_and_opacity() {
+        let region = super::ParticleSpriteRegion::full_texture();
+        let particle = super::TexturedParticleRenderInstance::new(
+            [1.0, 2.0, 3.0], 0.75, [0.5, 0.75, 1.0, 0.8], 0.6, region, 99,
+        ).expect("valid textured particle should be accepted");
+        assert_eq!(particle.center(), [1.0, 2.0, 3.0]);
+        assert_eq!(particle.size(), 0.75);
+        assert_eq!(particle.tint(), [0.5, 0.75, 1.0, 0.8]);
+        assert_eq!(particle.opacity(), 0.6);
+        assert_eq!(particle.region(), region);
+        assert_eq!(particle.sort_key(), 99);
+        assert!(super::TexturedParticleRenderInstance::new([0.0; 3], 1.0, [1.0; 4], f32::NAN, region, 0).is_err());
+        assert!(super::TexturedParticleRenderInstance::new([0.0; 3], 1.0, [1.0; 4], 1.1, region, 0).is_err());
+        assert!(super::TexturedParticleRenderInstance::new([0.0; 3], 1.0, [1.0, -0.1, 1.0, 1.0], 1.0, region, 0).is_err());
+    }
+
 #[cfg(test)]
 mod tests {
     use super::{ParticleRenderInstance, sort_back_to_front};
