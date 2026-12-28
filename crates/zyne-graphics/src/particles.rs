@@ -528,8 +528,7 @@ mod tests {
                 .is_err()
         );
         assert!(
-            TexturedParticleRenderInstance::new([0.0; 3], 1.0, [1.0; 4], 1.1, region, 0,)
-                .is_err()
+            TexturedParticleRenderInstance::new([0.0; 3], 1.0, [1.0; 4], 1.1, region, 0,).is_err()
         );
         assert!(
             TexturedParticleRenderInstance::new(
