@@ -81,8 +81,10 @@ impl ParticleShowcase {
 
         // A loose camera-facing field with varied diameters and alpha values.
         for index in 0_usize..24_usize {
-            let phase = f32::from(u8::try_from(index).map_err(|error: std::num::TryFromIntError| error.to_string())?)
-                * 2.399_963_1
+            let phase = f32::from(
+                u8::try_from(index)
+                    .map_err(|error: std::num::TryFromIntError| error.to_string())?,
+            ) * 2.399_963_1
                 + elapsed * 0.12;
             let radius =
                 1.9 + f32::from(u8::try_from(index % 4).map_err(|error| error.to_string())?) * 0.42;
