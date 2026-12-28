@@ -67,21 +67,13 @@ impl ParticleShowcase {
         // These two particles sit on the camera axis. The center cube should
         // occlude the rear particle while the front particle remains visible.
         particles.push(particle(
-            [
-                horizontal[0] * 1.25,
-                0.0,
-                horizontal[2] * 1.25,
-            ],
+            [horizontal[0] * 1.25, 0.0, horizontal[2] * 1.25],
             0.78,
             [1.0, 0.42, 0.12, 0.78],
             0,
         )?);
         particles.push(particle(
-            [
-                -horizontal[0] * 1.25,
-                0.0,
-                -horizontal[2] * 1.25,
-            ],
+            [-horizontal[0] * 1.25, 0.0, -horizontal[2] * 1.25],
             0.78,
             [0.18, 0.72, 1.0, 0.82],
             1,
@@ -92,8 +84,11 @@ impl ParticleShowcase {
             let phase = f32::from(u8::try_from(index).map_err(|error| error.to_string())?)
                 * 2.399_963_1
                 + elapsed * 0.12;
-            let radius = 1.9 + f32::from(u8::try_from(index % 4).map_err(|error| error.to_string())?) * 0.42;
-            let depth = (f32::from(u8::try_from(index % 5).map_err(|error| error.to_string())?) - 2.0) * 0.42;
+            let radius =
+                1.9 + f32::from(u8::try_from(index % 4).map_err(|error| error.to_string())?) * 0.42;
+            let depth = (f32::from(u8::try_from(index % 5).map_err(|error| error.to_string())?)
+                - 2.0)
+                * 0.42;
             let side = phase.cos() * radius;
             let vertical = (phase.sin() * 1.65)
                 + (f32::from(u8::try_from(index % 3).map_err(|error| error.to_string())?) - 1.0)
@@ -239,32 +234,62 @@ fn cube_mesh() -> Result<MeshData, String> {
     let mut indices = Vec::with_capacity(36);
     let faces = [
         (
-            [[-0.85, -0.85, 0.85], [0.85, -0.85, 0.85], [0.85, 0.85, 0.85], [-0.85, 0.85, 0.85]],
+            [
+                [-0.85, -0.85, 0.85],
+                [0.85, -0.85, 0.85],
+                [0.85, 0.85, 0.85],
+                [-0.85, 0.85, 0.85],
+            ],
             [0.0, 0.0, 1.0],
             [0.78, 0.82, 0.9],
         ),
         (
-            [[0.85, -0.85, -0.85], [-0.85, -0.85, -0.85], [-0.85, 0.85, -0.85], [0.85, 0.85, -0.85]],
+            [
+                [0.85, -0.85, -0.85],
+                [-0.85, -0.85, -0.85],
+                [-0.85, 0.85, -0.85],
+                [0.85, 0.85, -0.85],
+            ],
             [0.0, 0.0, -1.0],
             [0.62, 0.68, 0.78],
         ),
         (
-            [[0.85, -0.85, 0.85], [0.85, -0.85, -0.85], [0.85, 0.85, -0.85], [0.85, 0.85, 0.85]],
+            [
+                [0.85, -0.85, 0.85],
+                [0.85, -0.85, -0.85],
+                [0.85, 0.85, -0.85],
+                [0.85, 0.85, 0.85],
+            ],
             [1.0, 0.0, 0.0],
             [0.86, 0.72, 0.48],
         ),
         (
-            [[-0.85, -0.85, -0.85], [-0.85, -0.85, 0.85], [-0.85, 0.85, 0.85], [-0.85, 0.85, -0.85]],
+            [
+                [-0.85, -0.85, -0.85],
+                [-0.85, -0.85, 0.85],
+                [-0.85, 0.85, 0.85],
+                [-0.85, 0.85, -0.85],
+            ],
             [-1.0, 0.0, 0.0],
             [0.55, 0.72, 0.86],
         ),
         (
-            [[-0.85, 0.85, 0.85], [0.85, 0.85, 0.85], [0.85, 0.85, -0.85], [-0.85, 0.85, -0.85]],
+            [
+                [-0.85, 0.85, 0.85],
+                [0.85, 0.85, 0.85],
+                [0.85, 0.85, -0.85],
+                [-0.85, 0.85, -0.85],
+            ],
             [0.0, 1.0, 0.0],
             [0.72, 0.84, 0.68],
         ),
         (
-            [[-0.85, -0.85, -0.85], [0.85, -0.85, -0.85], [0.85, -0.85, 0.85], [-0.85, -0.85, 0.85]],
+            [
+                [-0.85, -0.85, -0.85],
+                [0.85, -0.85, -0.85],
+                [0.85, -0.85, 0.85],
+                [-0.85, -0.85, 0.85],
+            ],
             [0.0, -1.0, 0.0],
             [0.72, 0.62, 0.82],
         ),
@@ -284,14 +309,7 @@ fn cube_mesh() -> Result<MeshData, String> {
             };
             vertices.push(MeshVertex::new(position, color, uv, normal));
         }
-        indices.extend_from_slice(&[
-            base,
-            base + 1,
-            base + 2,
-            base,
-            base + 2,
-            base + 3,
-        ]);
+        indices.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
     }
 
     MeshData::new(vertices, indices).map_err(|error| error.to_string())
