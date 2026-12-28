@@ -49,7 +49,8 @@ impl ParticleShowcase {
             [0.0, 0.0, 0.0],
             [0.0, 1.0, 0.0],
             55.0_f32.to_radians(),
-            width as f32 / height as f32,
+            f32::from(u16::try_from(width).map_err(|error| error.to_string())?)
+                / f32::from(u16::try_from(height).map_err(|error| error.to_string())?),
             0.1,
             100.0,
         )
@@ -89,10 +90,12 @@ impl ParticleShowcase {
         // A loose camera-facing field with varied diameters and alpha values.
         for index in 0..24 {
             let phase = index as f32 * 2.399_963_1 + elapsed * 0.12;
-            let radius = 1.9 + (index % 4) as f32 * 0.42;
-            let depth = ((index % 5) as f32 - 2.0) * 0.42;
+            let radius = 1.9 + f32::from(u8::try_from(index % 4).map_err(|error| error.to_string())?) * 0.42;
+            let depth = (f32::from(u8::try_from(index % 5).map_err(|error| error.to_string())?) - 2.0) * 0.42;
             let side = phase.cos() * radius;
-            let vertical = (phase.sin() * 1.65) + ((index % 3) as f32 - 1.0) * 0.25;
+            let vertical = (phase.sin() * 1.65)
+                + (f32::from(u8::try_from(index % 3).map_err(|error| error.to_string())?) - 1.0)
+                    * 0.25;
             let center = [
                 right[0] * side + horizontal[0] * depth,
                 vertical,
@@ -113,7 +116,9 @@ impl ParticleShowcase {
                 center,
                 size,
                 [color[0], color[1], color[2], alpha],
-                index as u64 + 2,
+                u64::try_from(index)
+                    .map_err(|error| error.to_string())?
+                    .saturating_add(2),
             )?);
         }
 
