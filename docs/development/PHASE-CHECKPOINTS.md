@@ -1146,3 +1146,15 @@ The user confirmed that all remaining physical-GPU showcase tests work correctly
 - Source changes: `particles.rs`, `shaders/particles.wgsl`, `context.rs`, `headless.rs`, `error.rs`, and `lib.rs`.
 - Latest code commit: `c196b7f60a3902e9f0fc16dcbe05d05b8eeb0741`. GitHub Actions run [#1799](https://github.com/vivobook244/zyne-engine/actions/runs/51899077470) passed **3/3 jobs**: Ubuntu workspace validation, Windows workspace validation, and Mesa lavapipe GPU pixel regressions. The GPU job explicitly passed both new particle alpha-blending and opaque-depth-occlusion tests. Earlier compile/format/Clippy failures were corrected before this run. **Still pending:** all five user-local gates and physical-GPU visual review; do not mark 9.4.1 accepted before those checks.
 - Known scope boundary: no depth sampling/soft particles, sprite textures/atlases, additive blend, trails/beams, compute simulation, or bloom.
+
+
+## Phase 9.4.1 physical-GPU showcase — 2026-12-28
+
+- Added `crates/zyne-runtime/examples/particle_gpu_showcase.rs`, a standalone physical-window showcase using the existing public `WindowRunner` and `GraphicsContext` APIs. No custom runtime render hook or public runtime API change was introduced.
+- The showcase renders a lit opaque center cube and a field of camera-facing particles with varied sizes, RGB colors, and alpha values. A slowly orbiting camera exercises billboard orientation; a pair of particles aligned through the cube provides a visible front/behind depth-occlusion check.
+- Window resize, suspend/resume, redraw scheduling, and adapter identity logging are handled by the example. It does not require the Vuena Knight GLB or any downloaded asset.
+- Run from the repository root: `cargo run --locked -p zyne-runtime --example particle_gpu_showcase`.
+- Implementation commits: `40e79890554d72714a0eebc833ad524277af19b6` (showcase) and `b1e23ad89138e8b4ea15745b12054048cc7ab6c7` (checked numeric conversions).
+- **Status: SHOWCASE IMPLEMENTED; CI and post-showcase local validation pending; physical-GPU visual review pending.** The five local gates reported before this example was added do not validate this new example. Do not mark Phase 9.4.1 accepted until the new head passes CI and the user confirms local gates plus visual behavior.
+- Scope remains limited to the first billboard pipeline: no depth sampling/soft particles, sprite textures/atlases, additive blend, trails/beams, compute simulation, or bloom.
+- **Next:** validate the new example, then run it on the user's physical GPU and inspect billboard orientation, transparency, and front/behind depth occlusion.
