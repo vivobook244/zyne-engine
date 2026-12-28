@@ -31,6 +31,8 @@ pub enum GraphicsError {
     InvalidParticleInstance,
     /// Particle count exceeds the supported GPU buffer or draw range.
     TooManyParticles,
+    /// Particle sprite UV bounds are non-finite, out of range, or empty.
+    InvalidParticleSpriteRegion,
     /// A mesh vertex or index buffer exceeds the device's supported size.
     MeshBufferTooLarge,
     /// Texture dimensions are zero or exceed the device's 2D texture limit.
@@ -94,6 +96,9 @@ impl fmt::Display for GraphicsError {
             Self::TooManyParticles => {
                 formatter.write_str("particle batch exceeds the supported GPU buffer or draw range")
             }
+            Self::InvalidParticleSpriteRegion => formatter.write_str(
+                "particle sprite UV bounds must form a finite, non-empty rectangle within zero and one",
+            ),
             Self::MeshBufferTooLarge => {
                 formatter.write_str("mesh buffers exceed the supported GPU buffer size")
             }
