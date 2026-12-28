@@ -144,4 +144,6 @@ The original 9.4.2 entry above (sorting and edge-case completion) is already imp
 ### Explicit non-goals
 Sprite-sheet frame animation, texture-atlas animation, soft-particle depth fading, additive blending, trails, beams, compute simulation, and bloom remain deferred to later slices.
 
-**Status:** design/scope recorded only. No renderer source changes for 9.4.2 have been made yet.
+**Status:** IN PROGRESS — textured particle input contract is implemented on `main`; GPU pipeline, render entry points, pixel regressions, CI, and user-local validation remain open.
+
+**Contract implementation commits:** `952e0384bf1ceba9b3a24f0dbfe6878250e3330d` adds `TexturedParticleRenderInstance` with validated center/size/tint/opacity, UV region, and stable sort key; `0ecc6186ce41b165406c1b441f5773ec352abda4` exports the type. The existing `ParticleRenderInstance` API remains unchanged. This is only the public input contract; it does not yet render textures.
