@@ -424,7 +424,6 @@ impl ParticleSpriteRegion {
     }
 }
 
-
 /// One renderer-facing textured particle. A batch uses one shared GPU texture;
 /// callers retain a stable identity key for deterministic depth-sort ties.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -525,26 +524,12 @@ mod tests {
         assert_eq!(particle.region(), region);
         assert_eq!(particle.sort_key(), 99);
         assert!(
-            TexturedParticleRenderInstance::new(
-                [0.0; 3],
-                1.0,
-                [1.0; 4],
-                f32::NAN,
-                region,
-                0,
-            )
-            .is_err()
+            TexturedParticleRenderInstance::new([0.0; 3], 1.0, [1.0; 4], f32::NAN, region, 0,)
+                .is_err()
         );
         assert!(
-            TexturedParticleRenderInstance::new(
-                [0.0; 3],
-                1.0,
-                [1.0; 4],
-                1.1,
-                region,
-                0,
-            )
-            .is_err()
+            TexturedParticleRenderInstance::new([0.0; 3], 1.0, [1.0; 4], 1.1, region, 0,)
+                .is_err()
         );
         assert!(
             TexturedParticleRenderInstance::new(
