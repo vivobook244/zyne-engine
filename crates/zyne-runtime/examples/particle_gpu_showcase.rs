@@ -6,8 +6,8 @@
 //! The showcase intentionally uses the platform and graphics crates directly;
 //! it does not add a custom render hook to the public runtime API.
 //!
-//! Right-drag orbits the camera and the mouse wheel zooms, making the
-//! camera-facing billboard behavior inspectable from arbitrary angles.
+//! Right-drag rotates the showcase view like dragging a cube; the mouse wheel
+//! zooms, making the camera-facing billboard behavior inspectable from arbitrary angles.
 //! The opaque center cube provides a depth-occlusion reference, while paired
 //! particles along the camera axis demonstrate particles in front of and behind
 //! opaque geometry. Different sizes, colors, and alpha values exercise blending.
@@ -165,8 +165,8 @@ impl ParticleShowcase {
                     if let Some((last_x, last_y)) = self.last_cursor_position {
                         let delta_x = (x - last_x) as f32;
                         let delta_y = (y - last_y) as f32;
-                        self.orbit_yaw += delta_x * 0.008;
-                        self.orbit_pitch = (self.orbit_pitch - delta_y * 0.008).clamp(-1.35, 1.35);
+                        self.orbit_yaw -= delta_x * 0.008;
+                        self.orbit_pitch = (self.orbit_pitch + delta_y * 0.008).clamp(-1.35, 1.35);
                     }
                 }
                 self.last_cursor_position = Some((x, y));
