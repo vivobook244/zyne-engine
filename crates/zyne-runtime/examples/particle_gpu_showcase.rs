@@ -532,6 +532,10 @@ fn create_particle_sprite_atlas(graphics: &GraphicsContext) -> Result<GpuTexture
         .map_err(|error| error.to_string())
 }
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "Procedural mesh tessellation uses small bounded indices as normalized floating-point coordinates."
+)]
 fn energy_core_mesh() -> Result<MeshData, String> {
     let mut vertices = Vec::with_capacity(900);
     let mut indices = Vec::with_capacity(5_000);
@@ -594,94 +598,6 @@ fn energy_core_mesh() -> Result<MeshData, String> {
 
     MeshData::new(vertices, indices).map_err(|error| error.to_string())
 }
-
-/*
-fn obsolete_cube_mesh() -> Result<MeshData, String> {
-    let mut vertices = Vec::with_capacity(24);
-    let mut indices = Vec::with_capacity(36);
-    let faces = [
-        (
-            [
-                [-0.85, -0.85, 0.85],
-                [0.85, -0.85, 0.85],
-                [0.85, 0.85, 0.85],
-                [-0.85, 0.85, 0.85],
-            ],
-            [0.0, 0.0, 1.0],
-            [0.78, 0.82, 0.9],
-        ),
-        (
-            [
-                [0.85, -0.85, -0.85],
-                [-0.85, -0.85, -0.85],
-                [-0.85, 0.85, -0.85],
-                [0.85, 0.85, -0.85],
-            ],
-            [0.0, 0.0, -1.0],
-            [0.62, 0.68, 0.78],
-        ),
-        (
-            [
-                [0.85, -0.85, 0.85],
-                [0.85, -0.85, -0.85],
-                [0.85, 0.85, -0.85],
-                [0.85, 0.85, 0.85],
-            ],
-            [1.0, 0.0, 0.0],
-            [0.86, 0.72, 0.48],
-        ),
-        (
-            [
-                [-0.85, -0.85, -0.85],
-                [-0.85, -0.85, 0.85],
-                [-0.85, 0.85, 0.85],
-                [-0.85, 0.85, -0.85],
-            ],
-            [-1.0, 0.0, 0.0],
-            [0.55, 0.72, 0.86],
-        ),
-        (
-            [
-                [-0.85, 0.85, 0.85],
-                [0.85, 0.85, 0.85],
-                [0.85, 0.85, -0.85],
-                [-0.85, 0.85, -0.85],
-            ],
-            [0.0, 1.0, 0.0],
-            [0.72, 0.84, 0.68],
-        ),
-        (
-            [
-                [-0.85, -0.85, -0.85],
-                [0.85, -0.85, -0.85],
-                [0.85, -0.85, 0.85],
-                [-0.85, -0.85, 0.85],
-            ],
-            [0.0, -1.0, 0.0],
-            [0.72, 0.62, 0.82],
-        ),
-    ];
-
-    for (corners, normal, color) in faces {
-        let base = u32::try_from(vertices.len()).map_err(|error| error.to_string())?;
-        for (index, position) in corners.into_iter().enumerate() {
-            let uv = if index == 0 {
-                [0.0, 0.0]
-            } else if index == 1 {
-                [1.0, 0.0]
-            } else if index == 2 {
-                [1.0, 1.0]
-            } else {
-                [0.0, 1.0]
-            };
-            vertices.push(MeshVertex::new(position, color, uv, normal));
-        }
-        indices.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
-    }
-
-    MeshData::new(vertices, indices).map_err(|error| error.to_string())
-}
-*/
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     zyne_runtime::diagnostics::init_logging()?;
