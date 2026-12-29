@@ -441,6 +441,11 @@ impl TexturedParticleRenderInstance {
     /// Texture RGB is decoded according to the uploaded texture color space;
     /// sampled alpha remains linear. Tint RGB multiplies sampled linear RGB,
     /// while tint alpha and opacity multiply sampled alpha.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`crate::GraphicsError::InvalidTexturedParticle`] when the center,
+    /// size, tint, or opacity contains invalid values.
     pub fn new(
         center: [f32; 3],
         size: f32,
