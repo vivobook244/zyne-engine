@@ -506,123 +506,6 @@ impl TexturedParticleRenderInstance {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::{ParticleRenderInstance, TexturedParticleRenderInstance, sort_back_to_front};
-
-    #[test]
-    fn textured_particle_instance_validates_tint_and_opacity() {
-        let region = super::ParticleSpriteRegion::full_texture();
-        let particle = TexturedParticleRenderInstance::new(
-            [1.0, 2.0, 3.0],
-            0.75,
-            [0.5, 0.75, 1.0, 0.8],
-            0.6,
-            region,
-            99,
-        )
-        .expect("valid textured particle should be accepted");
-        assert_eq!(particle.center(), [1.0, 2.0, 3.0]);
-        assert_eq!(particle.size(), 0.75);
-        assert_eq!(particle.tint(), [0.5, 0.75, 1.0, 0.8]);
-        assert_eq!(particle.opacity(), 0.6);
-        assert_eq!(particle.region(), region);
-        assert_eq!(particle.sort_key(), 99);
-        assert!(
-            TexturedParticleRenderInstance::new([0.0; 3], 1.0, [1.0; 4], f32::NAN, region, 0,)
-                .is_err()
-        );
-        assert!(
-            TexturedParticleRenderInstance::new([0.0; 3], 1.0, [1.0; 4], 1.1, region, 0,).is_err()
-        );
-        assert!(
-            TexturedParticleRenderInstance::new(
-                [0.0; 3],
-                1.0,
-                [1.0, -0.1, 1.0, 1.0],
-                1.0,
-                region,
-                0,
-            )
-            .is_err()
-        );
-    }
-
-    use zyne_math::Camera3d;
-
-    #[test]
-    fn particle_sprite_region_validates_normalized_non_empty_uvs() {
-        let region = super::ParticleSpriteRegion::new([0.25, 0.1], [0.75, 0.9])
-            .expect("valid sprite region should be accepted");
-        assert_eq!(region.minimum(), [0.25, 0.1]);
-        assert_eq!(region.maximum(), [0.75, 0.9]);
-        assert_eq!(
-            super::ParticleSpriteRegion::full_texture(),
-            super::ParticleSpriteRegion::new([0.0, 0.0], [1.0, 1.0])
-                .expect("full texture UVs should be valid")
-        );
-        assert!(super::ParticleSpriteRegion::new([-0.1, 0.0], [1.0, 1.0]).is_err());
-        assert!(super::ParticleSpriteRegion::new([0.0, 0.0], [1.1, 1.0]).is_err());
-        assert!(super::ParticleSpriteRegion::new([0.5, 0.0], [0.5, 1.0]).is_err());
-        assert!(super::ParticleSpriteRegion::new([0.0, f32::NAN], [1.0, 1.0]).is_err());
-    }
-
-    #[test]
-    fn particle_instance_rejects_invalid_geometry_and_color() {
-        assert!(ParticleRenderInstance::new([0.0; 3], 0.0, [1.0; 4], 0).is_err());
-        assert!(ParticleRenderInstance::new([f32::NAN, 0.0, 0.0], 1.0, [1.0; 4], 0).is_err());
-        assert!(ParticleRenderInstance::new([0.0; 3], 1.0, [1.0, -0.1, 0.0, 1.0], 0).is_err());
-        assert!(ParticleRenderInstance::new([0.0; 3], 1.0, [1.0, 1.0, 1.0, 1.1], 0).is_err());
-    }
-
-    #[test]
-    fn particle_sort_is_back_to_front_with_stable_identity_ties() {
-        let camera = Camera3d::new(
-            [0.0, 0.0, 0.0],
-            [0.0, 0.0, 1.0],
-            [0.0, 1.0, 0.0],
-            60.0_f32.to_radians(),
-            1.0,
-            0.1,
-            100.0,
-        )
-        .expect("test camera should be valid");
-        let mut particles = [
-            ParticleRenderInstance::new([0.0, 0.0, 2.0], 1.0, [1.0; 4], 20)
-                .expect("particle input should be valid"),
-            ParticleRenderInstance::new([0.0, 0.0, 5.0], 1.0, [1.0; 4], 30)
-                .expect("particle input should be valid"),
-            ParticleRenderInstance::new([0.0, 0.0, 5.0], 1.0, [1.0; 4], 10)
-                .expect("particle input should be valid"),
-        ];
-        sort_back_to_front(&mut particles, camera.position(), [0.0, 0.0, 1.0]);
-        assert_eq!(particles.map(|particle| particle.sort_key()), [10, 30, 20]);
-    }
-
-    #[test]
-    fn particle_shader_parses_and_passes_wgsl_validation() {
-        let source = include_str!("shaders/particles.wgsl");
-        let module = naga::front::wgsl::parse_str(source)
-            .expect("particles.wgsl should parse as valid WGSL syntax");
-        naga::valid::Validator::new(
-            naga::valid::ValidationFlags::all(),
-            naga::valid::Capabilities::all(),
-        )
-        .validate(&module)
-        .expect("particles.wgsl should pass Naga semantic validation");
-    }
-
-    #[test]
-    fn particle_instance_accepts_finite_linear_rgba() {
-        let particle =
-            ParticleRenderInstance::new([1.0, 2.0, 3.0], 0.5, [2.0, 0.5, 0.25, 0.75], 42)
-                .expect("valid particle should be accepted");
-        assert_eq!(particle.center(), [1.0, 2.0, 3.0]);
-        assert_eq!(particle.size(), 0.5);
-        assert_eq!(particle.sort_key(), 42);
-    }
-}
-
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Pod, Zeroable)]
 struct TexturedParticleGpuInstance {
@@ -891,5 +774,122 @@ impl TexturedParticlePipeline {
         pass.set_vertex_buffer(0, self.instance_buffer.slice(..));
         pass.draw(0..6, 0..count);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ParticleRenderInstance, TexturedParticleRenderInstance, sort_back_to_front};
+
+    #[test]
+    fn textured_particle_instance_validates_tint_and_opacity() {
+        let region = super::ParticleSpriteRegion::full_texture();
+        let particle = TexturedParticleRenderInstance::new(
+            [1.0, 2.0, 3.0],
+            0.75,
+            [0.5, 0.75, 1.0, 0.8],
+            0.6,
+            region,
+            99,
+        )
+        .expect("valid textured particle should be accepted");
+        assert_eq!(particle.center(), [1.0, 2.0, 3.0]);
+        assert_eq!(particle.size(), 0.75);
+        assert_eq!(particle.tint(), [0.5, 0.75, 1.0, 0.8]);
+        assert_eq!(particle.opacity(), 0.6);
+        assert_eq!(particle.region(), region);
+        assert_eq!(particle.sort_key(), 99);
+        assert!(
+            TexturedParticleRenderInstance::new([0.0; 3], 1.0, [1.0; 4], f32::NAN, region, 0,)
+                .is_err()
+        );
+        assert!(
+            TexturedParticleRenderInstance::new([0.0; 3], 1.0, [1.0; 4], 1.1, region, 0,).is_err()
+        );
+        assert!(
+            TexturedParticleRenderInstance::new(
+                [0.0; 3],
+                1.0,
+                [1.0, -0.1, 1.0, 1.0],
+                1.0,
+                region,
+                0,
+            )
+            .is_err()
+        );
+    }
+
+    use zyne_math::Camera3d;
+
+    #[test]
+    fn particle_sprite_region_validates_normalized_non_empty_uvs() {
+        let region = super::ParticleSpriteRegion::new([0.25, 0.1], [0.75, 0.9])
+            .expect("valid sprite region should be accepted");
+        assert_eq!(region.minimum(), [0.25, 0.1]);
+        assert_eq!(region.maximum(), [0.75, 0.9]);
+        assert_eq!(
+            super::ParticleSpriteRegion::full_texture(),
+            super::ParticleSpriteRegion::new([0.0, 0.0], [1.0, 1.0])
+                .expect("full texture UVs should be valid")
+        );
+        assert!(super::ParticleSpriteRegion::new([-0.1, 0.0], [1.0, 1.0]).is_err());
+        assert!(super::ParticleSpriteRegion::new([0.0, 0.0], [1.1, 1.0]).is_err());
+        assert!(super::ParticleSpriteRegion::new([0.5, 0.0], [0.5, 1.0]).is_err());
+        assert!(super::ParticleSpriteRegion::new([0.0, f32::NAN], [1.0, 1.0]).is_err());
+    }
+
+    #[test]
+    fn particle_instance_rejects_invalid_geometry_and_color() {
+        assert!(ParticleRenderInstance::new([0.0; 3], 0.0, [1.0; 4], 0).is_err());
+        assert!(ParticleRenderInstance::new([f32::NAN, 0.0, 0.0], 1.0, [1.0; 4], 0).is_err());
+        assert!(ParticleRenderInstance::new([0.0; 3], 1.0, [1.0, -0.1, 0.0, 1.0], 0).is_err());
+        assert!(ParticleRenderInstance::new([0.0; 3], 1.0, [1.0, 1.0, 1.0, 1.1], 0).is_err());
+    }
+
+    #[test]
+    fn particle_sort_is_back_to_front_with_stable_identity_ties() {
+        let camera = Camera3d::new(
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [0.0, 1.0, 0.0],
+            60.0_f32.to_radians(),
+            1.0,
+            0.1,
+            100.0,
+        )
+        .expect("test camera should be valid");
+        let mut particles = [
+            ParticleRenderInstance::new([0.0, 0.0, 2.0], 1.0, [1.0; 4], 20)
+                .expect("particle input should be valid"),
+            ParticleRenderInstance::new([0.0, 0.0, 5.0], 1.0, [1.0; 4], 30)
+                .expect("particle input should be valid"),
+            ParticleRenderInstance::new([0.0, 0.0, 5.0], 1.0, [1.0; 4], 10)
+                .expect("particle input should be valid"),
+        ];
+        sort_back_to_front(&mut particles, camera.position(), [0.0, 0.0, 1.0]);
+        assert_eq!(particles.map(|particle| particle.sort_key()), [10, 30, 20]);
+    }
+
+    #[test]
+    fn particle_shader_parses_and_passes_wgsl_validation() {
+        let source = include_str!("shaders/particles.wgsl");
+        let module = naga::front::wgsl::parse_str(source)
+            .expect("particles.wgsl should parse as valid WGSL syntax");
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::all(),
+        )
+        .validate(&module)
+        .expect("particles.wgsl should pass Naga semantic validation");
+    }
+
+    #[test]
+    fn particle_instance_accepts_finite_linear_rgba() {
+        let particle =
+            ParticleRenderInstance::new([1.0, 2.0, 3.0], 0.5, [2.0, 0.5, 0.25, 0.75], 42)
+                .expect("valid particle should be accepted");
+        assert_eq!(particle.center(), [1.0, 2.0, 3.0]);
+        assert_eq!(particle.size(), 0.5);
+        assert_eq!(particle.sort_key(), 42);
     }
 }
