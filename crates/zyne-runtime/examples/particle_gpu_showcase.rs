@@ -121,7 +121,8 @@ impl ParticleShowcase {
         // Expanding radial burst: bright sparks travel outward, then fade and recycle.
         for index in 0_usize..24_usize {
             let index_f = f32::from(
-                u8::try_from(index).map_err(|error: std::num::TryFromIntError| error.to_string())?,
+                u8::try_from(index)
+                    .map_err(|error: std::num::TryFromIntError| error.to_string())?,
             );
             let phase = (elapsed * 0.72 + index_f / 24.0).fract();
             let angle = index_f * 2.399_963_1;
@@ -152,7 +153,8 @@ impl ParticleShowcase {
         // Curved spark trails spiral around the center at staggered heights.
         for index in 0_usize..18_usize {
             let index_f = f32::from(
-                u8::try_from(index).map_err(|error: std::num::TryFromIntError| error.to_string())?,
+                u8::try_from(index)
+                    .map_err(|error: std::num::TryFromIntError| error.to_string())?,
             );
             let phase = elapsed * 0.9 + index_f * 0.47;
             let angle = phase + index_f * 0.22;
@@ -180,7 +182,8 @@ impl ParticleShowcase {
         // Rising smoke puffs drift sideways and dissolve as they climb.
         for index in 0_usize..12_usize {
             let index_f = f32::from(
-                u8::try_from(index).map_err(|error: std::num::TryFromIntError| error.to_string())?,
+                u8::try_from(index)
+                    .map_err(|error: std::num::TryFromIntError| error.to_string())?,
             );
             let phase = (elapsed * 0.32 + index_f / 12.0).fract();
             let angle = index_f * 2.1 + elapsed * 0.18;
@@ -202,7 +205,8 @@ impl ParticleShowcase {
         // Small petals and stars add a slower, readable layer between the bursts.
         for index in 0_usize..12_usize {
             let index_f = f32::from(
-                u8::try_from(index).map_err(|error: std::num::TryFromIntError| error.to_string())?,
+                u8::try_from(index)
+                    .map_err(|error: std::num::TryFromIntError| error.to_string())?,
             );
             let angle = index_f * 2.399_963_1 - elapsed * 0.24;
             let bob = (elapsed * 1.1 + index_f).sin();
