@@ -44,6 +44,17 @@ fn select_texture_binding<'a, T>(texture: Option<&'a T>, fallback: &'a T) -> &'a
     texture.unwrap_or(fallback)
 }
 
+#[derive(Default)]
+struct FrameRenderOptions<'a> {
+    camera: Option<&'a Camera3d>,
+    transforms: Option<&'a [Transform3d]>,
+    mesh: Option<&'a GpuMesh>,
+    mesh_batches: Option<&'a [MeshRenderBatch<'a>]>,
+    lighting: Option<&'a LightingData>,
+    particles: Option<&'a mut [ParticleRenderInstance]>,
+    textured_particles: Option<(&'a GpuTexture, &'a mut [TexturedParticleRenderInstance])>,
+}
+
 /// Owns the GPU connection, presentation surface, and frame lifecycle.
 pub struct GraphicsContext {
     _instance: Instance,
@@ -258,7 +269,7 @@ impl GraphicsContext {
     /// Returns an error when frame acquisition cannot recover or GPU memory is
     /// exhausted.
     pub fn render_frame(&mut self) -> Result<FrameOutcome, GraphicsError> {
-        self.render_frame_internal(None, None, None, None, None, None, None)
+        self.render_frame_internal(FrameRenderOptions::default())
     }
 
     /// Sets presentation exposure compensation in EV stops.
@@ -295,7 +306,7 @@ impl GraphicsContext {
         &mut self,
         camera: &Camera3d,
     ) -> Result<FrameOutcome, GraphicsError> {
-        self.render_frame_internal(Some(camera), None, None, None, None, None, None)
+        self.render_frame_internal(FrameRenderOptions { camera: Some(camera), ..FrameRenderOptions::default() })
     }
 
     /// Renders all supplied transforms as instances of the built-in cube mesh.
@@ -312,7 +323,7 @@ impl GraphicsContext {
         camera: Option<&Camera3d>,
         transforms: &[Transform3d],
     ) -> Result<FrameOutcome, GraphicsError> {
-        self.render_frame_internal(camera, Some(transforms), None, None, None, None, None)
+        self.render_frame_internal(FrameRenderOptions { camera, transforms: Some(transforms), ..FrameRenderOptions::default() })
     }
 
     /// Renders an uploaded mesh with one or more transforms using indexed drawing.
@@ -330,7 +341,7 @@ impl GraphicsContext {
         mesh: &GpuMesh,
         transforms: &[Transform3d],
     ) -> Result<FrameOutcome, GraphicsError> {
-        self.render_frame_internal(camera, Some(transforms), Some(mesh), None, None, None, None)
+        self.render_frame_internal(FrameRenderOptions { camera, transforms: Some(transforms), mesh: Some(mesh), ..FrameRenderOptions::default() })
     }
 
     /// Renders multiple uploaded meshes in one frame using instanced indexed draws.
@@ -347,7 +358,7 @@ impl GraphicsContext {
         camera: Option<&Camera3d>,
         batches: &[MeshRenderBatch<'_>],
     ) -> Result<FrameOutcome, GraphicsError> {
-        self.render_frame_internal(camera, None, None, Some(batches), None, None, None)
+        self.render_frame_internal(FrameRenderOptions { camera, mesh_batches: Some(batches), ..FrameRenderOptions::default() })
     }
 
     /// Renders scene mesh batches using the supplied Blinn–Phong lighting snapshot.
@@ -361,15 +372,12 @@ impl GraphicsContext {
         batches: &[MeshRenderBatch<'_>],
         lighting: &LightingData,
     ) -> Result<FrameOutcome, GraphicsError> {
-        self.render_frame_internal(
+        self.render_frame_internal(FrameRenderOptions {
             camera,
-            None,
-            None,
-            Some(batches),
-            Some(lighting),
-            None,
-            None,
-        )
+            mesh_batches: Some(batches),
+            lighting: Some(lighting),
+            ..FrameRenderOptions::default()
+        })
     }
 
     /// Renders the built-in scene and a batch of camera-facing transparent particles.
@@ -386,7 +394,7 @@ impl GraphicsContext {
         camera: Option<&Camera3d>,
         particles: &mut [ParticleRenderInstance],
     ) -> Result<FrameOutcome, GraphicsError> {
-        self.render_frame_internal(camera, None, None, None, None, Some(particles), None)
+        self.render_frame_internal(FrameRenderOptions { camera, particles: Some(particles), ..FrameRenderOptions::default() })
     }
 
     /// Renders caller-supplied mesh batches and transparent particles in one frame.
@@ -405,15 +413,13 @@ impl GraphicsContext {
         lighting: &LightingData,
         particles: &mut [ParticleRenderInstance],
     ) -> Result<FrameOutcome, GraphicsError> {
-        self.render_frame_internal(
+        self.render_frame_internal(FrameRenderOptions {
             camera,
-            None,
-            None,
-            Some(batches),
-            Some(lighting),
-            Some(particles),
-            None,
-        )
+            mesh_batches: Some(batches),
+            lighting: Some(lighting),
+            particles: Some(particles),
+            ..FrameRenderOptions::default()
+        })
     }
 
     /// Renders one shared-texture batch of transparent camera-facing particles.
@@ -428,29 +434,29 @@ impl GraphicsContext {
         texture: &GpuTexture,
         particles: &mut [TexturedParticleRenderInstance],
     ) -> Result<FrameOutcome, GraphicsError> {
-        self.render_frame_internal(
+        self.render_frame_internal(FrameRenderOptions {
             camera,
-            None,
-            None,
-            None,
-            None,
-            None,
-            Some((texture, particles)),
-        )
+            textured_particles: Some((texture, particles)),
+            ..FrameRenderOptions::default()
+        })
     }
     // Keep frame acquisition, resource updates, command encoding, and presentation
     // together: splitting this lifecycle would obscure its ordering guarantees.
     #[allow(clippy::too_many_lines)]
     fn render_frame_internal(
         &mut self,
-        camera: Option<&Camera3d>,
-        transforms: Option<&[Transform3d]>,
-        mesh: Option<&GpuMesh>,
-        mesh_batches: Option<&[MeshRenderBatch<'_>]>,
-        lighting: Option<&LightingData>,
-        particles: Option<&mut [ParticleRenderInstance]>,
-        textured_particles: Option<(&GpuTexture, &mut [TexturedParticleRenderInstance])>,
+        options: FrameRenderOptions<'_>,
     ) -> Result<FrameOutcome, GraphicsError> {
+        let FrameRenderOptions {
+            camera,
+            transforms,
+            mesh,
+            mesh_batches,
+            lighting,
+            particles,
+            textured_particles,
+        } = options;
+
         if self.surface_suspended {
             return Ok(FrameOutcome::Skipped);
         }
