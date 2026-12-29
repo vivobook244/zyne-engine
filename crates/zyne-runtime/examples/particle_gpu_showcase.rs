@@ -15,7 +15,7 @@
 use std::time::{Duration, Instant};
 
 use zyne_graphics::{
-    GraphicsContext, GpuTexture, LightingData, MeshData, MeshRenderBatch, MeshVertex,
+    GpuTexture, GraphicsContext, LightingData, MeshData, MeshRenderBatch, MeshVertex,
     ParticleSpriteRegion, TextureColorSpace, TexturedParticleRenderInstance,
 };
 use zyne_math::{Camera3d, Transform3d};
@@ -108,11 +108,12 @@ impl ParticleShowcase {
         ];
         for index in 0_usize..24_usize {
             let index_f = f32::from(
-                u8::try_from(index).map_err(|error: std::num::TryFromIntError| error.to_string())?,
+                u8::try_from(index)
+                    .map_err(|error: std::num::TryFromIntError| error.to_string())?,
             );
             let phase = index_f * 2.399_963_1 + elapsed * 0.12;
-            let radius = 1.9
-                + f32::from(u8::try_from(index % 4).map_err(|error| error.to_string())?) * 0.42;
+            let radius =
+                1.9 + f32::from(u8::try_from(index % 4).map_err(|error| error.to_string())?) * 0.42;
             let depth = (f32::from(u8::try_from(index % 5).map_err(|error| error.to_string())?)
                 - 2.0)
                 * 0.42;
@@ -392,8 +393,7 @@ fn create_particle_sprite_atlas(graphics: &GraphicsContext) -> Result<GpuTexture
                         clouds
                             .iter()
                             .map(|(cx, cy, spread)| {
-                                (1.0 - (((u - cx).powi(2) + (v - cy).powi(2)).sqrt()
-                                    / spread))
+                                (1.0 - (((u - cx).powi(2) + (v - cy).powi(2)).sqrt() / spread))
                                     .clamp(0.0, 1.0)
                             })
                             .fold(0.0_f32, f32::max)
@@ -409,7 +409,9 @@ fn create_particle_sprite_atlas(graphics: &GraphicsContext) -> Result<GpuTexture
                         ((width - u.abs()) / 0.12).clamp(0.0, 1.0)
                             * ((1.0 - (v - 0.12).abs() / 1.05).clamp(0.0, 1.0))
                     }
-                    _ => (1.0 - u.abs().max(v.abs()) / 0.68).clamp(0.0, 1.0).powf(0.7),
+                    _ => (1.0 - u.abs().max(v.abs()) / 0.68)
+                        .clamp(0.0, 1.0)
+                        .powf(0.7),
                 };
                 let atlas_x = (sprite % COLUMNS) * CELL + x;
                 let atlas_y = (sprite / COLUMNS) * CELL + y;
