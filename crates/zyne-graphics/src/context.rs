@@ -460,6 +460,30 @@ impl GraphicsContext {
             ..FrameRenderOptions::default()
         })
     }
+
+    /// Renders opaque mesh batches followed by one shared-texture particle batch.
+    ///
+    /// Opaque geometry writes depth before textured particles test against it.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when scene or particle upload fails or frame presentation fails.
+    pub fn render_frame_with_mesh_batches_and_textured_particles(
+        &mut self,
+        camera: Option<&Camera3d>,
+        batches: &[MeshRenderBatch<'_>],
+        lighting: &LightingData,
+        texture: &GpuTexture,
+        particles: &mut [TexturedParticleRenderInstance],
+    ) -> Result<FrameOutcome, GraphicsError> {
+        self.render_frame_internal(FrameRenderOptions {
+            camera,
+            mesh_batches: Some(batches),
+            lighting: Some(lighting),
+            textured_particles: Some((texture, particles)),
+            ..FrameRenderOptions::default()
+        })
+    }
     // Keep frame acquisition, resource updates, command encoding, and presentation
     // together: splitting this lifecycle would obscure its ordering guarantees.
     #[allow(clippy::too_many_lines)]
