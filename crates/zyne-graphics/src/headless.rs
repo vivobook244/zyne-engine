@@ -413,6 +413,26 @@ impl HeadlessGraphicsContext {
         texture: &GpuTexture,
         particles: &mut [TexturedParticleRenderInstance],
     ) -> Result<Vec<u8>, GraphicsError> {
+        self.render_textured_particles_internal(camera, texture, particles, None)
+    }
+
+    #[cfg(test)]
+    fn render_textured_particles_behind_depth_occluder(
+        &mut self,
+        camera: Option<&Camera3d>,
+        texture: &GpuTexture,
+        particles: &mut [TexturedParticleRenderInstance],
+    ) -> Result<Vec<u8>, GraphicsError> {
+        self.render_textured_particles_internal(camera, texture, particles, Some(0.0))
+    }
+
+    fn render_textured_particles_internal(
+        &mut self,
+        camera: Option<&Camera3d>,
+        texture: &GpuTexture,
+        particles: &mut [TexturedParticleRenderInstance],
+        depth_clear_override: Option<f32>,
+    ) -> Result<Vec<u8>, GraphicsError> {
         let alignment = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
         let padded = self
             .width
@@ -449,6 +469,22 @@ impl HeadlessGraphicsContext {
             Some(&[]),
             Some(&LightingData::default()),
         )?;
+        if let Some(depth_clear) = depth_clear_override {
+            let _depth_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("ZYNE Headless Textured Particle Depth Occluder"),
+                color_attachments: &[],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &self.depth_view,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(depth_clear),
+                        store: wgpu::StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+            });
+        }
         self.textured_particle_pipeline.encode(
             &self.device,
             &self.queue,
@@ -645,6 +681,78 @@ mod textured_particle_pixel_tests {
         assert!(
             pixels[center + 1] < 24,
             "green should remain near clear color: {:?}",
+            &pixels[center..center + 4]
+        );
+    }
+
+    #[test]
+    #[ignore = "requires a headless GPU adapter; run explicitly on a GPU host"]
+    fn textured_particle_samples_selected_sprite_region() {
+        let mut graphics =
+            HeadlessGraphicsContext::new(64, 64).expect("headless GPU should initialize");
+        let texture = graphics
+            .create_texture(
+                2,
+                1,
+                TextureColorSpace::Linear,
+                &[255, 0, 0, 255, 0, 255, 0, 255],
+            )
+            .expect("two-color sprite atlas should upload");
+        let region = ParticleSpriteRegion::new([0.5, 0.0], [1.0, 1.0])
+            .expect("right atlas region should be valid");
+        let mut particles = [TexturedParticleRenderInstance::new(
+            [0.0; 3],
+            1.5,
+            [1.0; 4],
+            1.0,
+            region,
+            9,
+        )
+        .expect("particle should be valid")];
+        let pixels = graphics
+            .render_textured_particles_and_read_pixels(Some(&camera()), &texture, &mut particles)
+            .expect("selected atlas region should render");
+        let center = (32 * 64 + 32) * 4;
+        assert!(
+            pixels[center + 1] > 100,
+            "selected right-hand atlas region should be green: {:?}",
+            &pixels[center..center + 4]
+        );
+        assert!(
+            pixels[center] < 30,
+            "unselected red atlas region must not leak into the sample: {:?}",
+            &pixels[center..center + 4]
+        );
+    }
+
+    #[test]
+    #[ignore = "requires a headless GPU adapter; run explicitly on a GPU host"]
+    fn opaque_depth_occluder_rejects_textured_particle_fragments() {
+        let mut graphics =
+            HeadlessGraphicsContext::new(64, 64).expect("headless GPU should initialize");
+        let texture = graphics
+            .create_texture(1, 1, TextureColorSpace::Linear, &[255, 0, 0, 255])
+            .expect("opaque sprite texture should upload");
+        let mut particles = [TexturedParticleRenderInstance::new(
+            [0.0; 3],
+            1.5,
+            [1.0; 4],
+            1.0,
+            ParticleSpriteRegion::full_texture(),
+            10,
+        )
+        .expect("particle should be valid")];
+        let pixels = graphics
+            .render_textured_particles_behind_depth_occluder(
+                Some(&camera()),
+                &texture,
+                &mut particles,
+            )
+            .expect("occluded textured particle frame should render");
+        let center = (32 * 64 + 32) * 4;
+        assert!(
+            pixels[center] < 40,
+            "opaque depth must reject textured particle fragments: {:?}",
             &pixels[center..center + 4]
         );
     }
