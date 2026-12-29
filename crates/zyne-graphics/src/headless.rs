@@ -426,6 +426,7 @@ impl HeadlessGraphicsContext {
         self.render_textured_particles_internal(camera, texture, particles, Some(0.0))
     }
 
+    #[allow(clippy::too_many_lines)]
     fn render_textured_particles_internal(
         &mut self,
         camera: Option<&Camera3d>,
@@ -700,15 +701,11 @@ mod textured_particle_pixel_tests {
             .expect("two-color sprite atlas should upload");
         let region = ParticleSpriteRegion::new([0.5, 0.0], [1.0, 1.0])
             .expect("right atlas region should be valid");
-        let mut particles = [TexturedParticleRenderInstance::new(
-            [0.0; 3],
-            1.5,
-            [1.0; 4],
-            1.0,
-            region,
-            9,
-        )
-        .expect("particle should be valid")];
+        let mut particles =
+            [
+                TexturedParticleRenderInstance::new([0.0; 3], 1.5, [1.0; 4], 1.0, region, 9)
+                    .expect("particle should be valid"),
+            ];
         let pixels = graphics
             .render_textured_particles_and_read_pixels(Some(&camera()), &texture, &mut particles)
             .expect("selected atlas region should render");
