@@ -72,7 +72,6 @@ impl ParticleShowcase {
 
     fn particles(&self) -> Result<Vec<ParticleRenderInstance>, String> {
         let elapsed = self.started_at.elapsed().as_secs_f32();
-        let angle = elapsed * 0.22;
         // Keep the depth-reference pair aligned with the camera's horizontal
         // viewing axis while allowing the user to orbit around the scene.
         let horizontal = [self.orbit_yaw.sin(), 0.0, self.orbit_yaw.cos()];
@@ -180,8 +179,7 @@ impl ParticleShowcase {
                 self.orbit_distance =
                     (self.orbit_distance * (-scroll_y * 0.12).exp()).clamp(3.0, 18.0);
             }
-            InputEvent::Key { .. } => {}
-            InputEvent::MouseButton { .. } => {}
+            InputEvent::Key { .. } | InputEvent::MouseButton { .. } => {}
         }
     }
 
