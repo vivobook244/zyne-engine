@@ -306,18 +306,26 @@ impl ParticleShowcase {
             .scene_texture
             .as_ref()
             .ok_or_else(|| "showcase scene texture was not initialized".to_owned())?;
-        let batch = [MeshRenderBatch::with_texture(cube, &transform, scene_texture)];
+        let batch = [MeshRenderBatch::with_texture(
+            cube,
+            &transform,
+            scene_texture,
+        )];
         let mut lighting = LightingData::with_ambient([0.22, 0.24, 0.32]);
-        lighting.directional_lights.push(zyne_graphics::DirectionalLightData {
-            direction: [-0.45, -0.7, -0.35],
-            color: [0.48, 0.68, 1.0],
-            intensity: 1.35,
-        });
-        lighting.directional_lights.push(zyne_graphics::DirectionalLightData {
-            direction: [0.65, 0.25, 0.55],
-            color: [1.0, 0.34, 0.12],
-            intensity: 0.7,
-        });
+        lighting
+            .directional_lights
+            .push(zyne_graphics::DirectionalLightData {
+                direction: [-0.45, -0.7, -0.35],
+                color: [0.48, 0.68, 1.0],
+                intensity: 1.35,
+            });
+        lighting
+            .directional_lights
+            .push(zyne_graphics::DirectionalLightData {
+                direction: [0.65, 0.25, 0.55],
+                color: [1.0, 0.34, 0.12],
+                intensity: 0.7,
+            });
         graphics
             .render_frame_with_mesh_batches_and_textured_particles(
                 Some(&camera),
@@ -553,13 +561,18 @@ fn energy_core_mesh() -> Result<MeshData, String> {
             let theta = u * std::f32::consts::TAU;
             let normal = [phi.sin() * theta.cos(), phi.cos(), phi.sin() * theta.sin()];
             let position = [normal[0] * 0.66, normal[1] * 0.66, normal[2] * 0.66];
-            let color = [0.22 + 0.16 * normal[1].max(0.0), 0.34 + 0.22 * normal[1].max(0.0), 0.58 + 0.3 * normal[1].max(0.0)];
+            let color = [
+                0.22 + 0.16 * normal[1].max(0.0),
+                0.34 + 0.22 * normal[1].max(0.0),
+                0.58 + 0.3 * normal[1].max(0.0),
+            ];
             vertices.push(MeshVertex::new(position, color, [u, v], normal));
         }
     }
     for latitude in 0_usize..LATITUDES {
         for longitude in 0_usize..LONGITUDES {
-            let a = u32::try_from(latitude * (LONGITUDES + 1) + longitude).map_err(|error| error.to_string())?;
+            let a = u32::try_from(latitude * (LONGITUDES + 1) + longitude)
+                .map_err(|error| error.to_string())?;
             let b = a + u32::try_from(LONGITUDES + 1).map_err(|error| error.to_string())?;
             indices.extend_from_slice(&[a, a + 1, b, a + 1, b + 1, b]);
         }
@@ -569,7 +582,11 @@ fn energy_core_mesh() -> Result<MeshData, String> {
     for ring in 0_usize..3 {
         const SEGMENTS: usize = 96;
         const SIDES: usize = 8;
-        let tilt = match ring { 0 => (0.18_f32, 0.0_f32), 1 => (0.92, 0.48), _ => (-0.72, -0.62) };
+        let tilt = match ring {
+            0 => (0.18_f32, 0.0_f32),
+            1 => (0.92, 0.48),
+            _ => (-0.72, -0.62),
+        };
         let base = u32::try_from(vertices.len()).map_err(|error| error.to_string())?;
         for segment in 0_usize..=SEGMENTS {
             let u = segment as f32 / SEGMENTS as f32 * std::f32::consts::TAU;
@@ -581,17 +598,32 @@ fn energy_core_mesh() -> Result<MeshData, String> {
                 let rotate = |p: [f32; 3]| {
                     let x1 = p[0] * tilt.1.cos() - p[2] * tilt.1.sin();
                     let z1 = p[0] * tilt.1.sin() + p[2] * tilt.1.cos();
-                    [x1, p[1] * tilt.0.cos() - z1 * tilt.0.sin(), p[1] * tilt.0.sin() + z1 * tilt.0.cos()]
+                    [
+                        x1,
+                        p[1] * tilt.0.cos() - z1 * tilt.0.sin(),
+                        p[1] * tilt.0.sin() + z1 * tilt.0.cos(),
+                    ]
                 };
                 let position = rotate(local);
                 let normal = rotate(normal_local);
-                let color = match ring { 0 => [0.22, 0.68, 1.0], 1 => [1.0, 0.42, 0.16], _ => [0.62, 0.42, 1.0] };
-                vertices.push(MeshVertex::new(position, color, [segment as f32 / SEGMENTS as f32, side as f32 / SIDES as f32], normal));
+                let color = match ring {
+                    0 => [0.22, 0.68, 1.0],
+                    1 => [1.0, 0.42, 0.16],
+                    _ => [0.62, 0.42, 1.0],
+                };
+                vertices.push(MeshVertex::new(
+                    position,
+                    color,
+                    [segment as f32 / SEGMENTS as f32, side as f32 / SIDES as f32],
+                    normal,
+                ));
             }
         }
         for segment in 0_usize..SEGMENTS {
             for side in 0_usize..SIDES {
-                let a = base + u32::try_from(segment * (SIDES + 1) + side).map_err(|error| error.to_string())?;
+                let a = base
+                    + u32::try_from(segment * (SIDES + 1) + side)
+                        .map_err(|error| error.to_string())?;
                 let b = a + u32::try_from(SIDES + 1).map_err(|error| error.to_string())?;
                 indices.extend_from_slice(&[a, a + 1, b, a + 1, b + 1, b]);
             }
