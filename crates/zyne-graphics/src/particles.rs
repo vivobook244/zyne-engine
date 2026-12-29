@@ -622,3 +622,173 @@ mod tests {
         assert_eq!(particle.sort_key(), 42);
     }
 }
+
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Pod, Zeroable)]
+struct TexturedParticleGpuInstance {
+    center_size: [f32; 4],
+    tint: [f32; 4],
+    uv_rect: [f32; 4],
+    params: [f32; 4],
+}
+
+impl From<TexturedParticleRenderInstance> for TexturedParticleGpuInstance {
+    fn from(value: TexturedParticleRenderInstance) -> Self {
+        let minimum = value.region.minimum();
+        let maximum = value.region.maximum();
+        Self {
+            center_size: [value.center[0], value.center[1], value.center[2], value.size],
+            tint: value.tint,
+            uv_rect: [minimum[0], minimum[1], maximum[0], maximum[1]],
+            params: [value.opacity, 0.0, 0.0, 0.0],
+        }
+    }
+}
+
+const TEXTURED_INSTANCE_ATTRIBUTES: [wgpu::VertexAttribute; 4] =
+    wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4];
+
+/// Owns the single-texture alpha-blended billboard pipeline.
+pub(super) struct TexturedParticlePipeline {
+    pipeline: wgpu::RenderPipeline,
+    camera_buffer: wgpu::Buffer,
+    camera_bind_group: wgpu::BindGroup,
+    instance_buffer: wgpu::Buffer,
+    instance_capacity: usize,
+    staging: Vec<TexturedParticleGpuInstance>,
+}
+
+impl TexturedParticlePipeline {
+    pub(super) fn new(device: &wgpu::Device, format: wgpu::TextureFormat, texture_layout: &wgpu::BindGroupLayout) -> Self {
+        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("ZYNE Textured Particle Shader"),
+            source: wgpu::ShaderSource::Wgsl(include_str!("shaders/textured_particles.wgsl").into()),
+        });
+        let camera_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("ZYNE Textured Particle Camera Uniform"),
+            size: std::mem::size_of::<ParticleCameraUniform>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let camera_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("ZYNE Textured Particle Camera Layout"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0, visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: false,
+                    min_binding_size: wgpu::BufferSize::new(std::mem::size_of::<ParticleCameraUniform>() as u64),
+                }, count: None,
+            }],
+        });
+        let camera_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("ZYNE Textured Particle Camera Bind Group"), layout: &camera_layout,
+            entries: &[wgpu::BindGroupEntry { binding: 0, resource: camera_buffer.as_entire_binding() }],
+        });
+        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("ZYNE Textured Particle Pipeline Layout"),
+            bind_group_layouts: &[&camera_layout, texture_layout], push_constant_ranges: &[],
+        });
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("ZYNE Textured Particle Pipeline"), layout: Some(&layout),
+            vertex: wgpu::VertexState {
+                module: &shader, entry_point: Some("vs_main"),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                buffers: &[wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<TexturedParticleGpuInstance>() as u64,
+                    step_mode: wgpu::VertexStepMode::Instance, attributes: &TEXTURED_INSTANCE_ATTRIBUTES,
+                }],
+            },
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleList, strip_index_format: None,
+                front_face: wgpu::FrontFace::Ccw, cull_mode: None, unclipped_depth: false,
+                polygon_mode: wgpu::PolygonMode::Fill, conservative: false,
+            },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: wgpu::TextureFormat::Depth32Float, depth_write_enabled: false,
+                depth_compare: wgpu::CompareFunction::LessEqual,
+                stencil: wgpu::StencilState::default(), bias: wgpu::DepthBiasState::default(),
+            }),
+            multisample: wgpu::MultisampleState::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &shader, entry_point: Some("fs_main"),
+                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format, blend: Some(wgpu::BlendState::ALPHA_BLENDING), write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }), multiview: None, cache: None,
+        });
+        let instance_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("ZYNE Textured Particle Instance Buffer"),
+            contents: bytemuck::bytes_of(&TexturedParticleGpuInstance::zeroed()),
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+        });
+        Self { pipeline, camera_buffer, camera_bind_group, instance_buffer, instance_capacity: 1, staging: Vec::with_capacity(1) }
+    }
+
+    #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
+    pub(super) fn encode(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, encoder: &mut wgpu::CommandEncoder,
+        color_view: &wgpu::TextureView, depth_view: &wgpu::TextureView, width: u32, height: u32,
+        camera: Option<&Camera3d>, texture: &crate::GpuTexture, particles: &mut [TexturedParticleRenderInstance],
+    ) -> Result<(), crate::GraphicsError> {
+        if particles.is_empty() || width == 0 || height == 0 { return Ok(()); }
+        let default_camera;
+        let camera = if let Some(camera) = camera { camera } else {
+            #[allow(clippy::cast_precision_loss)]
+            let aspect = width as f32 / height as f32;
+            default_camera = Camera3d::new([4.0, 2.8, 4.0], [0.0, 0.0, 0.0], [0.0, 1.0, 0.0], 55.0_f32.to_radians(), aspect, 0.1, 100.0)
+                .expect("built-in textured particle camera must be valid");
+            &default_camera
+        };
+        let view = camera.view_matrix();
+        let uniform = ParticleCameraUniform {
+            view_projection: camera.view_projection_matrix(),
+            camera_right: [view[0][0], view[1][0], view[2][0], 0.0],
+            camera_up: [view[0][1], view[1][1], view[2][1], 0.0],
+        };
+        queue.write_buffer(&self.camera_buffer, 0, bytemuck::bytes_of(&uniform));
+        let position = camera.position();
+        let forward = normalize(sub(camera.target(), position));
+        particles.sort_by(|a, b| {
+            let da = dot(sub(a.center, position), forward);
+            let db = dot(sub(b.center, position), forward);
+            db.total_cmp(&da).then_with(|| a.sort_key.cmp(&b.sort_key))
+        });
+        let count = u32::try_from(particles.len()).map_err(|_| crate::GraphicsError::TooManyParticles)?;
+        let required = u64::try_from(particles.len()).map_err(|_| crate::GraphicsError::TooManyParticles)?
+            .checked_mul(std::mem::size_of::<TexturedParticleGpuInstance>() as u64).ok_or(crate::GraphicsError::TooManyParticles)?;
+        let maximum = device.limits().max_buffer_size;
+        if required > maximum { return Err(crate::GraphicsError::TooManyParticles); }
+        if particles.len() > self.instance_capacity {
+            let rounded = particles.len().checked_next_power_of_two().unwrap_or(particles.len());
+            let rounded_bytes = u64::try_from(rounded).map_err(|_| crate::GraphicsError::TooManyParticles)?
+                .checked_mul(std::mem::size_of::<TexturedParticleGpuInstance>() as u64).ok_or(crate::GraphicsError::TooManyParticles)?;
+            let (capacity, bytes) = if rounded_bytes <= maximum { (rounded, rounded_bytes) } else { (particles.len(), required) };
+            self.instance_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("ZYNE Textured Particle Instance Buffer"), size: bytes,
+                usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false,
+            });
+            self.instance_capacity = capacity;
+            self.staging.reserve(capacity.saturating_sub(self.staging.len()));
+        }
+        self.staging.clear();
+        self.staging.extend(particles.iter().copied().map(TexturedParticleGpuInstance::from));
+        queue.write_buffer(&self.instance_buffer, 0, bytemuck::cast_slice(&self.staging));
+        let attachments = [Some(wgpu::RenderPassColorAttachment {
+            view: color_view, depth_slice: None, resolve_target: None,
+            ops: wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store },
+        })];
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("ZYNE Textured Particle Pass"), color_attachments: &attachments,
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: depth_view, depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store }),
+                stencil_ops: None,
+            }), timestamp_writes: None, occlusion_query_set: None,
+        });
+        pass.set_pipeline(&self.pipeline);
+        pass.set_bind_group(0, &self.camera_bind_group, &[]);
+        pass.set_bind_group(1, texture.bind_group(), &[]);
+        pass.set_vertex_buffer(0, self.instance_buffer.slice(..));
+        pass.draw(0..6, 0..count);
+        Ok(())
+    }
+}
