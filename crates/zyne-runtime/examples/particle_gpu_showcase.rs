@@ -73,6 +73,10 @@ impl ParticleShowcase {
         .map_err(|error| error.to_string())
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "The showcase keeps its distinct animated particle layers together for visual tuning."
+    )]
     fn particles(&self) -> Result<Vec<TexturedParticleRenderInstance>, String> {
         let elapsed = self.started_at.elapsed().as_secs_f32();
         let horizontal = [self.orbit_yaw.sin(), 0.0, self.orbit_yaw.cos()];
