@@ -10,11 +10,12 @@ use wgpu::{
 use zyne_math::{Camera3d, Transform3d};
 
 use crate::{
-    GraphicsError, LightingData, MeshData, MeshRenderBatch,
+    GpuTexture, GraphicsError, LightingData, MeshData, MeshRenderBatch,
     context::{create_depth_texture, encode_scene_passes},
     mesh::GpuMesh,
     particles::{ParticlePipeline, ParticleRenderInstance},
     pipeline::CubePipeline,
+    texture::TextureColorSpace,
 };
 
 /// Owns a headless GPU device and an offscreen color target.
@@ -164,6 +165,33 @@ impl HeadlessGraphicsContext {
             index_count,
             data.bounds(),
         ))
+    }
+
+    /// Uploads tightly packed RGBA8 pixels for sampling in headless render tests.
+    ///
+    /// The texture uses the same bind-group layout as production mesh materials,
+    /// so uploaded handles can be passed directly to renderer-owned pipelines.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for unsupported dimensions or a pixel payload whose
+    /// length does not exactly match the requested RGBA8 dimensions.
+    pub fn create_texture(
+        &self,
+        width: u32,
+        height: u32,
+        color_space: TextureColorSpace,
+        pixels: &[u8],
+    ) -> Result<GpuTexture, GraphicsError> {
+        crate::texture::create_gpu_texture(
+            &self.device,
+            &self.queue,
+            self.pipeline.texture_layout(),
+            width,
+            height,
+            color_space,
+            pixels,
+        )
     }
 
     /// Renders batches through the production shadow and scene passes and reads

@@ -147,3 +147,12 @@ Sprite-sheet frame animation, texture-atlas animation, soft-particle depth fadin
 **Status:** IN PROGRESS — textured particle input contract is implemented on `main`; GPU pipeline, render entry points, pixel regressions, CI, and user-local validation remain open.
 
 **Contract implementation commits:** `952e0384bf1ceba9b3a24f0dbfe6878250e3330d` adds `TexturedParticleRenderInstance` with validated center/size/tint/opacity, UV region, and stable sort key; `0ecc6186ce41b165406c1b441f5773ec352abda4` exports the type. The existing `ParticleRenderInstance` API remains unchanged. This is only the public input contract; it does not yet render textures.
+
+
+## 9.4.2.2 implementation checkpoint — headless texture upload groundwork (2026-12-29)
+
+- Added `HeadlessGraphicsContext::create_texture`, mirroring the production window context texture-upload contract. It reuses the existing cube/material sampled-texture bind-group layout and the common RGBA8 upload validator; no duplicate texture implementation or public wgpu handles were introduced.
+- The returned `GpuTexture` is now constructible through both windowed and headless graphics contexts, allowing upcoming Mesa pixel regressions to exercise the same uploaded-texture resource contract as production.
+- This is an enabling API slice only: textured particle shader/pipeline, textured render entry points, UV sampling, tint/opacity composition, and textured particle pixel tests are still **NOT IMPLEMENTED**. Existing untextured particle APIs and behavior are unchanged.
+- **Next:** implement a distinct textured billboard GPU pipeline that consumes the existing `GpuTexture` bind group, with per-instance UV rectangle/tint/opacity and the same camera/depth/blend/sort policy. Then expose windowed and headless render methods and add Mesa pixel regressions.
+- **Validation:** pending CI and user-local five-gate validation. Do not mark 9.4.2.2 accepted.
