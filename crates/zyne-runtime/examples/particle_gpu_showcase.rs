@@ -347,7 +347,8 @@ fn sprite_region(index: usize) -> Result<ParticleSpriteRegion, String> {
 #[allow(
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
-    reason = "Procedural 32x32 sprite generation intentionally maps pixel coordinates and normalized alpha to GPU bytes."
+    clippy::cast_sign_loss,
+    reason = "Procedural 32x32 sprite generation maps bounded normalized alpha and pixel coordinates to GPU bytes."
 )]
 fn create_particle_sprite_atlas(graphics: &GraphicsContext) -> Result<GpuTexture, String> {
     const CELL: usize = 32;
