@@ -444,7 +444,7 @@ impl TexturedParticleRenderInstance {
     ///
     /// # Errors
     ///
-    /// Returns [`crate::GraphicsError::InvalidTexturedParticle`] when the center,
+    /// Returns [`crate::GraphicsError::InvalidParticleInstance`] when the center,
     /// size, tint, or opacity contains invalid values.
     pub fn new(
         center: [f32; 3],
