@@ -534,7 +534,9 @@ fn create_particle_sprite_atlas(graphics: &GraphicsContext) -> Result<GpuTexture
 
 #[allow(
     clippy::cast_precision_loss,
-    reason = "Procedural mesh tessellation uses small bounded indices as normalized floating-point coordinates."
+    clippy::cast_possible_truncation,
+    clippy::too_many_lines,
+    reason = "The procedural showcase mesh uses bounded tessellation indices and keeps its geometry construction together for visual tuning."
 )]
 fn energy_core_mesh() -> Result<MeshData, String> {
     let mut vertices = Vec::with_capacity(900);
