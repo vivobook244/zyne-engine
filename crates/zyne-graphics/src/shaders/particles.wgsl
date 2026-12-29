@@ -15,6 +15,7 @@ struct ParticleInput {
 struct VertexOutput {
     @builtin(position) clip_position: vec4<f32>,
     @location(0) color: vec4<f32>,
+    @location(1) local_uv: vec2<f32>,
 };
 
 @vertex
@@ -39,10 +40,16 @@ fn vs_main(
     var output: VertexOutput;
     output.clip_position = camera.view_projection * vec4<f32>(world_position, 1.0);
     output.color = input.color;
+    output.local_uv = corner + vec2<f32>(0.5, 0.5);
     return output;
 }
 
 @fragment
 fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
-    return input.color;
+    // Keep the billboard geometry square, but fade its corners to transparent
+    // so untextured particles read as soft circular sprites instead of tiles.
+    let centered_uv = (input.local_uv - vec2<f32>(0.5, 0.5)) * 2.0;
+    let radial_distance = length(centered_uv);
+    let edge_alpha = 1.0 - smoothstep(0.72, 1.0, radial_distance);
+    return vec4(input.color.rgb, input.color.a * edge_alpha);
 }
