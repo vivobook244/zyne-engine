@@ -533,3 +533,44 @@ mod particle_pixel_tests {
         );
     }
 }
+
+#[cfg(test)]
+mod textured_particle_pixel_tests {
+    use super::HeadlessGraphicsContext;
+    use crate::{ParticleSpriteRegion, TexturedParticleRenderInstance, TextureColorSpace};
+    use zyne_math::Camera3d;
+
+    fn camera() -> Camera3d {
+        Camera3d::new([0.0, 0.0, -5.0], [0.0, 0.0, 0.0], [0.0, 1.0, 0.0],
+            60.0_f32.to_radians(), 1.0, 0.1, 100.0).expect("test camera should be valid")
+    }
+
+    #[test]
+    #[ignore = "requires a headless GPU adapter; run explicitly on a GPU host"]
+    fn textured_particle_samples_texture_and_applies_tint_and_opacity() {
+        let mut graphics = HeadlessGraphicsContext::new(64, 64).expect("headless GPU should initialize");
+        let texture = graphics.create_texture(1, 1, TextureColorSpace::Linear, &[255, 0, 0, 255])
+            .expect("one-pixel sprite texture should upload");
+        let mut particles = [TexturedParticleRenderInstance::new([0.0; 3], 1.5, [0.5, 1.0, 1.0, 1.0],
+            0.5, ParticleSpriteRegion::full_texture(), 7).expect("particle should be valid")];
+        let pixels = graphics.render_textured_particles_and_read_pixels(Some(&camera()), &texture, &mut particles)
+            .expect("textured particle should render");
+        let center = (32 * 64 + 32) * 4;
+        assert!(pixels[center] > 70 && pixels[center] < 180, "red tint/opacity should be applied: {:?}", &pixels[center..center + 4]);
+        assert!(pixels[center + 1] < 24, "green should remain near clear color: {:?}", &pixels[center..center + 4]);
+    }
+
+    #[test]
+    #[ignore = "requires a headless GPU adapter; run explicitly on a GPU host"]
+    fn fully_transparent_textured_particle_does_not_change_scene_color() {
+        let mut graphics = HeadlessGraphicsContext::new(64, 64).expect("headless GPU should initialize");
+        let texture = graphics.create_texture(1, 1, TextureColorSpace::Linear, &[255, 255, 255, 0])
+            .expect("transparent sprite texture should upload");
+        let mut particles = [TexturedParticleRenderInstance::new([0.0; 3], 1.5, [1.0; 4], 1.0,
+            ParticleSpriteRegion::full_texture(), 8).expect("particle should be valid")];
+        let pixels = graphics.render_textured_particles_and_read_pixels(Some(&camera()), &texture, &mut particles)
+            .expect("transparent textured particle should render");
+        let center = (32 * 64 + 32) * 4;
+        assert!(pixels[center] < 40, "transparent sprite must preserve scene clear color: {:?}", &pixels[center..center + 4]);
+    }
+}
