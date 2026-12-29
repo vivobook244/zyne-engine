@@ -1196,5 +1196,5 @@ The user confirmed that all remaining physical-GPU showcase tests work correctly
 
 - Added `HeadlessGraphicsContext::create_texture(width, height, color_space, pixels)`, using the shared production RGBA8 uploader and the same sampled-texture bind-group layout as mesh materials.
 - This enables headless GPU tests to create `GpuTexture` resources without duplicating upload logic. It does not yet render textured particles.
-- **Current head:** pending commit in this update. CI and user-local validation pending. Textured billboard pipeline, render APIs, UV sampling, tint/opacity, and pixel regressions remain open.
-- **Next:** implement the separate textured billboard pipeline, then integrate it into windowed/headless render paths and add Mesa pixel regressions.
+- **Current head:** `818f7535dc5a73d7d25c5e83187029a966f8a324` (`feat(graphics): add headless texture upload support`). GitHub Actions run [#1833](https://github.com/vivobook244/zyne-engine/actions/runs/52425691888) passed 3/3 jobs: Ubuntu workspace validation, Windows workspace validation, and Mesa lavapipe GPU regressions. User-local five-gate validation remains pending. Textured billboard pipeline, render APIs, UV sampling, tint/opacity, and textured pixel regressions remain open.
+- **Next:** implement the separate textured billboard pipeline, then integrate it into windowed/headless render paths and add Mesa pixel regressions. Preserve the existing untextured pipeline and API.

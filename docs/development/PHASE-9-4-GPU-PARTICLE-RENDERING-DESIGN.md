@@ -144,7 +144,7 @@ The original 9.4.2 entry above (sorting and edge-case completion) is already imp
 ### Explicit non-goals
 Sprite-sheet frame animation, texture-atlas animation, soft-particle depth fading, additive blending, trails, beams, compute simulation, and bloom remain deferred to later slices.
 
-**Status:** IN PROGRESS — textured particle input contract is implemented on `main`; GPU pipeline, render entry points, pixel regressions, CI, and user-local validation remain open.
+**Status:** IN PROGRESS — textured particle input contract and headless texture upload groundwork are implemented on `main`. Commit `818f7535dc5a73d7d25c5e83187029a966f8a324` passed GitHub Actions run [#1833](https://github.com/vivobook244/zyne-engine/actions/runs/52425691888), 3/3 jobs (Ubuntu, Windows, Mesa lavapipe). User-local five-gate validation remains pending. The textured GPU pipeline, render entry points, UV sampling, tint/opacity composition, and textured pixel regressions remain open.
 
 **Contract implementation commits:** `952e0384bf1ceba9b3a24f0dbfe6878250e3330d` adds `TexturedParticleRenderInstance` with validated center/size/tint/opacity, UV region, and stable sort key; `0ecc6186ce41b165406c1b441f5773ec352abda4` exports the type. The existing `ParticleRenderInstance` API remains unchanged. This is only the public input contract; it does not yet render textures.
 
