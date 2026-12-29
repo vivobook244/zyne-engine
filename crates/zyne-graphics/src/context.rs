@@ -306,7 +306,10 @@ impl GraphicsContext {
         &mut self,
         camera: &Camera3d,
     ) -> Result<FrameOutcome, GraphicsError> {
-        self.render_frame_internal(FrameRenderOptions { camera: Some(camera), ..FrameRenderOptions::default() })
+        self.render_frame_internal(FrameRenderOptions {
+            camera: Some(camera),
+            ..FrameRenderOptions::default()
+        })
     }
 
     /// Renders all supplied transforms as instances of the built-in cube mesh.
@@ -323,7 +326,11 @@ impl GraphicsContext {
         camera: Option<&Camera3d>,
         transforms: &[Transform3d],
     ) -> Result<FrameOutcome, GraphicsError> {
-        self.render_frame_internal(FrameRenderOptions { camera, transforms: Some(transforms), ..FrameRenderOptions::default() })
+        self.render_frame_internal(FrameRenderOptions {
+            camera,
+            transforms: Some(transforms),
+            ..FrameRenderOptions::default()
+        })
     }
 
     /// Renders an uploaded mesh with one or more transforms using indexed drawing.
@@ -341,7 +348,12 @@ impl GraphicsContext {
         mesh: &GpuMesh,
         transforms: &[Transform3d],
     ) -> Result<FrameOutcome, GraphicsError> {
-        self.render_frame_internal(FrameRenderOptions { camera, transforms: Some(transforms), mesh: Some(mesh), ..FrameRenderOptions::default() })
+        self.render_frame_internal(FrameRenderOptions {
+            camera,
+            transforms: Some(transforms),
+            mesh: Some(mesh),
+            ..FrameRenderOptions::default()
+        })
     }
 
     /// Renders multiple uploaded meshes in one frame using instanced indexed draws.
@@ -358,7 +370,11 @@ impl GraphicsContext {
         camera: Option<&Camera3d>,
         batches: &[MeshRenderBatch<'_>],
     ) -> Result<FrameOutcome, GraphicsError> {
-        self.render_frame_internal(FrameRenderOptions { camera, mesh_batches: Some(batches), ..FrameRenderOptions::default() })
+        self.render_frame_internal(FrameRenderOptions {
+            camera,
+            mesh_batches: Some(batches),
+            ..FrameRenderOptions::default()
+        })
     }
 
     /// Renders scene mesh batches using the supplied Blinn–Phong lighting snapshot.
@@ -394,7 +410,11 @@ impl GraphicsContext {
         camera: Option<&Camera3d>,
         particles: &mut [ParticleRenderInstance],
     ) -> Result<FrameOutcome, GraphicsError> {
-        self.render_frame_internal(FrameRenderOptions { camera, particles: Some(particles), ..FrameRenderOptions::default() })
+        self.render_frame_internal(FrameRenderOptions {
+            camera,
+            particles: Some(particles),
+            ..FrameRenderOptions::default()
+        })
     }
 
     /// Renders caller-supplied mesh batches and transparent particles in one frame.
