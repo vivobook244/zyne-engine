@@ -156,3 +156,11 @@ Sprite-sheet frame animation, texture-atlas animation, soft-particle depth fadin
 - This is an enabling API slice only: textured particle shader/pipeline, textured render entry points, UV sampling, tint/opacity composition, and textured particle pixel tests are still **NOT IMPLEMENTED**. Existing untextured particle APIs and behavior are unchanged.
 - **Next:** implement a distinct textured billboard GPU pipeline that consumes the existing `GpuTexture` bind group, with per-instance UV rectangle/tint/opacity and the same camera/depth/blend/sort policy. Then expose windowed and headless render methods and add Mesa pixel regressions.
 - **Validation:** pending CI and user-local five-gate validation. Do not mark 9.4.2.2 accepted.
+
+## 9.4.2.2 implementation progress — textured billboard GPU path (2026-12-29)
+
+Implemented on `main`: separate textured-particle WGSL and GPU pipeline, one-texture-per-batch render APIs for windowed and headless contexts, normalized top-left sprite UV interpolation, sampled RGB × tint RGB, sampled alpha × tint alpha × opacity, back-to-front stable sorting, alpha blending, and read-only depth testing. The flat-color particle path is unchanged.
+
+Headless GPU pixel tests cover sampled texture output with tint/opacity and fully transparent texels. The tests are ignored in ordinary workspace runs and must be explicitly executed by the Mesa lavapipe GPU CI job.
+
+**Current status:** IN PROGRESS. CI and user-local five-gate validation are pending. Still required: verify/extend GPU pixel tests for atlas-region selection and opaque-depth occlusion, inspect edge sampling/clamp behavior, add a recognizable non-square sprite showcase, and obtain user physical-GPU visual confirmation. Do not mark accepted.

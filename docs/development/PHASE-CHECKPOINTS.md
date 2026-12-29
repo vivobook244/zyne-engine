@@ -1198,3 +1198,12 @@ The user confirmed that all remaining physical-GPU showcase tests work correctly
 - This enables headless GPU tests to create `GpuTexture` resources without duplicating upload logic. It does not yet render textured particles.
 - **Current head:** `818f7535dc5a73d7d25c5e83187029a966f8a324` (`feat(graphics): add headless texture upload support`). GitHub Actions run [#1833](https://github.com/vivobook244/zyne-engine/actions/runs/52425691888) passed 3/3 jobs: Ubuntu workspace validation, Windows workspace validation, and Mesa lavapipe GPU regressions. User-local five-gate validation remains pending. Textured billboard pipeline, render APIs, UV sampling, tint/opacity, and textured pixel regressions remain open.
 - **Next:** implement the separate textured billboard pipeline, then integrate it into windowed/headless render paths and add Mesa pixel regressions. Preserve the existing untextured pipeline and API.
+
+### Phase 9.4.2.2 update — textured billboard GPU path (2026-12-29)
+
+- Added `shaders/textured_particles.wgsl` with normalized top-left UV mapping, texture sampling, linear RGB tint multiplication, and sampled-alpha × tint-alpha × opacity composition.
+- Added a distinct `TexturedParticlePipeline` using the existing sampled-texture bind-group layout, batched reusable instance storage, stable back-to-front ordering, standard alpha blending, `LessEqual` depth testing, and disabled depth writes. The original flat-color particle pipeline remains unchanged.
+- Added windowed `GraphicsContext::render_frame_with_textured_particles` and headless `HeadlessGraphicsContext::render_textured_particles_and_read_pixels` APIs. Each call intentionally uses one shared texture for the batch; multi-texture batching and atlas animation remain out of scope.
+- Added ignored headless GPU pixel regressions for sampled red output with tint/opacity and fully transparent texels. They are intended for the Mesa lavapipe GPU CI job.
+- Commits: `fd6e2a5` (WGSL shader), `aec6cd9` (GPU pipeline), `2acd87b` (headless API), `f5ef2df` (windowed integration), `d08d8eb` (pixel regression tests).
+- **Status:** implementation slice is on `main`; CI for the current head `d08d8eb63d1bcbf761b609d86fa51890128107cc` is pending. No local validation or phase acceptance is claimed. Review CI output and fix all compile/format/lint/test issues before adding atlas-edge/depth-occlusion regressions and a visual showcase.
