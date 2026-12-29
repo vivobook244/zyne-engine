@@ -13,7 +13,7 @@ use crate::{
     GpuTexture, GraphicsError, LightingData, MeshData, MeshRenderBatch,
     context::{create_depth_texture, encode_scene_passes},
     mesh::GpuMesh,
-    particles::{ParticlePipeline, ParticleRenderInstance},
+    particles::{ParticlePipeline, ParticleRenderInstance, TexturedParticlePipeline, TexturedParticleRenderInstance},
     pipeline::CubePipeline,
     texture::TextureColorSpace,
 };
@@ -36,6 +36,7 @@ pub struct HeadlessGraphicsContext {
     depth_view: wgpu::TextureView,
     pipeline: CubePipeline,
     particle_pipeline: ParticlePipeline,
+    textured_particle_pipeline: TexturedParticlePipeline,
 }
 
 impl HeadlessGraphicsContext {
@@ -89,6 +90,7 @@ impl HeadlessGraphicsContext {
             let (depth_texture, depth_view) = create_depth_texture(&device, width, height);
             let pipeline = CubePipeline::new(&device, &queue, wgpu::TextureFormat::Rgba8Unorm);
             let particle_pipeline = ParticlePipeline::new(&device, wgpu::TextureFormat::Rgba8Unorm);
+            let textured_particle_pipeline = TexturedParticlePipeline::new(&device, wgpu::TextureFormat::Rgba8Unorm, pipeline.texture_layout());
 
             Ok(Self {
                 _instance: instance,
@@ -104,6 +106,7 @@ impl HeadlessGraphicsContext {
                 depth_view,
                 pipeline,
                 particle_pipeline,
+                textured_particle_pipeline,
             })
         })
     }
@@ -391,6 +394,55 @@ impl HeadlessGraphicsContext {
         )
     }
 
+    /// Renders a single-texture billboard batch and reads back RGBA8 pixels.
+    /// All particles sample the supplied texture and are sorted back-to-front.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when particle upload exceeds device limits or readback fails.
+    pub fn render_textured_particles_and_read_pixels(
+        &mut self, camera: Option<&Camera3d>, texture: &GpuTexture,
+        particles: &mut [TexturedParticleRenderInstance],
+    ) -> Result<Vec<u8>, GraphicsError> {
+        let alignment = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+        let padded = self.width.checked_mul(4).and_then(|v| v.checked_add(alignment - 1))
+            .map(|v| v / alignment * alignment).ok_or(GraphicsError::MeshBufferTooLarge)?;
+        let size = u64::from(padded).checked_mul(u64::from(self.height)).ok_or(GraphicsError::MeshBufferTooLarge)?;
+        let readback = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("ZYNE Textured Particle Readback"), size,
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ, mapped_at_creation: false,
+        });
+        let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("ZYNE Textured Particle Encoder"),
+        });
+        encode_scene_passes(&self.device, &self.queue, &mut self.pipeline, &mut encoder,
+            &self.target_view, &self.depth_view, self.width, self.height, camera, None, None,
+            Some(&[]), Some(&LightingData::default()))?;
+        self.textured_particle_pipeline.encode(&self.device, &self.queue, &mut encoder,
+            &self.target_view, &self.depth_view, self.width, self.height, camera, texture, particles)?;
+        encoder.copy_texture_to_buffer(
+            wgpu::TexelCopyTextureInfo { texture: &self.target, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+            wgpu::TexelCopyBufferInfo { buffer: &readback, layout: wgpu::TexelCopyBufferLayout {
+                offset: 0, bytes_per_row: Some(padded), rows_per_image: Some(self.height),
+            }},
+            wgpu::Extent3d { width: self.width, height: self.height, depth_or_array_layers: 1 },
+        );
+        self.queue.submit([encoder.finish()]);
+        let slice = readback.slice(..);
+        let (sender, receiver) = mpsc::channel();
+        slice.map_async(MapMode::Read, move |result| { let _ = sender.send(result); });
+        self.device.poll(PollType::Wait).map_err(|e| GraphicsError::DeviceRequest(e.to_string()))?;
+        receiver.recv().map_err(|e| GraphicsError::DeviceRequest(e.to_string()))?
+            .map_err(|e| GraphicsError::DeviceRequest(e.to_string()))?;
+        let mapped = slice.get_mapped_range();
+        let row_bytes = self.width as usize * 4;
+        let padded_bytes = padded as usize;
+        let mut pixels = Vec::with_capacity(row_bytes * self.height as usize);
+        for row in mapped.chunks_exact(padded_bytes).take(self.height as usize) { pixels.extend_from_slice(&row[..row_bytes]); }
+        drop(mapped);
+        readback.unmap();
+        Ok(pixels)
+    }
     /// Renders a single non-instanced mesh using the supplied transform.
     ///
     /// # Errors
