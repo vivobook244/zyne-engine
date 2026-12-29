@@ -308,15 +308,6 @@ impl WindowEventHandler for ParticleShowcase {
     }
 }
 
-fn particle(
-    center: [f32; 3],
-    size: f32,
-    color: [f32; 4],
-    sort_key: u64,
-) -> Result<ParticleRenderInstance, String> {
-    ParticleRenderInstance::new(center, size, color, sort_key).map_err(|error| error.to_string())
-}
-
 fn textured_particle(
     center: [f32; 3],
     size: f32,
