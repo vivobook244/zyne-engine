@@ -165,7 +165,7 @@ impl ParticleShowcase {
                     if let Some((last_x, last_y)) = self.last_cursor_position {
                         let delta_x = (x - last_x) as f32;
                         let delta_y = (y - last_y) as f32;
-                        self.orbit_yaw -= delta_x * 0.008;
+                        self.orbit_yaw += delta_x * 0.008;
                         self.orbit_pitch = (self.orbit_pitch - delta_y * 0.008).clamp(-1.35, 1.35);
                     }
                 }
