@@ -561,7 +561,7 @@ fn energy_core_mesh() -> Result<MeshData, String> {
         for longitude in 0_usize..LONGITUDES {
             let a = u32::try_from(latitude * (LONGITUDES + 1) + longitude).map_err(|error| error.to_string())?;
             let b = a + u32::try_from(LONGITUDES + 1).map_err(|error| error.to_string())?;
-            indices.extend_from_slice(&[a, b, a + 1, a + 1, b, b + 1]);
+            indices.extend_from_slice(&[a, a + 1, b, a + 1, b + 1, b]);
         }
     }
 
