@@ -28,6 +28,7 @@ struct ParticleShowcase {
     window: Option<PlatformWindow>,
     graphics: Option<GraphicsContext>,
     cube: Option<zyne_graphics::GpuMesh>,
+    scene_texture: Option<GpuTexture>,
     sprite_atlas: Option<GpuTexture>,
     started_at: Instant,
     orbit_yaw: f32,
@@ -301,12 +302,27 @@ impl ParticleShowcase {
             .as_ref()
             .ok_or_else(|| "showcase particle sprite atlas was not initialized".to_owned())?;
         let transform = [Transform3d::identity()];
-        let batch = [MeshRenderBatch::new(cube, &transform)];
+        let scene_texture = self
+            .scene_texture
+            .as_ref()
+            .ok_or_else(|| "showcase scene texture was not initialized".to_owned())?;
+        let batch = [MeshRenderBatch::with_texture(cube, &transform, scene_texture)];
+        let mut lighting = LightingData::with_ambient([0.22, 0.24, 0.32]);
+        lighting.directional_lights.push(zyne_graphics::DirectionalLightData {
+            direction: [-0.45, -0.7, -0.35],
+            color: [0.48, 0.68, 1.0],
+            intensity: 1.35,
+        });
+        lighting.directional_lights.push(zyne_graphics::DirectionalLightData {
+            direction: [0.65, 0.25, 0.55],
+            color: [1.0, 0.34, 0.12],
+            intensity: 0.7,
+        });
         graphics
             .render_frame_with_mesh_batches_and_textured_particles(
                 Some(&camera),
                 &batch,
-                &LightingData::default(),
+                &lighting,
                 sprite_atlas,
                 &mut particles,
             )
@@ -326,15 +342,19 @@ impl WindowEventHandler for ParticleShowcase {
             "particle GPU showcase initialized"
         );
 
-        let cube_data = cube_mesh()?;
+        let core_data = energy_core_mesh()?;
         let cube = graphics
-            .create_mesh(&cube_data)
+            .create_mesh(&core_data)
+            .map_err(|error| error.to_string())?;
+        let scene_texture = graphics
+            .create_texture(1, 1, TextureColorSpace::Linear, &[255, 255, 255, 255])
             .map_err(|error| error.to_string())?;
         let sprite_atlas = create_particle_sprite_atlas(&graphics)?;
 
         self.window = Some(window.clone());
         self.graphics = Some(graphics);
         self.cube = Some(cube);
+        self.scene_texture = Some(scene_texture);
         self.sprite_atlas = Some(sprite_atlas);
         window.request_redraw();
         Ok(())
@@ -512,7 +532,71 @@ fn create_particle_sprite_atlas(graphics: &GraphicsContext) -> Result<GpuTexture
         .map_err(|error| error.to_string())
 }
 
-fn cube_mesh() -> Result<MeshData, String> {
+fn energy_core_mesh() -> Result<MeshData, String> {
+    let mut vertices = Vec::with_capacity(900);
+    let mut indices = Vec::with_capacity(5_000);
+
+    // Smooth metallic/ceramic core sphere.
+    const LATITUDES: usize = 16;
+    const LONGITUDES: usize = 32;
+    for latitude in 0_usize..=LATITUDES {
+        let v = latitude as f32 / LATITUDES as f32;
+        let phi = v * std::f32::consts::PI;
+        for longitude in 0_usize..=LONGITUDES {
+            let u = longitude as f32 / LONGITUDES as f32;
+            let theta = u * std::f32::consts::TAU;
+            let normal = [phi.sin() * theta.cos(), phi.cos(), phi.sin() * theta.sin()];
+            let position = [normal[0] * 0.66, normal[1] * 0.66, normal[2] * 0.66];
+            let color = [0.22 + 0.16 * normal[1].max(0.0), 0.34 + 0.22 * normal[1].max(0.0), 0.58 + 0.3 * normal[1].max(0.0)];
+            vertices.push(MeshVertex::new(position, color, [u, v], normal));
+        }
+    }
+    for latitude in 0_usize..LATITUDES {
+        for longitude in 0_usize..LONGITUDES {
+            let a = u32::try_from(latitude * (LONGITUDES + 1) + longitude).map_err(|error| error.to_string())?;
+            let b = a + u32::try_from(LONGITUDES + 1).map_err(|error| error.to_string())?;
+            indices.extend_from_slice(&[a, b, a + 1, a + 1, b, b + 1]);
+        }
+    }
+
+    // Three luminous-looking metal orbit rings, tilted in different directions.
+    for ring in 0_usize..3 {
+        const SEGMENTS: usize = 96;
+        const SIDES: usize = 8;
+        let tilt = match ring { 0 => (0.18_f32, 0.0_f32), 1 => (0.92, 0.48), _ => (-0.72, -0.62) };
+        let base = u32::try_from(vertices.len()).map_err(|error| error.to_string())?;
+        for segment in 0_usize..=SEGMENTS {
+            let u = segment as f32 / SEGMENTS as f32 * std::f32::consts::TAU;
+            for side in 0_usize..=SIDES {
+                let v = side as f32 / SIDES as f32 * std::f32::consts::TAU;
+                let radial = 1.12 + 0.025 * v.cos();
+                let local = [radial * u.cos(), 0.025 * v.sin(), radial * u.sin()];
+                let normal_local = [v.cos() * u.cos(), v.sin(), v.cos() * u.sin()];
+                let rotate = |p: [f32; 3]| {
+                    let x1 = p[0] * tilt.1.cos() - p[2] * tilt.1.sin();
+                    let z1 = p[0] * tilt.1.sin() + p[2] * tilt.1.cos();
+                    [x1, p[1] * tilt.0.cos() - z1 * tilt.0.sin(), p[1] * tilt.0.sin() + z1 * tilt.0.cos()]
+                };
+                let position = rotate(local);
+                let normal = rotate(normal_local);
+                let color = match ring { 0 => [0.22, 0.68, 1.0], 1 => [1.0, 0.42, 0.16], _ => [0.62, 0.42, 1.0] };
+                vertices.push(MeshVertex::new(position, color, [segment as f32 / SEGMENTS as f32, side as f32 / SIDES as f32], normal));
+            }
+        }
+        for segment in 0_usize..SEGMENTS {
+            for side in 0_usize..SIDES {
+                let a = base + u32::try_from(segment * (SIDES + 1) + side).map_err(|error| error.to_string())?;
+                let b = a + u32::try_from(SIDES + 1).map_err(|error| error.to_string())?;
+                indices.extend_from_slice(&[a, a + 1, b, a + 1, b + 1, b]);
+            }
+        }
+    }
+
+    MeshData::new(vertices, indices).map_err(|error| error.to_string())
+}
+
+/*
+fn obsolete_cube_mesh() -> Result<MeshData, String> {
     let mut vertices = Vec::with_capacity(24);
     let mut indices = Vec::with_capacity(36);
     let faces = [
@@ -597,12 +681,13 @@ fn cube_mesh() -> Result<MeshData, String> {
 
     MeshData::new(vertices, indices).map_err(|error| error.to_string())
 }
+*/
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     zyne_runtime::diagnostics::init_logging()?;
     WindowRunner::run(
         WindowConfig {
-            title: "ZYNE — GPU Particle Billboard Showcase".to_owned(),
+            title: "ZYNE — Cinematic GPU Particle Showcase".to_owned(),
             size: WindowSize::new(1280, 800),
             min_size: Some(WindowSize::new(720, 480)),
             resizable: true,
