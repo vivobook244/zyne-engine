@@ -6,7 +6,8 @@
 //! The showcase intentionally uses the platform and graphics crates directly;
 //! it does not add a custom render hook to the public runtime API.
 //!
-//! A slowly orbiting camera makes the camera-facing billboard behavior visible.
+//! Right-drag orbits the camera and the mouse wheel zooms, making the
+//! camera-facing billboard behavior inspectable from arbitrary angles.
 //! The opaque center cube provides a depth-occlusion reference, while paired
 //! particles along the camera axis demonstrate particles in front of and behind
 //! opaque geometry. Different sizes, colors, and alpha values exercise blending.
@@ -18,8 +19,8 @@ use zyne_graphics::{
 };
 use zyne_math::{Camera3d, Transform3d};
 use zyne_platform::{
-    PlatformEvent, PlatformWindow, WindowConfig, WindowControl, WindowEvent, WindowEventHandler,
-    WindowRunner, WindowSize,
+    ButtonState, InputEvent, MouseButton, PlatformEvent, PlatformWindow, ScrollDelta, WindowConfig,
+    WindowControl, WindowEvent, WindowEventHandler, WindowRunner, WindowSize,
 };
 
 struct ParticleShowcase {
@@ -27,6 +28,11 @@ struct ParticleShowcase {
     graphics: Option<GraphicsContext>,
     cube: Option<zyne_graphics::GpuMesh>,
     started_at: Instant,
+    orbit_yaw: f32,
+    orbit_pitch: f32,
+    orbit_distance: f32,
+    orbit_dragging: bool,
+    last_cursor_position: Option<(f64, f64)>,
 }
 
 impl ParticleShowcase {
@@ -36,14 +42,21 @@ impl ParticleShowcase {
             graphics: None,
             cube: None,
             started_at: Instant::now(),
+            orbit_yaw: 0.65,
+            orbit_pitch: 0.28,
+            orbit_distance: 7.0,
+            orbit_dragging: false,
+            last_cursor_position: None,
         }
     }
 
     fn camera(&self, width: u32, height: u32) -> Result<Camera3d, String> {
-        let elapsed = self.started_at.elapsed().as_secs_f32();
-        let angle = elapsed * 0.22;
-        let radius = 7.0;
-        let position = [angle.sin() * radius, 2.4, angle.cos() * radius];
+        let horizontal_radius = self.orbit_distance * self.orbit_pitch.cos();
+        let position = [
+            self.orbit_yaw.sin() * horizontal_radius,
+            self.orbit_distance * self.orbit_pitch.sin(),
+            self.orbit_yaw.cos() * horizontal_radius,
+        ];
         Camera3d::new(
             position,
             [0.0, 0.0, 0.0],
@@ -60,8 +73,10 @@ impl ParticleShowcase {
     fn particles(&self) -> Result<Vec<ParticleRenderInstance>, String> {
         let elapsed = self.started_at.elapsed().as_secs_f32();
         let angle = elapsed * 0.22;
-        let horizontal = [angle.sin(), 0.0, angle.cos()];
-        let right = [angle.cos(), 0.0, -angle.sin()];
+        // Keep the depth-reference pair aligned with the camera's horizontal
+        // viewing axis while allowing the user to orbit around the scene.
+        let horizontal = [self.orbit_yaw.sin(), 0.0, self.orbit_yaw.cos()];
+        let right = [self.orbit_yaw.cos(), 0.0, -self.orbit_yaw.sin()];
         let mut particles = Vec::with_capacity(28);
 
         // These two particles sit on the camera axis. The center cube should
@@ -122,6 +137,47 @@ impl ParticleShowcase {
         }
 
         Ok(particles)
+    }
+
+    fn handle_input(&mut self, event: InputEvent) {
+        match event {
+            InputEvent::MouseButton {
+                button: MouseButton::Right,
+                state: ButtonState::Pressed,
+            } => {
+                self.orbit_dragging = true;
+                self.last_cursor_position = None;
+            }
+            InputEvent::MouseButton {
+                button: MouseButton::Right,
+                state: ButtonState::Released,
+            } => {
+                self.orbit_dragging = false;
+                self.last_cursor_position = None;
+            }
+            InputEvent::CursorMoved { x, y } => {
+                if self.orbit_dragging {
+                    if let Some((last_x, last_y)) = self.last_cursor_position {
+                        let delta_x = (x - last_x) as f32;
+                        let delta_y = (y - last_y) as f32;
+                        self.orbit_yaw -= delta_x * 0.008;
+                        self.orbit_pitch =
+                            (self.orbit_pitch - delta_y * 0.008).clamp(-1.35, 1.35);
+                    }
+                }
+                self.last_cursor_position = Some((x, y));
+            }
+            InputEvent::MouseWheel(delta) => {
+                let scroll_y = match delta {
+                    ScrollDelta::Lines { y, .. } => y,
+                    ScrollDelta::Pixels { y, .. } => y / 120.0,
+                } as f32;
+                self.orbit_distance =
+                    (self.orbit_distance * (-scroll_y * 0.12).exp()).clamp(3.0, 18.0);
+            }
+            InputEvent::Key { .. } => {}
+            InputEvent::MouseButton { .. } => {}
+        }
     }
 
     fn draw(&mut self) -> Result<(), String> {
@@ -221,7 +277,17 @@ impl WindowEventHandler for ParticleShowcase {
                 self.draw()?;
                 Ok(WindowControl::Continue)
             }
-            PlatformEvent::Window(_) | PlatformEvent::Input(_) => Ok(WindowControl::Continue),
+            PlatformEvent::Window(WindowEvent::Focused(false)) => {
+                self.orbit_dragging = false;
+                self.last_cursor_position = None;
+                Ok(WindowControl::Continue)
+            }
+            PlatformEvent::Window(_) => Ok(WindowControl::Continue),
+            PlatformEvent::Input(input) => {
+                self.handle_input(input);
+                window.request_redraw();
+                Ok(WindowControl::Continue)
+            }
         }
     }
 }
