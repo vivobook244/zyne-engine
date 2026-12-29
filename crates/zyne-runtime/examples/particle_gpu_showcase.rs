@@ -1,4 +1,4 @@
-//! Standalone physical-GPU showcase for the Phase 9.4.1 particle renderer.
+//! Standalone physical-GPU showcase for textured Phase 9.4 GPU particles.
 //!
 //! Run from the repository root:
 //! `cargo run --locked -p zyne-runtime --example particle_gpu_showcase`
@@ -10,12 +10,13 @@
 //! zooms, making the camera-facing billboard behavior inspectable from arbitrary angles.
 //! The opaque center cube provides a depth-occlusion reference, while paired
 //! particles along the camera axis demonstrate particles in front of and behind
-//! opaque geometry. Different sizes, colors, and alpha values exercise blending.
+//! opaque geometry. An eight-cell procedural sprite atlas exercises textured sampling, UV selection, tint, opacity, and blending.
 
 use std::time::{Duration, Instant};
 
 use zyne_graphics::{
-    GraphicsContext, LightingData, MeshData, MeshRenderBatch, MeshVertex, ParticleRenderInstance,
+    GraphicsContext, GpuTexture, LightingData, MeshData, MeshRenderBatch, MeshVertex,
+    ParticleSpriteRegion, TextureColorSpace, TexturedParticleRenderInstance,
 };
 use zyne_math::{Camera3d, Transform3d};
 use zyne_platform::{
@@ -27,6 +28,7 @@ struct ParticleShowcase {
     window: Option<PlatformWindow>,
     graphics: Option<GraphicsContext>,
     cube: Option<zyne_graphics::GpuMesh>,
+    sprite_atlas: Option<GpuTexture>,
     started_at: Instant,
     orbit_yaw: f32,
     orbit_pitch: f32,
@@ -41,6 +43,7 @@ impl ParticleShowcase {
             window: None,
             graphics: None,
             cube: None,
+            sprite_atlas: None,
             started_at: Instant::now(),
             orbit_yaw: 0.65,
             orbit_pitch: 0.28,
@@ -70,44 +73,51 @@ impl ParticleShowcase {
         .map_err(|error| error.to_string())
     }
 
-    fn particles(&self) -> Result<Vec<ParticleRenderInstance>, String> {
+    fn particles(&self) -> Result<Vec<TexturedParticleRenderInstance>, String> {
         let elapsed = self.started_at.elapsed().as_secs_f32();
-        // Keep the depth-reference pair aligned with the camera's horizontal
-        // viewing axis while allowing the user to orbit around the scene.
         let horizontal = [self.orbit_yaw.sin(), 0.0, self.orbit_yaw.cos()];
         let right = [self.orbit_yaw.cos(), 0.0, -self.orbit_yaw.sin()];
         let mut particles = Vec::with_capacity(28);
 
-        // These two particles sit on opposite sides of the cube along the
-        // camera's horizontal view axis. The cube should occlude the rear
-        // particle while the front particle remains visible.
-        particles.push(particle(
+        // A textured warm spark in front of the cube and a cool star behind it.
+        particles.push(textured_particle(
             [horizontal[0] * 1.25, 0.0, horizontal[2] * 1.25],
-            0.78,
-            [1.0, 0.42, 0.12, 0.78],
+            0.92,
+            [1.0, 0.48, 0.16, 1.0],
+            0.88,
+            sprite_region(2)?,
             0,
         )?);
-        particles.push(particle(
+        particles.push(textured_particle(
             [-horizontal[0] * 1.25, 0.0, -horizontal[2] * 1.25],
-            0.78,
-            [0.18, 0.72, 1.0, 0.82],
+            0.92,
+            [0.22, 0.72, 1.0, 1.0],
+            0.9,
+            sprite_region(5)?,
             1,
         )?);
 
-        // A loose camera-facing field with varied diameters and alpha values.
+        // A loose field of distinct atlas sprites, sizes, tints, and opacities.
+        let palette = [
+            [1.0, 0.34, 0.2, 1.0],
+            [1.0, 0.72, 0.24, 1.0],
+            [0.28, 0.9, 0.62, 1.0],
+            [0.24, 0.68, 1.0, 1.0],
+            [0.76, 0.46, 1.0, 1.0],
+            [1.0, 0.42, 0.72, 1.0],
+        ];
         for index in 0_usize..24_usize {
-            let phase = f32::from(
-                u8::try_from(index)
-                    .map_err(|error: std::num::TryFromIntError| error.to_string())?,
-            ) * 2.399_963_1
-                + elapsed * 0.12;
-            let radius =
-                1.9 + f32::from(u8::try_from(index % 4).map_err(|error| error.to_string())?) * 0.42;
+            let index_f = f32::from(
+                u8::try_from(index).map_err(|error: std::num::TryFromIntError| error.to_string())?,
+            );
+            let phase = index_f * 2.399_963_1 + elapsed * 0.12;
+            let radius = 1.9
+                + f32::from(u8::try_from(index % 4).map_err(|error| error.to_string())?) * 0.42;
             let depth = (f32::from(u8::try_from(index % 5).map_err(|error| error.to_string())?)
                 - 2.0)
                 * 0.42;
             let radial_offset = phase.cos() * radius;
-            let vertical = (phase.sin() * 1.65)
+            let vertical = phase.sin() * 1.65
                 + (f32::from(u8::try_from(index % 3).map_err(|error| error.to_string())?) - 1.0)
                     * 0.25;
             let center = [
@@ -115,21 +125,16 @@ impl ParticleShowcase {
                 vertical,
                 right[2] * radial_offset + horizontal[2] * depth,
             ];
-            let palette = [
-                [1.0, 0.24, 0.18],
-                [1.0, 0.68, 0.16],
-                [0.22, 0.86, 0.48],
-                [0.20, 0.58, 1.0],
-                [0.72, 0.36, 1.0],
-                [1.0, 0.38, 0.72],
-            ];
-            let color = palette[index % palette.len()];
-            let alpha = [0.28, 0.42, 0.58, 0.72, 0.88][index % 5];
-            let particle_size = [0.16, 0.24, 0.34, 0.46][index % 4];
-            particles.push(particle(
+            let tint = palette[index % palette.len()];
+            let opacity = [0.42, 0.56, 0.68, 0.8, 0.92][index % 5];
+            let particle_size = [0.34, 0.46, 0.58, 0.72][index % 4];
+            let sprite_index = index % 8;
+            particles.push(textured_particle(
                 center,
                 particle_size,
-                [color[0], color[1], color[2], alpha],
+                tint,
+                opacity,
+                sprite_region(sprite_index)?,
                 u64::try_from(index)
                     .map_err(|error| error.to_string())?
                     .saturating_add(2),
@@ -202,13 +207,18 @@ impl ParticleShowcase {
             .cube
             .as_ref()
             .ok_or_else(|| "showcase cube was not initialized".to_owned())?;
+        let sprite_atlas = self
+            .sprite_atlas
+            .as_ref()
+            .ok_or_else(|| "showcase particle sprite atlas was not initialized".to_owned())?;
         let transform = [Transform3d::identity()];
         let batch = [MeshRenderBatch::new(cube, &transform)];
         graphics
-            .render_frame_with_mesh_batches_and_particles(
+            .render_frame_with_mesh_batches_and_textured_particles(
                 Some(&camera),
                 &batch,
                 &LightingData::default(),
+                sprite_atlas,
                 &mut particles,
             )
             .map_err(|error| error.to_string())?;
@@ -231,10 +241,12 @@ impl WindowEventHandler for ParticleShowcase {
         let cube = graphics
             .create_mesh(&cube_data)
             .map_err(|error| error.to_string())?;
+        let sprite_atlas = create_particle_sprite_atlas(&graphics)?;
 
         self.window = Some(window.clone());
         self.graphics = Some(graphics);
         self.cube = Some(cube);
+        self.sprite_atlas = Some(sprite_atlas);
         window.request_redraw();
         Ok(())
     }
@@ -302,6 +314,111 @@ fn particle(
     sort_key: u64,
 ) -> Result<ParticleRenderInstance, String> {
     ParticleRenderInstance::new(center, size, color, sort_key).map_err(|error| error.to_string())
+}
+
+fn textured_particle(
+    center: [f32; 3],
+    size: f32,
+    tint: [f32; 4],
+    opacity: f32,
+    region: ParticleSpriteRegion,
+    sort_key: u64,
+) -> Result<TexturedParticleRenderInstance, String> {
+    TexturedParticleRenderInstance::new(center, size, tint, opacity, region, sort_key)
+        .map_err(|error| error.to_string())
+}
+
+fn sprite_region(index: usize) -> Result<ParticleSpriteRegion, String> {
+    const CELL: f32 = 32.0;
+    const ATLAS_WIDTH: f32 = 128.0;
+    const ATLAS_HEIGHT: f32 = 64.0;
+    let column = (index % 4) as f32;
+    let row = (index / 4) as f32;
+    // Inset by one texel to prevent linear filtering from sampling a neighbor cell.
+    ParticleSpriteRegion::new(
+        [
+            (column * CELL + 1.0) / ATLAS_WIDTH,
+            (row * CELL + 1.0) / ATLAS_HEIGHT,
+        ],
+        [
+            ((column + 1.0) * CELL - 1.0) / ATLAS_WIDTH,
+            ((row + 1.0) * CELL - 1.0) / ATLAS_HEIGHT,
+        ],
+    )
+    .map_err(|error| error.to_string())
+}
+
+fn create_particle_sprite_atlas(graphics: &GraphicsContext) -> Result<GpuTexture, String> {
+    const CELL: usize = 32;
+    const COLUMNS: usize = 4;
+    const ROWS: usize = 2;
+    let mut pixels = vec![0_u8; CELL * COLUMNS * CELL * ROWS * 4];
+
+    for sprite in 0_usize..8 {
+        for y in 0_usize..CELL {
+            for x in 0_usize..CELL {
+                let u = (x as f32 + 0.5) / CELL as f32 * 2.0 - 1.0;
+                let v = (y as f32 + 0.5) / CELL as f32 * 2.0 - 1.0;
+                let radius = (u * u + v * v).sqrt();
+                let alpha = match sprite {
+                    0 => (1.0 - radius).clamp(0.0, 1.0).powf(2.2),
+                    1 => (1.0 - ((radius - 0.62).abs() / 0.22)).clamp(0.0, 1.0),
+                    2 => {
+                        let cross = (1.0 - (u.abs() / 0.16)).max(1.0 - (v.abs() / 0.16));
+                        cross.clamp(0.0, 1.0) * (1.0 - radius * 0.45).clamp(0.0, 1.0)
+                    }
+                    3 => {
+                        let rotated_x = u * 0.78 + v * 0.62;
+                        let rotated_y = -u * 0.62 + v * 0.78;
+                        (1.0 - ((rotated_x / 0.42).powi(2) + (rotated_y / 0.82).powi(2)))
+                            .clamp(0.0, 1.0)
+                            .powf(0.65)
+                    }
+                    4 => {
+                        let clouds = [
+                            (-0.32_f32, 0.08_f32, 0.46_f32),
+                            (0.12, -0.18, 0.55),
+                            (0.36, 0.22, 0.38),
+                        ];
+                        clouds
+                            .iter()
+                            .map(|(cx, cy, spread)| {
+                                (1.0 - (((u - cx).powi(2) + (v - cy).powi(2)).sqrt()
+                                    / spread))
+                                    .clamp(0.0, 1.0)
+                            })
+                            .fold(0.0_f32, f32::max)
+                            .powf(0.8)
+                    }
+                    5 => {
+                        let angle = v.atan2(u);
+                        let boundary = 0.62 + 0.28 * (angle * 5.0).cos();
+                        ((boundary - radius) / 0.09).clamp(0.0, 1.0)
+                    }
+                    6 => {
+                        let width = (0.72 * (1.0 - (v + 0.2).max(0.0) * 0.72)).clamp(0.08, 0.72);
+                        ((width - u.abs()) / 0.12).clamp(0.0, 1.0)
+                            * ((1.0 - (v - 0.12).abs() / 1.05).clamp(0.0, 1.0))
+                    }
+                    _ => (1.0 - u.abs().max(v.abs()) / 0.68).clamp(0.0, 1.0).powf(0.7),
+                };
+                let atlas_x = (sprite % COLUMNS) * CELL + x;
+                let atlas_y = (sprite / COLUMNS) * CELL + y;
+                let offset = (atlas_y * CELL * COLUMNS + atlas_x) * 4;
+                pixels[offset..offset + 3].copy_from_slice(&[255, 255, 255]);
+                pixels[offset + 3] = (alpha * 255.0).round() as u8;
+            }
+        }
+    }
+
+    graphics
+        .create_texture(
+            u32::try_from(CELL * COLUMNS).map_err(|error| error.to_string())?,
+            u32::try_from(CELL * ROWS).map_err(|error| error.to_string())?,
+            TextureColorSpace::Linear,
+            &pixels,
+        )
+        .map_err(|error| error.to_string())
 }
 
 fn cube_mesh() -> Result<MeshData, String> {
