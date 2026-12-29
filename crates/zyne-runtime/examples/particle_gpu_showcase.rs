@@ -100,7 +100,8 @@ impl ParticleShowcase {
         // A broad, slowly breathing halo establishes a soft luminous backdrop.
         let halo_pulse = 0.88 + 0.12 * (elapsed * 1.7).sin();
         for index in 0_usize..12_usize {
-            let angle = index as f32 * std::f32::consts::TAU / 12.0 + elapsed * 0.12;
+            let index_f = f32::from(u8::try_from(index).map_err(|error| error.to_string())?);
+            let angle = index_f * std::f32::consts::TAU / 12.0 + elapsed * 0.12;
             let radius = 2.55 * halo_pulse;
             let center = [
                 right[0] * angle.cos() * radius - horizontal[0] * 0.85,
