@@ -13,7 +13,10 @@ use crate::{
     GpuTexture, GraphicsError, LightingData, MeshData, MeshRenderBatch,
     context::{create_depth_texture, encode_scene_passes},
     mesh::GpuMesh,
-    particles::{ParticlePipeline, ParticleRenderInstance, TexturedParticlePipeline, TexturedParticleRenderInstance},
+    particles::{
+        ParticlePipeline, ParticleRenderInstance, TexturedParticlePipeline,
+        TexturedParticleRenderInstance,
+    },
     pipeline::CubePipeline,
     texture::TextureColorSpace,
 };
@@ -90,7 +93,11 @@ impl HeadlessGraphicsContext {
             let (depth_texture, depth_view) = create_depth_texture(&device, width, height);
             let pipeline = CubePipeline::new(&device, &queue, wgpu::TextureFormat::Rgba8Unorm);
             let particle_pipeline = ParticlePipeline::new(&device, wgpu::TextureFormat::Rgba8Unorm);
-            let textured_particle_pipeline = TexturedParticlePipeline::new(&device, wgpu::TextureFormat::Rgba8Unorm, pipeline.texture_layout());
+            let textured_particle_pipeline = TexturedParticlePipeline::new(
+                &device,
+                wgpu::TextureFormat::Rgba8Unorm,
+                pipeline.texture_layout(),
+            );
 
             Ok(Self {
                 _instance: instance,
@@ -401,44 +408,100 @@ impl HeadlessGraphicsContext {
     ///
     /// Returns an error when particle upload exceeds device limits or readback fails.
     pub fn render_textured_particles_and_read_pixels(
-        &mut self, camera: Option<&Camera3d>, texture: &GpuTexture,
+        &mut self,
+        camera: Option<&Camera3d>,
+        texture: &GpuTexture,
         particles: &mut [TexturedParticleRenderInstance],
     ) -> Result<Vec<u8>, GraphicsError> {
         let alignment = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
-        let padded = self.width.checked_mul(4).and_then(|v| v.checked_add(alignment - 1))
-            .map(|v| v / alignment * alignment).ok_or(GraphicsError::MeshBufferTooLarge)?;
-        let size = u64::from(padded).checked_mul(u64::from(self.height)).ok_or(GraphicsError::MeshBufferTooLarge)?;
+        let padded = self
+            .width
+            .checked_mul(4)
+            .and_then(|v| v.checked_add(alignment - 1))
+            .map(|v| v / alignment * alignment)
+            .ok_or(GraphicsError::MeshBufferTooLarge)?;
+        let size = u64::from(padded)
+            .checked_mul(u64::from(self.height))
+            .ok_or(GraphicsError::MeshBufferTooLarge)?;
         let readback = self.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("ZYNE Textured Particle Readback"), size,
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ, mapped_at_creation: false,
+            label: Some("ZYNE Textured Particle Readback"),
+            size,
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
         });
-        let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("ZYNE Textured Particle Encoder"),
-        });
-        encode_scene_passes(&self.device, &self.queue, &mut self.pipeline, &mut encoder,
-            &self.target_view, &self.depth_view, self.width, self.height, camera, None, None,
-            Some(&[]), Some(&LightingData::default()))?;
-        self.textured_particle_pipeline.encode(&self.device, &self.queue, &mut encoder,
-            &self.target_view, &self.depth_view, self.width, self.height, camera, texture, particles)?;
+        let mut encoder = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("ZYNE Textured Particle Encoder"),
+            });
+        encode_scene_passes(
+            &self.device,
+            &self.queue,
+            &mut self.pipeline,
+            &mut encoder,
+            &self.target_view,
+            &self.depth_view,
+            self.width,
+            self.height,
+            camera,
+            None,
+            None,
+            Some(&[]),
+            Some(&LightingData::default()),
+        )?;
+        self.textured_particle_pipeline.encode(
+            &self.device,
+            &self.queue,
+            &mut encoder,
+            &self.target_view,
+            &self.depth_view,
+            self.width,
+            self.height,
+            camera,
+            texture,
+            particles,
+        )?;
         encoder.copy_texture_to_buffer(
-            wgpu::TexelCopyTextureInfo { texture: &self.target, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
-            wgpu::TexelCopyBufferInfo { buffer: &readback, layout: wgpu::TexelCopyBufferLayout {
-                offset: 0, bytes_per_row: Some(padded), rows_per_image: Some(self.height),
-            }},
-            wgpu::Extent3d { width: self.width, height: self.height, depth_or_array_layers: 1 },
+            wgpu::TexelCopyTextureInfo {
+                texture: &self.target,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::TexelCopyBufferInfo {
+                buffer: &readback,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(padded),
+                    rows_per_image: Some(self.height),
+                },
+            },
+            wgpu::Extent3d {
+                width: self.width,
+                height: self.height,
+                depth_or_array_layers: 1,
+            },
         );
         self.queue.submit([encoder.finish()]);
         let slice = readback.slice(..);
         let (sender, receiver) = mpsc::channel();
-        slice.map_async(MapMode::Read, move |result| { let _ = sender.send(result); });
-        self.device.poll(PollType::Wait).map_err(|e| GraphicsError::DeviceRequest(e.to_string()))?;
-        receiver.recv().map_err(|e| GraphicsError::DeviceRequest(e.to_string()))?
+        slice.map_async(MapMode::Read, move |result| {
+            let _ = sender.send(result);
+        });
+        self.device
+            .poll(PollType::Wait)
+            .map_err(|e| GraphicsError::DeviceRequest(e.to_string()))?;
+        receiver
+            .recv()
+            .map_err(|e| GraphicsError::DeviceRequest(e.to_string()))?
             .map_err(|e| GraphicsError::DeviceRequest(e.to_string()))?;
         let mapped = slice.get_mapped_range();
         let row_bytes = self.width as usize * 4;
         let padded_bytes = padded as usize;
         let mut pixels = Vec::with_capacity(row_bytes * self.height as usize);
-        for row in mapped.chunks_exact(padded_bytes).take(self.height as usize) { pixels.extend_from_slice(&row[..row_bytes]); }
+        for row in mapped.chunks_exact(padded_bytes).take(self.height as usize) {
+            pixels.extend_from_slice(&row[..row_bytes]);
+        }
         drop(mapped);
         readback.unmap();
         Ok(pixels)
@@ -537,40 +600,80 @@ mod particle_pixel_tests {
 #[cfg(test)]
 mod textured_particle_pixel_tests {
     use super::HeadlessGraphicsContext;
-    use crate::{ParticleSpriteRegion, TexturedParticleRenderInstance, TextureColorSpace};
+    use crate::{ParticleSpriteRegion, TextureColorSpace, TexturedParticleRenderInstance};
     use zyne_math::Camera3d;
 
     fn camera() -> Camera3d {
-        Camera3d::new([0.0, 0.0, -5.0], [0.0, 0.0, 0.0], [0.0, 1.0, 0.0],
-            60.0_f32.to_radians(), 1.0, 0.1, 100.0).expect("test camera should be valid")
+        Camera3d::new(
+            [0.0, 0.0, -5.0],
+            [0.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            60.0_f32.to_radians(),
+            1.0,
+            0.1,
+            100.0,
+        )
+        .expect("test camera should be valid")
     }
 
     #[test]
     #[ignore = "requires a headless GPU adapter; run explicitly on a GPU host"]
     fn textured_particle_samples_texture_and_applies_tint_and_opacity() {
-        let mut graphics = HeadlessGraphicsContext::new(64, 64).expect("headless GPU should initialize");
-        let texture = graphics.create_texture(1, 1, TextureColorSpace::Linear, &[255, 0, 0, 255])
+        let mut graphics =
+            HeadlessGraphicsContext::new(64, 64).expect("headless GPU should initialize");
+        let texture = graphics
+            .create_texture(1, 1, TextureColorSpace::Linear, &[255, 0, 0, 255])
             .expect("one-pixel sprite texture should upload");
-        let mut particles = [TexturedParticleRenderInstance::new([0.0; 3], 1.5, [0.5, 1.0, 1.0, 1.0],
-            0.5, ParticleSpriteRegion::full_texture(), 7).expect("particle should be valid")];
-        let pixels = graphics.render_textured_particles_and_read_pixels(Some(&camera()), &texture, &mut particles)
+        let mut particles = [TexturedParticleRenderInstance::new(
+            [0.0; 3],
+            1.5,
+            [0.5, 1.0, 1.0, 1.0],
+            0.5,
+            ParticleSpriteRegion::full_texture(),
+            7,
+        )
+        .expect("particle should be valid")];
+        let pixels = graphics
+            .render_textured_particles_and_read_pixels(Some(&camera()), &texture, &mut particles)
             .expect("textured particle should render");
         let center = (32 * 64 + 32) * 4;
-        assert!(pixels[center] > 70 && pixels[center] < 180, "red tint/opacity should be applied: {:?}", &pixels[center..center + 4]);
-        assert!(pixels[center + 1] < 24, "green should remain near clear color: {:?}", &pixels[center..center + 4]);
+        assert!(
+            pixels[center] > 70 && pixels[center] < 180,
+            "red tint/opacity should be applied: {:?}",
+            &pixels[center..center + 4]
+        );
+        assert!(
+            pixels[center + 1] < 24,
+            "green should remain near clear color: {:?}",
+            &pixels[center..center + 4]
+        );
     }
 
     #[test]
     #[ignore = "requires a headless GPU adapter; run explicitly on a GPU host"]
     fn fully_transparent_textured_particle_does_not_change_scene_color() {
-        let mut graphics = HeadlessGraphicsContext::new(64, 64).expect("headless GPU should initialize");
-        let texture = graphics.create_texture(1, 1, TextureColorSpace::Linear, &[255, 255, 255, 0])
+        let mut graphics =
+            HeadlessGraphicsContext::new(64, 64).expect("headless GPU should initialize");
+        let texture = graphics
+            .create_texture(1, 1, TextureColorSpace::Linear, &[255, 255, 255, 0])
             .expect("transparent sprite texture should upload");
-        let mut particles = [TexturedParticleRenderInstance::new([0.0; 3], 1.5, [1.0; 4], 1.0,
-            ParticleSpriteRegion::full_texture(), 8).expect("particle should be valid")];
-        let pixels = graphics.render_textured_particles_and_read_pixels(Some(&camera()), &texture, &mut particles)
+        let mut particles = [TexturedParticleRenderInstance::new(
+            [0.0; 3],
+            1.5,
+            [1.0; 4],
+            1.0,
+            ParticleSpriteRegion::full_texture(),
+            8,
+        )
+        .expect("particle should be valid")];
+        let pixels = graphics
+            .render_textured_particles_and_read_pixels(Some(&camera()), &texture, &mut particles)
             .expect("transparent textured particle should render");
         let center = (32 * 64 + 32) * 4;
-        assert!(pixels[center] < 40, "transparent sprite must preserve scene clear color: {:?}", &pixels[center..center + 4]);
+        assert!(
+            pixels[center] < 40,
+            "transparent sprite must preserve scene clear color: {:?}",
+            &pixels[center..center + 4]
+        );
     }
 }

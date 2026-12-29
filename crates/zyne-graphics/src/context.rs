@@ -13,7 +13,10 @@ use zyne_platform::PlatformWindow;
 use crate::{
     FrameOutcome, GpuMaterial, GpuTexture, GraphicsError, LightingData, MaterialData,
     mesh::{GpuMesh, MeshBounds, MeshData, MeshRenderBatch},
-    particles::{ParticlePipeline, ParticleRenderInstance, TexturedParticlePipeline, TexturedParticleRenderInstance},
+    particles::{
+        ParticlePipeline, ParticleRenderInstance, TexturedParticlePipeline,
+        TexturedParticleRenderInstance,
+    },
     pipeline::CubePipeline,
     presentation::{HDR_FORMAT, HdrRenderTarget, PresentationPipeline, is_valid_exposure_ev},
     texture::TextureColorSpace,
@@ -116,7 +119,8 @@ impl GraphicsContext {
         surface.configure(&device, &surface_config);
         let cube_pipeline = CubePipeline::new(&device, &queue, HDR_FORMAT);
         let particle_pipeline = ParticlePipeline::new(&device, HDR_FORMAT);
-        let textured_particle_pipeline = TexturedParticlePipeline::new(&device, HDR_FORMAT, cube_pipeline.texture_layout());
+        let textured_particle_pipeline =
+            TexturedParticlePipeline::new(&device, HDR_FORMAT, cube_pipeline.texture_layout());
         let hdr_target = HdrRenderTarget::new(&device, surface_config.width, surface_config.height);
         let presentation_pipeline = PresentationPipeline::new(&device, surface_config.format);
         let presentation_bind_group =
@@ -357,7 +361,15 @@ impl GraphicsContext {
         batches: &[MeshRenderBatch<'_>],
         lighting: &LightingData,
     ) -> Result<FrameOutcome, GraphicsError> {
-        self.render_frame_internal(camera, None, None, Some(batches), Some(lighting), None, None)
+        self.render_frame_internal(
+            camera,
+            None,
+            None,
+            Some(batches),
+            Some(lighting),
+            None,
+            None,
+        )
     }
 
     /// Renders the built-in scene and a batch of camera-facing transparent particles.
@@ -411,10 +423,20 @@ impl GraphicsContext {
     ///
     /// Returns an error when particle upload exceeds device limits or frame presentation fails.
     pub fn render_frame_with_textured_particles(
-        &mut self, camera: Option<&Camera3d>, texture: &GpuTexture,
+        &mut self,
+        camera: Option<&Camera3d>,
+        texture: &GpuTexture,
         particles: &mut [TexturedParticleRenderInstance],
     ) -> Result<FrameOutcome, GraphicsError> {
-        self.render_frame_internal(camera, None, None, None, None, None, Some((texture, particles)))
+        self.render_frame_internal(
+            camera,
+            None,
+            None,
+            None,
+            None,
+            None,
+            Some((texture, particles)),
+        )
     }
     // Keep frame acquisition, resource updates, command encoding, and presentation
     // together: splitting this lifecycle would obscure its ordering guarantees.
@@ -478,8 +500,16 @@ impl GraphicsContext {
 
         if let Some((texture, particles)) = textured_particles {
             self.textured_particle_pipeline.encode(
-                &self.device, &self.queue, &mut encoder, self.hdr_target.view(), &self.depth_view,
-                self.surface_config.width, self.surface_config.height, camera, texture, particles,
+                &self.device,
+                &self.queue,
+                &mut encoder,
+                self.hdr_target.view(),
+                &self.depth_view,
+                self.surface_config.width,
+                self.surface_config.height,
+                camera,
+                texture,
+                particles,
             )?;
         }
         {
