@@ -77,9 +77,9 @@ impl ParticleShowcase {
         let elapsed = self.started_at.elapsed().as_secs_f32();
         let horizontal = [self.orbit_yaw.sin(), 0.0, self.orbit_yaw.cos()];
         let right = [self.orbit_yaw.cos(), 0.0, -self.orbit_yaw.sin()];
-        let mut particles = Vec::with_capacity(28);
+        let mut particles = Vec::with_capacity(100);
 
-        // A textured warm spark in front of the cube and a cool star behind it.
+        // Two depth markers make the cube's opaque occlusion easy to inspect.
         particles.push(textured_particle(
             [horizontal[0] * 1.25, 0.0, horizontal[2] * 1.25],
             0.92,
@@ -97,48 +97,127 @@ impl ParticleShowcase {
             1,
         )?);
 
-        // A loose field of distinct atlas sprites, sizes, tints, and opacities.
-        let palette = [
-            [1.0, 0.34, 0.2, 1.0],
-            [1.0, 0.72, 0.24, 1.0],
-            [0.28, 0.9, 0.62, 1.0],
-            [0.24, 0.68, 1.0, 1.0],
-            [0.76, 0.46, 1.0, 1.0],
-            [1.0, 0.42, 0.72, 1.0],
-        ];
-        for index in 0_usize..24_usize {
-            let index_f = f32::from(
-                u8::try_from(index)
-                    .map_err(|error: std::num::TryFromIntError| error.to_string())?,
-            );
-            let phase = index_f * 2.399_963_1 + elapsed * 0.12;
-            let radius =
-                1.9 + f32::from(u8::try_from(index % 4).map_err(|error| error.to_string())?) * 0.42;
-            let depth = (f32::from(u8::try_from(index % 5).map_err(|error| error.to_string())?)
-                - 2.0)
-                * 0.42;
-            let radial_offset = phase.cos() * radius;
-            let vertical = phase.sin() * 1.65
-                + (f32::from(u8::try_from(index % 3).map_err(|error| error.to_string())?) - 1.0)
-                    * 0.25;
+        // A broad, slowly breathing halo establishes a soft luminous backdrop.
+        let halo_pulse = 0.88 + 0.12 * (elapsed * 1.7).sin();
+        for index in 0_usize..12_usize {
+            let angle = index as f32 * std::f32::consts::TAU / 12.0 + elapsed * 0.12;
+            let radius = 2.55 * halo_pulse;
             let center = [
-                right[0] * radial_offset + horizontal[0] * depth,
-                vertical,
-                right[2] * radial_offset + horizontal[2] * depth,
+                right[0] * angle.cos() * radius - horizontal[0] * 0.85,
+                angle.sin() * radius * 0.72,
+                right[2] * angle.cos() * radius - horizontal[2] * 0.85,
             ];
-            let tint = palette[index % palette.len()];
-            let opacity = [0.42, 0.56, 0.68, 0.8, 0.92][index % 5];
-            let particle_size = [0.34, 0.46, 0.58, 0.72][index % 4];
-            let sprite_index = index % 8;
             particles.push(textured_particle(
                 center,
-                particle_size,
+                0.9 + 0.16 * (elapsed * 1.3 + angle).sin(),
+                [0.22, 0.48, 1.0, 1.0],
+                0.22,
+                sprite_region(0)?,
+                2 + u64::try_from(index).map_err(|error| error.to_string())?,
+            )?);
+        }
+
+        // Expanding radial burst: bright sparks travel outward, then fade and recycle.
+        for index in 0_usize..24_usize {
+            let index_f = f32::from(
+                u8::try_from(index).map_err(|error: std::num::TryFromIntError| error.to_string())?,
+            );
+            let phase = (elapsed * 0.72 + index_f / 24.0).fract();
+            let angle = index_f * 2.399_963_1;
+            let spread = 0.75 + phase * 2.15;
+            let vertical = angle.sin() * spread * 0.68;
+            let center = [
+                right[0] * angle.cos() * spread + horizontal[0] * (phase * 0.45),
+                vertical,
+                right[2] * angle.cos() * spread + horizontal[2] * (phase * 0.45),
+            ];
+            let fade = (1.0 - phase).powf(1.35);
+            let warm = index % 3 != 0;
+            let tint = if warm {
+                [1.0, 0.42 + phase * 0.28, 0.12, 1.0]
+            } else {
+                [0.24, 0.66, 1.0, 1.0]
+            };
+            particles.push(textured_particle(
+                center,
+                0.18 + fade * 0.3,
                 tint,
-                opacity,
-                sprite_region(sprite_index)?,
-                u64::try_from(index)
-                    .map_err(|error| error.to_string())?
-                    .saturating_add(2),
+                0.28 + fade * 0.72,
+                sprite_region(if index % 4 == 0 { 7 } else { 2 })?,
+                14 + u64::try_from(index).map_err(|error| error.to_string())?,
+            )?);
+        }
+
+        // Curved spark trails spiral around the center at staggered heights.
+        for index in 0_usize..18_usize {
+            let index_f = f32::from(
+                u8::try_from(index).map_err(|error: std::num::TryFromIntError| error.to_string())?,
+            );
+            let phase = elapsed * 0.9 + index_f * 0.47;
+            let angle = phase + index_f * 0.22;
+            let radius = 1.45 + 0.38 * (phase * 0.8).sin();
+            let center = [
+                right[0] * angle.cos() * radius + horizontal[0] * 0.25,
+                (phase * 1.4).sin() * 1.35,
+                right[2] * angle.cos() * radius + horizontal[2] * 0.25,
+            ];
+            let tint = if index % 2 == 0 {
+                [1.0, 0.58, 0.22, 1.0]
+            } else {
+                [0.34, 0.72, 1.0, 1.0]
+            };
+            particles.push(textured_particle(
+                center,
+                0.16 + 0.08 * (phase * 2.0).sin().abs(),
+                tint,
+                0.72,
+                sprite_region(if index % 3 == 0 { 5 } else { 2 })?,
+                38 + u64::try_from(index).map_err(|error| error.to_string())?,
+            )?);
+        }
+
+        // Rising smoke puffs drift sideways and dissolve as they climb.
+        for index in 0_usize..12_usize {
+            let index_f = f32::from(
+                u8::try_from(index).map_err(|error: std::num::TryFromIntError| error.to_string())?,
+            );
+            let phase = (elapsed * 0.32 + index_f / 12.0).fract();
+            let angle = index_f * 2.1 + elapsed * 0.18;
+            let center = [
+                right[0] * angle.cos() * (0.72 + phase * 0.35) - horizontal[0] * 0.35,
+                -1.1 + phase * 3.2,
+                right[2] * angle.cos() * (0.72 + phase * 0.35) - horizontal[2] * 0.35,
+            ];
+            particles.push(textured_particle(
+                center,
+                0.38 + phase * 0.5,
+                [0.42, 0.52, 0.68, 1.0],
+                (1.0 - phase) * 0.34,
+                sprite_region(4)?,
+                56 + u64::try_from(index).map_err(|error| error.to_string())?,
+            )?);
+        }
+
+        // Small petals and stars add a slower, readable layer between the bursts.
+        for index in 0_usize..12_usize {
+            let index_f = f32::from(
+                u8::try_from(index).map_err(|error: std::num::TryFromIntError| error.to_string())?,
+            );
+            let angle = index_f * 2.399_963_1 - elapsed * 0.24;
+            let bob = (elapsed * 1.1 + index_f).sin();
+            let radius = 2.0 + 0.22 * bob;
+            let center = [
+                right[0] * angle.cos() * radius + horizontal[0] * 0.45,
+                bob * 1.8,
+                right[2] * angle.cos() * radius + horizontal[2] * 0.45,
+            ];
+            particles.push(textured_particle(
+                center,
+                0.22 + 0.06 * bob.abs(),
+                [0.82, 0.56, 1.0, 1.0],
+                0.58,
+                sprite_region(if index % 2 == 0 { 3 } else { 5 })?,
+                68 + u64::try_from(index).map_err(|error| error.to_string())?,
             )?);
         }
 
