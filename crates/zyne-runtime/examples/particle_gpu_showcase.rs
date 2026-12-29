@@ -79,8 +79,9 @@ impl ParticleShowcase {
         let right = [self.orbit_yaw.cos(), 0.0, -self.orbit_yaw.sin()];
         let mut particles = Vec::with_capacity(28);
 
-        // These two particles sit on the camera axis. The center cube should
-        // occlude the rear particle while the front particle remains visible.
+        // These two particles sit on opposite sides of the cube along the
+        // camera's horizontal view axis. The cube should occlude the rear
+        // particle while the front particle remains visible.
         particles.push(particle(
             [horizontal[0] * 1.25, 0.0, horizontal[2] * 1.25],
             0.78,
@@ -139,6 +140,11 @@ impl ParticleShowcase {
         Ok(particles)
     }
 
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_precision_loss,
+        reason = "Native pointer and wheel deltas are input units; camera controls use f32 world math."
+    )]
     fn handle_input(&mut self, event: InputEvent) {
         match event {
             InputEvent::MouseButton {
