@@ -328,6 +328,10 @@ fn textured_particle(
         .map_err(|error| error.to_string())
 }
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "Atlas cell coordinates are small exact integer values represented as f32 UVs."
+)]
 fn sprite_region(index: usize) -> Result<ParticleSpriteRegion, String> {
     const CELL: f32 = 32.0;
     const ATLAS_WIDTH: f32 = 128.0;
@@ -348,6 +352,11 @@ fn sprite_region(index: usize) -> Result<ParticleSpriteRegion, String> {
     .map_err(|error| error.to_string())
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    reason = "Procedural 32x32 sprite generation intentionally maps pixel coordinates and normalized alpha to GPU bytes."
+)]
 fn create_particle_sprite_atlas(graphics: &GraphicsContext) -> Result<GpuTexture, String> {
     const CELL: usize = 32;
     const COLUMNS: usize = 4;
