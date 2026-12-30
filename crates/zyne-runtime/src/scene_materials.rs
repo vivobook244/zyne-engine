@@ -35,10 +35,11 @@ impl ResolvedSceneMaterial {
     /// Converts this asset material into renderer-facing CPU data.
     #[must_use]
     pub fn render_data(&self) -> zyne_graphics::MaterialData {
-        zyne_graphics::MaterialData::new(
+        zyne_graphics::MaterialData::new_with_emissive(
             self.material.ambient(),
             self.material.diffuse(),
             self.material.specular(),
+            self.material.emissive(),
             self.material.shininess(),
         )
     }
