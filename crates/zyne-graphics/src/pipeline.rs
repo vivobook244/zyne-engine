@@ -1578,7 +1578,6 @@ mod tests {
         let uniform = MaterialUniform::from_data(&data);
         assert_eq!(uniform.emissive, [3.0, 1.5, 0.25, 0.0]);
     }
-
     use super::{
         CHECKER_TEXTURE_SIZE, Camera3d, InstanceRaw, MaterialData, MaterialUniform, Transform3d,
         Vertex, checker_texture_pixels, cube_vertices, multiply_column_major, rotation_y,
