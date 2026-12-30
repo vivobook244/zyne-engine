@@ -61,15 +61,28 @@ impl Default for BloomSettings {
 }
 
 /// Validation failures for BloomSettings.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BloomSettingsError {
     /// Threshold is non-finite or outside the supported scene-linear range.
-    #[error("bloom threshold must be finite and between 0.0 and 16.0")]
     InvalidThreshold,
     /// Intensity is non-finite or outside the supported contribution range.
-    #[error("bloom intensity must be finite and between 0.0 and 4.0")]
     InvalidIntensity,
 }
+
+impl std::fmt::Display for BloomSettingsError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::InvalidThreshold => {
+                formatter.write_str("bloom threshold must be finite and between 0.0 and 16.0")
+            }
+            Self::InvalidIntensity => {
+                formatter.write_str("bloom intensity must be finite and between 0.0 and 4.0")
+            }
+        }
+    }
+}
+
+impl std::error::Error for BloomSettingsError {}
 
 /// Returns ceil-rounded half-resolution dimensions, or None for zero size.
 #[must_use]
@@ -99,14 +112,20 @@ mod tests {
     #[test]
     fn bloom_settings_reject_invalid_thresholds() {
         for threshold in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, -0.01, 16.01] {
-            assert_eq!(BloomSettings::new(true, threshold, 0.5), Err(BloomSettingsError::InvalidThreshold));
+            assert_eq!(
+                BloomSettings::new(true, threshold, 0.5),
+                Err(BloomSettingsError::InvalidThreshold)
+            );
         }
     }
 
     #[test]
     fn bloom_settings_reject_invalid_intensities() {
         for intensity in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, -0.01, 4.01] {
-            assert_eq!(BloomSettings::new(true, 1.0, intensity), Err(BloomSettingsError::InvalidIntensity));
+            assert_eq!(
+                BloomSettings::new(true, 1.0, intensity),
+                Err(BloomSettingsError::InvalidIntensity)
+            );
         }
     }
 
