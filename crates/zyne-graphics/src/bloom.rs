@@ -156,6 +156,19 @@ mod tests {
     }
 
     #[test]
+    fn bloom_shader_parses_and_passes_wgsl_validation() {
+        let source = include_str!("shaders/bloom.wgsl");
+        let module = naga::front::wgsl::parse_str(source)
+            .expect("bloom shader should parse as WGSL");
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::empty(),
+        )
+        .validate(&module)
+        .expect("bloom shader should pass WGSL validation");
+    }
+
+    #[test]
     fn half_resolution_extent_rejects_zero_dimensions() {
         assert_eq!(half_resolution_extent(0, 1), None);
         assert_eq!(half_resolution_extent(1, 0), None);
