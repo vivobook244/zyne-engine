@@ -2,6 +2,7 @@
 //! The renderer consumes extracted scene data; it does not own gameplay or ECS policy.
 
 mod bloom;
+mod bloom_pipeline;
 mod context;
 mod error;
 mod headless;
