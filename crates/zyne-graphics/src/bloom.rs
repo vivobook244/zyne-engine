@@ -26,11 +26,7 @@ impl BloomSettings {
     ///
     /// Returns BloomSettingsError if either numeric value is non-finite or
     /// outside its documented range.
-    pub fn new(
-        enabled: bool,
-        threshold: f32,
-        intensity: f32,
-    ) -> Result<Self, BloomSettingsError> {
+    pub fn new(enabled: bool, threshold: f32, intensity: f32) -> Result<Self, BloomSettingsError> {
         if !threshold.is_finite()
             || !(MIN_BLOOM_THRESHOLD..=MAX_BLOOM_THRESHOLD).contains(&threshold)
         {
