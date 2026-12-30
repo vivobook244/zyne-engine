@@ -22,7 +22,11 @@ impl BloomTarget {
     fn new(device: &wgpu::Device, width: u32, height: u32, label: &'static str) -> Self {
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some(label),
-            size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+            size: wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
@@ -31,7 +35,10 @@ impl BloomTarget {
             view_formats: &[],
         });
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-        Self { _texture: texture, view }
+        Self {
+            _texture: texture,
+            view,
+        }
     }
 }
 
@@ -142,9 +149,24 @@ impl BloomPipeline {
             blur: make_pipeline("ZYNE Bloom Blur Pipeline", "fs_blur"),
             composite: make_pipeline("ZYNE Bloom Composite Pipeline", "fs_composite"),
             layout,
-            extract_target: BloomTarget::new(device, half_width, half_height, "ZYNE Bloom Extract Target"),
-            blur_target: BloomTarget::new(device, half_width, half_height, "ZYNE Bloom Blur Target"),
-            composite_target: BloomTarget::new(device, width, height, "ZYNE Bloom Composite Target"),
+            extract_target: BloomTarget::new(
+                device,
+                half_width,
+                half_height,
+                "ZYNE Bloom Extract Target",
+            ),
+            blur_target: BloomTarget::new(
+                device,
+                half_width,
+                half_height,
+                "ZYNE Bloom Blur Target",
+            ),
+            composite_target: BloomTarget::new(
+                device,
+                width,
+                height,
+                "ZYNE Bloom Composite Target",
+            ),
             extract_params: make_uniform("ZYNE Bloom Extract Parameters", 0),
             horizontal_params: make_uniform("ZYNE Bloom Horizontal Blur Parameters", 1),
             vertical_params: make_uniform("ZYNE Bloom Vertical Blur Parameters", 0),
@@ -168,32 +190,54 @@ impl BloomPipeline {
             return;
         }
         let update = |buffer: &wgpu::Buffer, horizontal| {
-            queue.write_buffer(buffer, 0, bytemuck::bytes_of(&BloomParameters {
-                threshold: settings.threshold(),
-                intensity: settings.intensity(),
-                horizontal,
-                padding: 0,
-            }));
+            queue.write_buffer(
+                buffer,
+                0,
+                bytemuck::bytes_of(&BloomParameters {
+                    threshold: settings.threshold(),
+                    intensity: settings.intensity(),
+                    horizontal,
+                    padding: 0,
+                }),
+            );
         };
         update(&self.extract_params, 0);
         update(&self.horizontal_params, 1);
         update(&self.vertical_params, 0);
         update(&self.composite_params, 0);
 
-        let bind = |source: &wgpu::TextureView, bloom: &wgpu::TextureView, params: &wgpu::Buffer| {
-            device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("ZYNE Bloom Pass Bind Group"),
-                layout: &self.layout,
-                entries: &[
-                    wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(source) },
-                    wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(bloom) },
-                    wgpu::BindGroupEntry { binding: 2, resource: params.as_entire_binding() },
-                ],
-            })
-        };
+        let bind =
+            |source: &wgpu::TextureView, bloom: &wgpu::TextureView, params: &wgpu::Buffer| {
+                device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("ZYNE Bloom Pass Bind Group"),
+                    layout: &self.layout,
+                    entries: &[
+                        wgpu::BindGroupEntry {
+                            binding: 0,
+                            resource: wgpu::BindingResource::TextureView(source),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 1,
+                            resource: wgpu::BindingResource::TextureView(bloom),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 2,
+                            resource: params.as_entire_binding(),
+                        },
+                    ],
+                })
+            };
         let extract_bind = bind(scene, &self.blur_target.view, &self.extract_params);
-        let horizontal_bind = bind(&self.extract_target.view, &self.blur_target.view, &self.horizontal_params);
-        let vertical_bind = bind(&self.blur_target.view, &self.extract_target.view, &self.vertical_params);
+        let horizontal_bind = bind(
+            &self.extract_target.view,
+            &self.blur_target.view,
+            &self.horizontal_params,
+        );
+        let vertical_bind = bind(
+            &self.blur_target.view,
+            &self.extract_target.view,
+            &self.vertical_params,
+        );
         let composite_bind = bind(scene, &self.extract_target.view, &self.composite_params);
 
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -202,7 +246,10 @@ impl BloomPipeline {
                 view: &self.extract_target.view,
                 depth_slice: None,
                 resolve_target: None,
-                ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                    store: wgpu::StoreOp::Store,
+                },
             })],
             depth_stencil_attachment: None,
             timestamp_writes: None,
@@ -219,7 +266,10 @@ impl BloomPipeline {
                 view: &self.blur_target.view,
                 depth_slice: None,
                 resolve_target: None,
-                ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                    store: wgpu::StoreOp::Store,
+                },
             })],
             depth_stencil_attachment: None,
             timestamp_writes: None,
@@ -236,7 +286,10 @@ impl BloomPipeline {
                 view: &self.extract_target.view,
                 depth_slice: None,
                 resolve_target: None,
-                ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                    store: wgpu::StoreOp::Store,
+                },
             })],
             depth_stencil_attachment: None,
             timestamp_writes: None,
@@ -253,7 +306,10 @@ impl BloomPipeline {
                 view: &self.composite_target.view,
                 depth_slice: None,
                 resolve_target: None,
-                ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                    store: wgpu::StoreOp::Store,
+                },
             })],
             depth_stencil_attachment: None,
             timestamp_writes: None,
