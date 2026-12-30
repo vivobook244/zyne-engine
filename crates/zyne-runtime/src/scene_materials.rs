@@ -386,9 +386,14 @@ mod tests {
         scene.set_entity_material_reference(first, Some(material_id));
         scene.set_entity_material_reference(second, Some(material_id));
 
-        let material =
-            BlinnPhongMaterial::new([0.05, 0.05, 0.05], [0.6, 0.7, 0.8], [0.2, 0.2, 0.2], 48.0)
-                .unwrap();
+        let material = BlinnPhongMaterial::new_with_emissive(
+            [0.05, 0.05, 0.05],
+            [0.6, 0.7, 0.8],
+            [0.2, 0.2, 0.2],
+            [1.5, 0.25, 0.0],
+            48.0,
+        )
+        .unwrap();
         let mut cache = AssetCache::new_material();
         load_material(&registry, &mut cache, material_id, material.clone());
 
@@ -402,10 +407,11 @@ mod tests {
         assert_eq!(report.resolved()[1].material(), &material);
         assert_eq!(
             report.resolved()[0].render_data(),
-            zyne_graphics::MaterialData::new(
+            zyne_graphics::MaterialData::new_with_emissive(
                 [0.05, 0.05, 0.05],
                 [0.6, 0.7, 0.8],
                 [0.2, 0.2, 0.2],
+                [1.5, 0.25, 0.0],
                 48.0,
             )
         );
