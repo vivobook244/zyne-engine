@@ -88,11 +88,19 @@ impl ParticleShowcase {
         // Depth markers remain as references for opaque geometry occlusion.
         particles.push(textured_particle(
             [horizontal[0] * 1.25, 0.0, horizontal[2] * 1.25],
-            0.72, [1.0, 0.55, 0.18, 1.0], 0.9, sprite_region(0)?, 0,
+            0.72,
+            [1.0, 0.55, 0.18, 1.0],
+            0.9,
+            sprite_region(0)?,
+            0,
         )?);
         particles.push(textured_particle(
             [-horizontal[0] * 1.25, 0.0, -horizontal[2] * 1.25],
-            0.72, [0.2, 0.65, 1.0, 1.0], 0.9, sprite_region(4)?, 1,
+            0.72,
+            [0.2, 0.65, 1.0, 1.0],
+            0.9,
+            sprite_region(4)?,
+            1,
         )?);
 
         // 1) Hot sparks: sharp streaks shoot outward from the core.
@@ -108,9 +116,11 @@ impl ParticleShowcase {
             ];
             let fade = 1.0 - phase;
             particles.push(textured_particle(
-                center, 0.12 + fade * 0.13,
+                center,
+                0.12 + fade * 0.13,
                 [1.0, 0.28 + fade * 0.58, 0.035, 1.0],
-                0.25 + fade * 0.75, sprite_region(if index % 3 == 0 { 6 } else { 0 })?,
+                0.25 + fade * 0.75,
+                sprite_region(if index % 3 == 0 { 6 } else { 0 })?,
                 2 + u64::try_from(index).map_err(|error| error.to_string())?,
             )?);
         }
@@ -126,8 +136,11 @@ impl ParticleShowcase {
             ];
             let pulse = 0.82 + 0.18 * (phase * 3.0).sin();
             particles.push(textured_particle(
-                center, 0.42 * pulse, [1.0, 0.24 + 0.25 * pulse, 0.025, 1.0],
-                0.88, sprite_region(if index % 2 == 0 { 1 } else { 2 })?,
+                center,
+                0.42 * pulse,
+                [1.0, 0.24 + 0.25 * pulse, 0.025, 1.0],
+                0.88,
+                sprite_region(if index % 2 == 0 { 1 } else { 2 })?,
                 20 + u64::try_from(index).map_err(|error| error.to_string())?,
             )?);
         }
@@ -145,9 +158,11 @@ impl ParticleShowcase {
             ];
             let shade = 0.035 + 0.025 * (n * 1.7).sin().abs();
             particles.push(textured_particle(
-                center, 0.58 + phase * 0.55,
+                center,
+                0.58 + phase * 0.55,
                 [shade, shade, shade * 1.25, 1.0],
-                0.88 * (1.0 - phase * 0.22), sprite_region(3)?,
+                0.88 * (1.0 - phase * 0.22),
+                sprite_region(3)?,
                 32 + u64::try_from(index).map_err(|error| error.to_string())?,
             )?);
         }
@@ -164,9 +179,11 @@ impl ParticleShowcase {
                 right[2] * angle.cos() * radius,
             ];
             particles.push(textured_particle(
-                center, 0.17 + 0.04 * (1.0 - phase),
+                center,
+                0.17 + 0.04 * (1.0 - phase),
                 [0.12, 0.52 + 0.2 * (1.0 - phase), 1.0, 1.0],
-                0.82, sprite_region(4)?,
+                0.82,
+                sprite_region(4)?,
                 50 + u64::try_from(index).map_err(|error| error.to_string())?,
             )?);
         }
@@ -184,9 +201,11 @@ impl ParticleShowcase {
             ];
             let shade = 0.34 + 0.18 * (n * 0.9).sin().abs();
             particles.push(textured_particle(
-                center, 0.2 + 0.13 * phase,
+                center,
+                0.2 + 0.13 * phase,
                 [shade, shade * 0.94, shade * 0.84, 1.0],
-                0.96, sprite_region(if index % 3 == 0 { 5 } else { 7 })?,
+                0.96,
+                sprite_region(if index % 3 == 0 { 5 } else { 7 })?,
                 68 + u64::try_from(index).map_err(|error| error.to_string())?,
             )?);
         }
@@ -442,8 +461,7 @@ fn create_particle_sprite_atlas(graphics: &GraphicsContext) -> Result<GpuTexture
                     // Narrow, pointed spark streak.
                     0 => {
                         let width = 0.13 + 0.16 * (1.0 - v.abs());
-                        ((width - u.abs()) / 0.12).clamp(0.0, 1.0)
-                            * (1.0 - v.abs()).clamp(0.0, 1.0)
+                        ((width - u.abs()) / 0.12).clamp(0.0, 1.0) * (1.0 - v.abs()).clamp(0.0, 1.0)
                     }
                     // Soft fireball core.
                     1 => (1.0 - radius).clamp(0.0, 1.0).powf(1.7),
@@ -461,23 +479,29 @@ fn create_particle_sprite_atlas(graphics: &GraphicsContext) -> Result<GpuTexture
                             (0.38, 0.16, 0.5),
                             (0.0, 0.42, 0.42),
                         ];
-                        clouds.iter().map(|(cx, cy, spread)| {
-                            (1.0 - (((u - cx).powi(2) + (v - cy).powi(2)).sqrt() / spread))
-                                .clamp(0.0, 1.0)
-                        }).fold(0.0_f32, f32::max).powf(0.65)
+                        clouds
+                            .iter()
+                            .map(|(cx, cy, spread)| {
+                                (1.0 - (((u - cx).powi(2) + (v - cy).powi(2)).sqrt() / spread))
+                                    .clamp(0.0, 1.0)
+                            })
+                            .fold(0.0_f32, f32::max)
+                            .powf(0.65)
                     }
                     // Water droplet silhouette.
                     4 => {
                         let shifted = v + 0.22;
                         let drop_radius = (u * u + shifted * shifted).sqrt();
                         let tip = (u.abs() / 0.48 + (v - 0.48).max(0.0) / 0.62);
-                        (1.0 - drop_radius / 0.68).clamp(0.0, 1.0).min((1.0 - tip * 0.32).clamp(0.0, 1.0))
+                        (1.0 - drop_radius / 0.68)
+                            .clamp(0.0, 1.0)
+                            .min((1.0 - tip * 0.32).clamp(0.0, 1.0))
                     }
                     // Irregular rock fragment.
                     5 => {
                         let angle = v.atan2(u);
-                        let boundary = 0.62 + 0.13 * (angle * 3.0).cos()
-                            + 0.09 * (angle * 5.0).sin();
+                        let boundary =
+                            0.62 + 0.13 * (angle * 3.0).cos() + 0.09 * (angle * 5.0).sin();
                         ((boundary - radius) / 0.11).clamp(0.0, 1.0)
                     }
                     // Tiny glowing ember shard.
