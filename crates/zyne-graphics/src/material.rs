@@ -35,7 +35,13 @@ impl MaterialData {
         emissive: [f32; 3],
         shininess: f32,
     ) -> Self {
-        Self { ambient, diffuse, specular, emissive, shininess }
+        Self {
+            ambient,
+            diffuse,
+            specular,
+            emissive,
+            shininess,
+        }
     }
 
     /// Returns the ambient reflectance color in linear RGB.
