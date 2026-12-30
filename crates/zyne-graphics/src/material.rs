@@ -10,6 +10,7 @@ pub struct MaterialData {
     ambient: [f32; 3],
     diffuse: [f32; 3],
     specular: [f32; 3],
+    emissive: [f32; 3],
     shininess: f32,
 }
 
@@ -22,12 +23,19 @@ impl MaterialData {
         specular: [f32; 3],
         shininess: f32,
     ) -> Self {
-        Self {
-            ambient,
-            diffuse,
-            specular,
-            shininess,
-        }
+        Self::new_with_emissive(ambient, diffuse, specular, [0.0; 3], shininess)
+    }
+
+    /// Creates renderer-facing material parameters with an emissive color.
+    #[must_use]
+    pub const fn new_with_emissive(
+        ambient: [f32; 3],
+        diffuse: [f32; 3],
+        specular: [f32; 3],
+        emissive: [f32; 3],
+        shininess: f32,
+    ) -> Self {
+        Self { ambient, diffuse, specular, emissive, shininess }
     }
 
     /// Returns the ambient reflectance color in linear RGB.
@@ -46,6 +54,12 @@ impl MaterialData {
     #[must_use]
     pub const fn specular(&self) -> [f32; 3] {
         self.specular
+    }
+
+    /// Returns the emissive color in linear RGB.
+    #[must_use]
+    pub const fn emissive(&self) -> [f32; 3] {
+        self.emissive
     }
 
     /// Returns the specular highlight exponent.
@@ -72,6 +86,7 @@ mod tests {
         assert_eq!(material.ambient(), [0.4; 3]);
         assert_eq!(material.diffuse(), [0.8; 3]);
         assert_eq!(material.specular(), [0.2; 3]);
+        assert_eq!(material.emissive(), [0.0; 3]);
         assert_eq!(material.shininess(), 32.0);
     }
 
@@ -83,6 +98,7 @@ mod tests {
         assert_eq!(material.ambient(), [0.05, 0.06, 0.07]);
         assert_eq!(material.diffuse(), [0.8, 0.7, 0.6]);
         assert_eq!(material.specular(), [0.3, 0.4, 0.5]);
+        assert_eq!(material.emissive(), [0.0; 3]);
         assert_eq!(material.shininess(), 48.0);
     }
 }
