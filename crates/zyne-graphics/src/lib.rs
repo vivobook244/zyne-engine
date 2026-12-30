@@ -1,6 +1,7 @@
 //! Rendering API and GPU implementation.
 //! The renderer consumes extracted scene data; it does not own gameplay or ECS policy.
 
+mod bloom;
 mod context;
 mod error;
 mod headless;
@@ -13,6 +14,7 @@ mod presentation;
 mod skinning;
 mod texture;
 
+pub use bloom::{BloomSettings, BloomSettingsError, MAX_BLOOM_INTENSITY, MAX_BLOOM_THRESHOLD, MIN_BLOOM_INTENSITY, MIN_BLOOM_THRESHOLD, half_resolution_extent};
 pub use context::GraphicsContext;
 pub use error::GraphicsError;
 pub use headless::HeadlessGraphicsContext;
