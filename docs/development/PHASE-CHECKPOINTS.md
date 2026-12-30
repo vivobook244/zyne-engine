@@ -1221,3 +1221,14 @@ The user confirmed that all remaining physical-GPU showcase tests work correctly
 - Scope decision reaffirmed: Phase 9.4 is about GPU particle rendering capability. Do not expand this phase into photorealistic VFX, complex particle physics, a VFX editor, or particle asset-authoring workflows.
 
 **Status: ACCEPTED.** This closes the current GPU particle rendering phase. More advanced simulation, material realism, authoring, or asset workflows must be separately scoped rather than treated as outstanding 9.4 acceptance work.
+
+
+## Phase 9.5 kickoff — Foundational Effects — 2026-12-30
+
+- Phase 9.4 GPU Particle Rendering is ACCEPTED/CLOSED; see the final acceptance entries above.
+- Phase 9.5 follows the Phase 9.0 roadmap sequence: foundational trails, beams, projectile visuals, emissive materials, and bloom.
+- **Status: KICKED OFF; source audit and design pending.** No Phase 9.5 implementation work is claimed or authorized by this checkpoint.
+- First step is a source/test audit of existing renderer, material, post-processing, geometry, particle, scene, and runtime capabilities. Reuse existing systems where possible and identify only genuine gaps.
+- Then create a design/acceptance record and split implementation into small validated slices. Do not bundle all effects into one large implementation.
+- Scope remains aligned with the engine's 2005–2013 capability target. No photorealism mandate, volumetric simulation, or general-purpose VFX editor.
+- **Next:** inspect the current main source and tests, then document the Phase 9.5 capability matrix and recommended implementation order before modifying source code.
