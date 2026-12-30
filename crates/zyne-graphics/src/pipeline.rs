@@ -1582,8 +1582,8 @@ mod tests {
 
 
     use super::{
-        CHECKER_TEXTURE_SIZE, Camera3d, InstanceRaw, Transform3d, Vertex, checker_texture_pixels,
-        cube_vertices, multiply_column_major, rotation_y,
+        CHECKER_TEXTURE_SIZE, Camera3d, InstanceRaw, MaterialData, MaterialUniform, Transform3d,
+        Vertex, checker_texture_pixels, cube_vertices, multiply_column_major, rotation_y,
     };
 
     #[test]
