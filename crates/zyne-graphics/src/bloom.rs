@@ -26,7 +26,11 @@ impl BloomSettings {
     ///
     /// Returns BloomSettingsError if either numeric value is non-finite or
     /// outside its documented range.
-    pub fn new(enabled: bool, threshold: f32, intensity: f32) -> Result<Self, BloomSettingsError> {
+    pub fn new(
+        enabled: bool,
+        threshold: f32,
+        intensity: f32,
+    ) -> Result<Self, BloomSettingsError> {
         if !threshold.is_finite()
             || !(MIN_BLOOM_THRESHOLD..=MAX_BLOOM_THRESHOLD).contains(&threshold)
         {
@@ -38,25 +42,39 @@ impl BloomSettings {
             return Err(BloomSettingsError::InvalidIntensity);
         }
 
-        Ok(Self { enabled, threshold, intensity })
+        Ok(Self {
+            enabled,
+            threshold,
+            intensity,
+        })
     }
 
     /// Returns whether bloom processing is enabled.
     #[must_use]
-    pub const fn enabled(self) -> bool { self.enabled }
+    pub const fn enabled(self) -> bool {
+        self.enabled
+    }
 
     /// Returns the scene-linear luminance threshold.
     #[must_use]
-    pub const fn threshold(self) -> f32 { self.threshold }
+    pub const fn threshold(self) -> f32 {
+        self.threshold
+    }
 
     /// Returns the bloom contribution multiplier.
     #[must_use]
-    pub const fn intensity(self) -> f32 { self.intensity }
+    pub const fn intensity(self) -> f32 {
+        self.intensity
+    }
 }
 
 impl Default for BloomSettings {
     fn default() -> Self {
-        Self { enabled: false, threshold: 1.0, intensity: 0.65 }
+        Self {
+            enabled: false,
+            threshold: 1.0,
+            intensity: 0.65,
+        }
     }
 }
 
@@ -87,13 +105,18 @@ impl std::error::Error for BloomSettingsError {}
 /// Returns ceil-rounded half-resolution dimensions, or None for zero size.
 #[must_use]
 pub const fn half_resolution_extent(width: u32, height: u32) -> Option<(u32, u32)> {
-    if width == 0 || height == 0 { return None; }
+    if width == 0 || height == 0 {
+        return None;
+    }
     Some((width / 2 + width % 2, height / 2 + height % 2))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{BloomSettings, BloomSettingsError, MAX_BLOOM_INTENSITY, MAX_BLOOM_THRESHOLD, half_resolution_extent};
+    use super::{
+        BloomSettings, BloomSettingsError, MAX_BLOOM_INTENSITY, MAX_BLOOM_THRESHOLD,
+        half_resolution_extent,
+    };
 
     #[test]
     fn bloom_defaults_to_disabled_with_bounded_values() {
