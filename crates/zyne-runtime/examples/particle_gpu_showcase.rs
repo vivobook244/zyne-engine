@@ -548,12 +548,13 @@ fn create_particle_sprite_atlas(graphics: &GraphicsContext) -> Result<GpuTexture
     reason = "The procedural showcase mesh uses bounded tessellation indices and keeps its geometry construction together for visual tuning."
 )]
 fn energy_core_mesh() -> Result<MeshData, String> {
+    const LATITUDES: usize = 16;
+    const LONGITUDES: usize = 32;
+
     let mut vertices = Vec::with_capacity(900);
     let mut indices = Vec::with_capacity(5_000);
 
     // Smooth metallic/ceramic core sphere.
-    const LATITUDES: usize = 16;
-    const LONGITUDES: usize = 32;
     for latitude in 0_usize..=LATITUDES {
         let v = latitude as f32 / LATITUDES as f32;
         let phi = v * std::f32::consts::PI;
