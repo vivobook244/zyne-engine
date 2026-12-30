@@ -58,6 +58,8 @@ pub(super) struct BloomPipeline {
 }
 
 impl BloomPipeline {
+    // Pipeline creation intentionally keeps the tightly coupled GPU descriptors together.
+    #[allow(clippy::too_many_lines)]
     pub(super) fn new(device: &wgpu::Device, width: u32, height: u32) -> Self {
         let (half_width, half_height) = half_resolution_extent(width, height)
             .expect("bloom targets require non-zero dimensions");
@@ -178,6 +180,8 @@ impl BloomPipeline {
         &self.composite_target.view
     }
 
+    // Encoding order is significant: extraction, horizontal/vertical blur, then HDR composite.
+    #[allow(clippy::too_many_lines)]
     pub(super) fn encode(
         &self,
         device: &wgpu::Device,
