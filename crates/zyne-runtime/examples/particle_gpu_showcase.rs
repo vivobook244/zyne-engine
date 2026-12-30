@@ -77,157 +77,116 @@ impl ParticleShowcase {
 
     #[allow(
         clippy::too_many_lines,
-        reason = "The showcase keeps its distinct animated particle layers together for visual tuning."
+        reason = "The five elemental particle layers are kept together for visual tuning."
     )]
     fn particles(&self) -> Result<Vec<TexturedParticleRenderInstance>, String> {
         let elapsed = self.started_at.elapsed().as_secs_f32();
         let horizontal = [self.orbit_yaw.sin(), 0.0, self.orbit_yaw.cos()];
         let right = [self.orbit_yaw.cos(), 0.0, -self.orbit_yaw.sin()];
-        let mut particles = Vec::with_capacity(100);
+        let mut particles = Vec::with_capacity(90);
 
-        // Two depth markers make the cube's opaque occlusion easy to inspect.
+        // Depth markers remain as references for opaque geometry occlusion.
         particles.push(textured_particle(
             [horizontal[0] * 1.25, 0.0, horizontal[2] * 1.25],
-            0.92,
-            [1.0, 0.48, 0.16, 1.0],
-            0.88,
-            sprite_region(2)?,
-            0,
+            0.72, [1.0, 0.55, 0.18, 1.0], 0.9, sprite_region(0)?, 0,
         )?);
         particles.push(textured_particle(
             [-horizontal[0] * 1.25, 0.0, -horizontal[2] * 1.25],
-            0.92,
-            [0.22, 0.72, 1.0, 1.0],
-            0.9,
-            sprite_region(5)?,
-            1,
+            0.72, [0.2, 0.65, 1.0, 1.0], 0.9, sprite_region(4)?, 1,
         )?);
 
-        // A broad, slowly breathing halo establishes a soft luminous backdrop.
-        let halo_pulse = 0.88 + 0.12 * (elapsed * 1.7).sin();
-        for index in 0_usize..12_usize {
-            let index_f = f32::from(u8::try_from(index).map_err(|error| error.to_string())?);
-            let angle = index_f * std::f32::consts::TAU / 12.0 + elapsed * 0.12;
-            let radius = 2.55 * halo_pulse;
+        // 1) Hot sparks: sharp streaks shoot outward from the core.
+        for index in 0_usize..18 {
+            let n = f32::from(u8::try_from(index).map_err(|error| error.to_string())?);
+            let phase = (elapsed * 0.82 + n / 18.0).fract();
+            let angle = n * 2.399_963_1 + elapsed * 0.3;
+            let radius = 0.75 + phase * 2.45;
             let center = [
-                right[0] * angle.cos() * radius - horizontal[0] * 0.85,
-                angle.sin() * radius * 0.72,
-                right[2] * angle.cos() * radius - horizontal[2] * 0.85,
+                right[0] * angle.cos() * radius,
+                angle.sin() * radius * 0.62 + 0.2 * (elapsed * 2.0 + n).sin(),
+                right[2] * angle.cos() * radius,
             ];
+            let fade = 1.0 - phase;
             particles.push(textured_particle(
-                center,
-                0.9 + 0.16 * (elapsed * 1.3 + angle).sin(),
-                [0.22, 0.48, 1.0, 1.0],
-                0.22,
-                sprite_region(0)?,
+                center, 0.12 + fade * 0.13,
+                [1.0, 0.28 + fade * 0.58, 0.035, 1.0],
+                0.25 + fade * 0.75, sprite_region(if index % 3 == 0 { 6 } else { 0 })?,
                 2 + u64::try_from(index).map_err(|error| error.to_string())?,
             )?);
         }
 
-        // Expanding radial burst: bright sparks travel outward, then fade and recycle.
-        for index in 0_usize..24_usize {
-            let index_f = f32::from(
-                u8::try_from(index)
-                    .map_err(|error: std::num::TryFromIntError| error.to_string())?,
-            );
-            let phase = (elapsed * 0.72 + index_f / 24.0).fract();
-            let angle = index_f * 2.399_963_1;
-            let spread = 0.75 + phase * 2.15;
-            let vertical = angle.sin() * spread * 0.68;
+        // 2) Fireballs: larger incandescent blobs orbit and rise around the core.
+        for index in 0_usize..12 {
+            let n = f32::from(u8::try_from(index).map_err(|error| error.to_string())?);
+            let phase = elapsed * 0.72 + n * std::f32::consts::TAU / 12.0;
             let center = [
-                right[0] * angle.cos() * spread + horizontal[0] * (phase * 0.45),
-                vertical,
-                right[2] * angle.cos() * spread + horizontal[2] * (phase * 0.45),
+                right[0] * phase.cos() * (1.35 + 0.2 * (phase * 1.7).sin()),
+                phase.sin() * 1.45 + 0.25,
+                right[2] * phase.cos() * (1.35 + 0.2 * (phase * 1.7).sin()),
             ];
-            let fade = (1.0 - phase).powf(1.35);
-            let warm = index % 3 != 0;
-            let tint = if warm {
-                [1.0, 0.42 + phase * 0.28, 0.12, 1.0]
-            } else {
-                [0.24, 0.66, 1.0, 1.0]
-            };
+            let pulse = 0.82 + 0.18 * (phase * 3.0).sin();
             particles.push(textured_particle(
-                center,
-                0.18 + fade * 0.3,
-                tint,
-                0.28 + fade * 0.72,
-                sprite_region(if index % 4 == 0 { 7 } else { 2 })?,
-                14 + u64::try_from(index).map_err(|error| error.to_string())?,
+                center, 0.42 * pulse, [1.0, 0.24 + 0.25 * pulse, 0.025, 1.0],
+                0.88, sprite_region(if index % 2 == 0 { 1 } else { 2 })?,
+                20 + u64::try_from(index).map_err(|error| error.to_string())?,
             )?);
         }
 
-        // Curved spark trails spiral around the center at staggered heights.
-        for index in 0_usize..18_usize {
-            let index_f = f32::from(
-                u8::try_from(index)
-                    .map_err(|error: std::num::TryFromIntError| error.to_string())?,
-            );
-            let phase = elapsed * 0.9 + index_f * 0.47;
-            let angle = phase + index_f * 0.22;
-            let radius = 1.45 + 0.38 * (phase * 0.8).sin();
+        // 3) Dense black smoke: thick billows rise, expand, and drift across the scene.
+        for index in 0_usize..18 {
+            let n = f32::from(u8::try_from(index).map_err(|error| error.to_string())?);
+            let phase = (elapsed * 0.24 + n / 18.0).fract();
+            let angle = n * 2.1 + elapsed * 0.12;
+            let radius = 0.45 + phase * 0.9;
             let center = [
-                right[0] * angle.cos() * radius + horizontal[0] * 0.25,
-                (phase * 1.4).sin() * 1.35,
-                right[2] * angle.cos() * radius + horizontal[2] * 0.25,
+                right[0] * angle.cos() * radius - horizontal[0] * 0.35,
+                -0.8 + phase * 3.0,
+                right[2] * angle.cos() * radius - horizontal[2] * 0.35,
             ];
-            let tint = if index % 2 == 0 {
-                [1.0, 0.58, 0.22, 1.0]
-            } else {
-                [0.34, 0.72, 1.0, 1.0]
-            };
+            let shade = 0.035 + 0.025 * (n * 1.7).sin().abs();
             particles.push(textured_particle(
-                center,
-                0.16 + 0.08 * (phase * 2.0).sin().abs(),
-                tint,
-                0.72,
-                sprite_region(if index % 3 == 0 { 5 } else { 2 })?,
-                38 + u64::try_from(index).map_err(|error| error.to_string())?,
+                center, 0.58 + phase * 0.55,
+                [shade, shade, shade * 1.25, 1.0],
+                0.88 * (1.0 - phase * 0.22), sprite_region(3)?,
+                32 + u64::try_from(index).map_err(|error| error.to_string())?,
             )?);
         }
 
-        // Rising smoke puffs drift sideways and dissolve as they climb.
-        for index in 0_usize..12_usize {
-            let index_f = f32::from(
-                u8::try_from(index)
-                    .map_err(|error: std::num::TryFromIntError| error.to_string())?,
-            );
-            let phase = (elapsed * 0.32 + index_f / 12.0).fract();
-            let angle = index_f * 2.1 + elapsed * 0.18;
+        // 4) Water: blue droplets arc outward and fall back toward the ground.
+        for index in 0_usize..18 {
+            let n = f32::from(u8::try_from(index).map_err(|error| error.to_string())?);
+            let phase = (elapsed * 0.58 + n / 18.0).fract();
+            let angle = n * 2.399_963_1;
+            let radius = 0.55 + phase * 2.2;
             let center = [
-                right[0] * angle.cos() * (0.72 + phase * 0.35) - horizontal[0] * 0.35,
-                -1.1 + phase * 3.2,
-                right[2] * angle.cos() * (0.72 + phase * 0.35) - horizontal[2] * 0.35,
+                right[0] * angle.cos() * radius,
+                0.25 + 2.0 * phase - 2.5 * phase * phase,
+                right[2] * angle.cos() * radius,
             ];
             particles.push(textured_particle(
-                center,
-                0.38 + phase * 0.5,
-                [0.42, 0.52, 0.68, 1.0],
-                (1.0 - phase) * 0.34,
-                sprite_region(4)?,
-                56 + u64::try_from(index).map_err(|error| error.to_string())?,
+                center, 0.17 + 0.04 * (1.0 - phase),
+                [0.12, 0.52 + 0.2 * (1.0 - phase), 1.0, 1.0],
+                0.82, sprite_region(4)?,
+                50 + u64::try_from(index).map_err(|error| error.to_string())?,
             )?);
         }
 
-        // Small petals and stars add a slower, readable layer between the bursts.
-        for index in 0_usize..12_usize {
-            let index_f = f32::from(
-                u8::try_from(index)
-                    .map_err(|error: std::num::TryFromIntError| error.to_string())?,
-            );
-            let angle = index_f * 2.399_963_1 - elapsed * 0.24;
-            let bob = (elapsed * 1.1 + index_f).sin();
-            let radius = 2.0 + 0.22 * bob;
+        // 5) Stone fragments: angular debris tumbles outward and drops.
+        for index in 0_usize..18 {
+            let n = f32::from(u8::try_from(index).map_err(|error| error.to_string())?);
+            let phase = (elapsed * 0.34 + n / 18.0).fract();
+            let angle = n * 2.399_963_1 + elapsed * 0.18;
+            let radius = 0.7 + phase * 2.0;
             let center = [
-                right[0] * angle.cos() * radius + horizontal[0] * 0.45,
-                bob * 1.8,
-                right[2] * angle.cos() * radius + horizontal[2] * 0.45,
+                right[0] * angle.cos() * radius,
+                1.25 - phase * 2.7 + 0.18 * (elapsed * 2.0 + n).sin(),
+                right[2] * angle.cos() * radius,
             ];
+            let shade = 0.34 + 0.18 * (n * 0.9).sin().abs();
             particles.push(textured_particle(
-                center,
-                0.22 + 0.06 * bob.abs(),
-                [0.82, 0.56, 1.0, 1.0],
-                0.58,
-                sprite_region(if index % 2 == 0 { 3 } else { 5 })?,
+                center, 0.2 + 0.13 * phase,
+                [shade, shade * 0.94, shade * 0.84, 1.0],
+                0.96, sprite_region(if index % 3 == 0 { 5 } else { 7 })?,
                 68 + u64::try_from(index).map_err(|error| error.to_string())?,
             )?);
         }
@@ -480,47 +439,57 @@ fn create_particle_sprite_atlas(graphics: &GraphicsContext) -> Result<GpuTexture
                 let v = (y as f32 + 0.5) / CELL as f32 * 2.0 - 1.0;
                 let radius = (u * u + v * v).sqrt();
                 let alpha = match sprite {
-                    0 => (1.0 - radius).clamp(0.0, 1.0).powf(2.2),
-                    1 => (1.0 - ((radius - 0.62).abs() / 0.22)).clamp(0.0, 1.0),
+                    // Narrow, pointed spark streak.
+                    0 => {
+                        let width = 0.13 + 0.16 * (1.0 - v.abs());
+                        ((width - u.abs()) / 0.12).clamp(0.0, 1.0)
+                            * (1.0 - v.abs()).clamp(0.0, 1.0)
+                    }
+                    // Soft fireball core.
+                    1 => (1.0 - radius).clamp(0.0, 1.0).powf(1.7),
+                    // Flame tongue: rounded base tapering to a pointed tip.
                     2 => {
-                        let cross = (1.0 - (u.abs() / 0.16)).max(1.0 - (v.abs() / 0.16));
-                        cross.clamp(0.0, 1.0) * (1.0 - radius * 0.45).clamp(0.0, 1.0)
+                        let width = (0.68 * (1.0 - (v + 0.25).max(0.0) * 0.7)).clamp(0.08, 0.68);
+                        ((width - u.abs()) / 0.13).clamp(0.0, 1.0)
+                            * (1.0 - (v - 0.12).abs() / 1.05).clamp(0.0, 1.0)
                     }
+                    // Overlapping billows for dense smoke.
                     3 => {
-                        let rotated_x = u * 0.78 + v * 0.62;
-                        let rotated_y = -u * 0.62 + v * 0.78;
-                        (1.0 - ((rotated_x / 0.42).powi(2) + (rotated_y / 0.82).powi(2)))
-                            .clamp(0.0, 1.0)
-                            .powf(0.65)
-                    }
-                    4 => {
                         let clouds = [
-                            (-0.32_f32, 0.08_f32, 0.46_f32),
-                            (0.12, -0.18, 0.55),
-                            (0.36, 0.22, 0.38),
+                            (-0.38_f32, 0.12_f32, 0.52_f32),
+                            (0.0, -0.16, 0.62),
+                            (0.38, 0.16, 0.5),
+                            (0.0, 0.42, 0.42),
                         ];
-                        clouds
-                            .iter()
-                            .map(|(cx, cy, spread)| {
-                                (1.0 - (((u - cx).powi(2) + (v - cy).powi(2)).sqrt() / spread))
-                                    .clamp(0.0, 1.0)
-                            })
-                            .fold(0.0_f32, f32::max)
-                            .powf(0.8)
+                        clouds.iter().map(|(cx, cy, spread)| {
+                            (1.0 - (((u - cx).powi(2) + (v - cy).powi(2)).sqrt() / spread))
+                                .clamp(0.0, 1.0)
+                        }).fold(0.0_f32, f32::max).powf(0.65)
                     }
+                    // Water droplet silhouette.
+                    4 => {
+                        let shifted = v + 0.22;
+                        let drop_radius = (u * u + shifted * shifted).sqrt();
+                        let tip = (u.abs() / 0.48 + (v - 0.48).max(0.0) / 0.62);
+                        (1.0 - drop_radius / 0.68).clamp(0.0, 1.0).min((1.0 - tip * 0.32).clamp(0.0, 1.0))
+                    }
+                    // Irregular rock fragment.
                     5 => {
                         let angle = v.atan2(u);
-                        let boundary = 0.62 + 0.28 * (angle * 5.0).cos();
-                        ((boundary - radius) / 0.09).clamp(0.0, 1.0)
+                        let boundary = 0.62 + 0.13 * (angle * 3.0).cos()
+                            + 0.09 * (angle * 5.0).sin();
+                        ((boundary - radius) / 0.11).clamp(0.0, 1.0)
                     }
+                    // Tiny glowing ember shard.
                     6 => {
-                        let width = (0.72 * (1.0 - (v + 0.2).max(0.0) * 0.72)).clamp(0.08, 0.72);
-                        ((width - u.abs()) / 0.12).clamp(0.0, 1.0)
-                            * ((1.0 - (v - 0.12).abs() / 1.05).clamp(0.0, 1.0))
+                        let boundary = 0.72 - v.abs() * 0.42;
+                        ((boundary - u.abs()) / 0.1).clamp(0.0, 1.0)
                     }
-                    _ => (1.0 - u.abs().max(v.abs()) / 0.68)
-                        .clamp(0.0, 1.0)
-                        .powf(0.7),
+                    // Angular stone chip.
+                    _ => {
+                        let boundary = 0.58 + 0.12 * (v.atan2(u) * 4.0).cos();
+                        ((boundary - radius) / 0.12).clamp(0.0, 1.0)
+                    }
                 };
                 let atlas_x = (sprite % COLUMNS) * CELL + x;
                 let atlas_y = (sprite / COLUMNS) * CELL + y;
