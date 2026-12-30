@@ -1573,13 +1573,11 @@ fn normal_matrix_from_affine_matrix(model: [[f32; 4]; 4]) -> [[f32; 4]; 3] {
 mod tests {
     #[test]
     fn material_uniform_uploads_emissive_color_independently() {
-        let data = MaterialData::new_with_emissive(
-            [0.0; 3], [0.0; 3], [0.0; 3], [3.0, 1.5, 0.25], 32.0,
-        );
+        let data =
+            MaterialData::new_with_emissive([0.0; 3], [0.0; 3], [0.0; 3], [3.0, 1.5, 0.25], 32.0);
         let uniform = MaterialUniform::from_data(&data);
         assert_eq!(uniform.emissive, [3.0, 1.5, 0.25, 0.0]);
     }
-
 
     use super::{
         CHECKER_TEXTURE_SIZE, Camera3d, InstanceRaw, MaterialData, MaterialUniform, Transform3d,
