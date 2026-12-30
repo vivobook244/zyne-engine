@@ -134,6 +134,7 @@ struct MaterialUniform {
     ambient: [f32; 4],
     diffuse: [f32; 4],
     specular: [f32; 4],
+    emissive: [f32; 4],
 }
 
 impl MaterialUniform {
@@ -167,6 +168,12 @@ impl MaterialUniform {
                 } else {
                     32.0
                 },
+            ],
+            emissive: [
+                valid(data.emissive()[0]),
+                valid(data.emissive()[1]),
+                valid(data.emissive()[2]),
+                0.0,
             ],
         }
     }
@@ -1564,6 +1571,16 @@ fn normal_matrix_from_affine_matrix(model: [[f32; 4]; 4]) -> [[f32; 4]; 3] {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn material_uniform_uploads_emissive_color_independently() {
+        let data = MaterialData::new_with_emissive(
+            [0.0; 3], [0.0; 3], [0.0; 3], [3.0, 1.5, 0.25], 32.0,
+        );
+        let uniform = MaterialUniform::from_data(&data);
+        assert_eq!(uniform.emissive, [3.0, 1.5, 0.25, 0.0]);
+    }
+
+
     use super::{
         CHECKER_TEXTURE_SIZE, Camera3d, InstanceRaw, Transform3d, Vertex, checker_texture_pixels,
         cube_vertices, multiply_column_major, rotation_y,
