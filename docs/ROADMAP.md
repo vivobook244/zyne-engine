@@ -385,3 +385,14 @@ Phase 9.4 began with a design-first checkpoint: GPU billboards, alpha-blended tr
 - GitHub Actions run [#1799](https://github.com/vivobook244/zyne-engine/actions/runs/51899077470) passed **3/3 jobs**: Ubuntu, Windows, and Mesa lavapipe GPU pixel regressions.
 - Mesa passed both new particle pixel checks: alpha blending into the scene target and opaque-depth occlusion. Existing GPU regressions also passed.
 - **Status remains IMPLEMENTED / CI GREEN, not ACCEPTED.** Await the user's five local validation gates and physical-GPU visual review before closing 9.4.1.
+
+
+## Phase 9.4 final acceptance — 2026-12-30
+
+**Phase 9.4 — GPU Particle Rendering: ACCEPTED.** The latest implementation at `d48c8ed2302e5c3c11c558bed4c79af4fbdc9509` passed GitHub Actions run [#1876](https://github.com/vivobook244/zyne-engine/actions/runs/52689270361), with Ubuntu, Windows, and Mesa lavapipe jobs all green (3/3). The user confirmed that the latest local validation gates and the rebuilt physical-GPU elemental showcase all ran successfully; no screenshot is required.
+
+The showcase exercises textured GPU billboards with five elemental groups: sparks, fire, smoke, water, and stones. Rendering acceptance covers textured sampling/UV regions, tint and opacity, alpha blending, stable depth-aware ordering, and opaque-depth occlusion. The original flat-color particle path remains intact.
+
+**Scope boundary:** the goal of Phase 9.4 is a working real-time GPU particle rendering capability, not photorealistic effects or a complete VFX authoring product. Complex simulation, advanced material realism, particle editors, and reusable VFX asset workflows are not prerequisites for this phase and require separate planning if pursued.
+
+**Phase 9.4 is CLOSED.**
