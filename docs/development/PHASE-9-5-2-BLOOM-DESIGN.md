@@ -1,0 +1,70 @@
+# Phase 9.5.2 — Optional Bloom Post-Process Design
+
+**Date:** 2026-12-30  
+**Branch:** `main`  
+**Status:** DESIGN RECORDED — implementation not started  
+**Prerequisite:** Phase 9.5.1 Emissive Material Contribution ACCEPTED at `23c5ed30a24bb77fd06d38be8479e973e3b9f4a2`.
+
+## Goal
+
+Add a small, optional bloom stage that spreads only high-intensity linear HDR scene values before the existing ACES presentation pass. This demonstrates emissive materials clearly while keeping the renderer practical for the established 2005–2013 capability target.
+
+Bloom is a post-process, not a material feature or a particle effect. It must not change the scene render path when disabled.
+
+## Current source facts
+
+- `presentation.rs` owns the `Rgba16Float` HDR scene target and the ACES/exposure presentation pipeline.
+- The HDR scene texture is render-attachment + texture-binding capable and is currently sampled by the presentation shader.
+- `GraphicsContext` owns the HDR target, presentation pipeline, and presentation bind group. The current surface resize/reconfiguration path recreates size-dependent HDR/depth resources and the presentation binding.
+- The production graphics context requests `Features::empty()` and `Limits::downlevel_defaults()`.
+- `HeadlessGraphicsContext` currently renders into an `Rgba8Unorm` offscreen target for readback; it does not reproduce the production HDR + ACES chain as a single public operation.
+- The current presentation bind-group texture is declared non-filterable. Do not silently assume linear-filter support for a new intermediate format.
+
+## Design decisions
+
+1. **Order:** scene geometry/particles -> bloom extraction/downsample -> blur -> HDR composite -> existing exposure/ACES presentation.
+2. **Separate optional stage:** bloom is disabled by default. Disabled rendering must use the original HDR scene view directly and preserve the existing presentation output path.
+3. **Bounded low-resolution processing:** begin at half resolution, rounded up for odd dimensions, with a small fixed separable blur kernel. No mip-chain framework or quality editor in this slice.
+4. **HDR preservation:** intermediate bloom and composite targets use `Rgba16Float` when adapter format capabilities permit the required render-attachment and texture-binding usages.
+5. **No hidden filtering dependency:** prefer explicit texel-load sampling and a fixed small kernel for extraction/downsample and blur. If implementation chooses a filtered sampler instead, it must query `TextureFormatFeatureFlags::FILTERABLE` and provide a tested fallback or a clear unsupported result.
+6. **Composite in linear HDR:** add a bounded bloom contribution to the original HDR scene before exposure and ACES. Never bloom the already tone-mapped display image.
+7. **Resource ownership:** size-dependent bloom textures/views and bind groups belong to `GraphicsContext`; rebuild them atomically with HDR resources on resize or surface restoration. Avoid stale bind groups referencing replaced views.
+8. **API restraint:** expose only a small settings value (enabled + finite bounded intensity/threshold if needed) and preserve existing render entry points/default behavior. No per-material bloom flags or scene serialization in this slice.
+9. **Headless testability:** provide a narrow test/render path that exercises the same bloom passes and pre-ACES composite on a headless GPU. Do not use RGBA8 scene input as evidence that HDR values above 1.0 survive.
+
+## Proposed pass structure
+
+- **Bright extraction + downsample:** read a 2x2 source footprint per output pixel, compute a luminance-based bright contribution above a documented threshold, and write to half-resolution HDR target. Handle odd source dimensions without out-of-bounds loads.
+- **Horizontal blur:** fixed small symmetric kernel into a second half-resolution HDR target.
+- **Vertical blur:** same kernel into the first target (ping-pong, no read/write aliasing).
+- **Composite:** sample/load the blurred half-resolution bloom and add scaled contribution to the full-resolution HDR scene into a distinct full-resolution HDR target. The scene target remains unchanged and can still be used directly when bloom is disabled.
+- **Presentation:** existing ACES/exposure pipeline receives either the original scene view (disabled) or composite view (enabled).
+
+## Acceptance tests
+
+1. **Bright spread:** an isolated HDR pixel/patch above threshold produces measurable nonzero energy in neighboring pixels after bloom.
+2. **Dark rejection:** a scene whose values remain below threshold produces no measurable bloom contribution.
+3. **HDR correctness:** extraction/composite preserve values above display range until ACES; no early clamp to [0, 1].
+4. **Disabled parity:** disabled mode follows the existing presentation bind path and pixel output matches the pre-bloom baseline within exact or documented format tolerance.
+5. **Strength monotonicity:** increasing bloom intensity increases the neighboring halo contribution without changing source scene pixels.
+6. **Odd-size safety:** dimensions such as 1x1, 3x5, and a normal showcase size do not issue invalid texel loads or zero-sized targets.
+7. **Resize/lifecycle:** resize and surface restoration recreate every bloom target/view/bind group; render after resize succeeds and no stale resource is used.
+8. **WGSL validation:** all new shaders parse and pass Naga validation.
+9. **CI:** Ubuntu and Windows workspace validation plus Mesa lavapipe GPU pixel regressions pass.
+10. **Local acceptance:** user runs the five required gates and confirms the bloom showcase/physical-GPU output works.
+
+## Non-goals
+
+Photorealistic glow, lens dirt, chromatic aberration, temporal bloom, auto exposure, HDR format redesign, user-facing bloom editor, multiple quality presets, GPU compute, and any beam/trail/projectile implementation.
+
+## Implementation sequence
+
+1. Implement and test the bloom shader/pipeline and pure settings validation.
+2. Integrate optional bloom resources and presentation source selection into windowed context.
+3. Add shared headless GPU pixel regressions for bright spread, dark rejection, HDR preservation, intensity, and disabled parity.
+4. Add resize/recreation regression coverage and a minimal physical-GPU showcase toggle only if an existing showcase can exercise it without broadening scope.
+5. Run CI on Ubuntu, Windows, and Mesa lavapipe; fix failures before asking for local five-gate validation.
+
+## Current checkpoint
+
+No bloom source code has been changed. The design is approved as the bounded implementation target for Phase 9.5.2 only.
