@@ -492,7 +492,7 @@ fn create_particle_sprite_atlas(graphics: &GraphicsContext) -> Result<GpuTexture
                     4 => {
                         let shifted = v + 0.22;
                         let drop_radius = (u * u + shifted * shifted).sqrt();
-                        let tip = (u.abs() / 0.48 + (v - 0.48).max(0.0) / 0.62);
+                        let tip = u.abs() / 0.48 + (v - 0.48).max(0.0) / 0.62;
                         (1.0 - drop_radius / 0.68)
                             .clamp(0.0, 1.0)
                             .min((1.0 - tip * 0.32).clamp(0.0, 1.0))
