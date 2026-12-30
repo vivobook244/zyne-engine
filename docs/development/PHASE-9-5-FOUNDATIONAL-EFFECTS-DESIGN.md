@@ -89,6 +89,6 @@ Search for `trail`, `beam`, `projectile`, `emissive`, `bloom`, and `LineList` di
 
 Photorealistic glow, volumetric effects, fluid simulation, destruction physics, general-purpose effect editor, visual scripting, GPU compute simulation, weapon/combat framework, and broad renderer redesign.
 
-## Current next action
+## Current status and next action
 
-Implement **9.5.1 only** after reviewing the material API compatibility plan and updating the phase checkpoint. Do not start bloom, trails, beams, or projectile integration in the same change.
+Phase 9.5.1 emissive material contribution is ACCEPTED/CLOSED at `23c5ed30a24bb77fd06d38be8479e973e3b9f4a2`; see the Phase Checkpoints acceptance entry. Next is **9.5.2 optional pre-ACES bloom**, governed by the dedicated [Phase 9.5.2 Bloom Design](PHASE-9-5-2-BLOOM-DESIGN.md). Keep each subsequent slice isolated; do not bundle bloom with beams, trails, or projectile integration.
