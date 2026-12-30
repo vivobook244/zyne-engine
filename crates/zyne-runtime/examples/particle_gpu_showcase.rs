@@ -94,9 +94,11 @@ impl ParticleShowcase {
             ];
             let hot = (1.0 - phase).clamp(0.0, 1.0);
             out.push(textured_particle(
-                p, 0.10 + hot * 0.09,
+                p,
+                0.10 + hot * 0.09,
                 [1.0, 0.18 + hot * 0.62, 0.025, 1.0],
-                hot, sprite_region(if i % 4 == 0 { 6 } else { 0 })?,
+                hot,
+                sprite_region(if i % 4 == 0 { 6 } else { 0 })?,
                 i as u64,
             )?);
         }
@@ -115,7 +117,9 @@ impl ParticleShowcase {
             let flicker = 0.78 + 0.22 * (time * 11.0 + n).sin();
             let size = (0.34 - phase * 0.16) * flicker;
             out.push(textured_particle(
-                p, size, [1.0, 0.12 + phase * 0.42, 0.015, 1.0],
+                p,
+                size,
+                [1.0, 0.12 + phase * 0.42, 0.015, 1.0],
                 0.88 * (1.0 - phase * 0.3),
                 sprite_region(if i % 3 == 0 { 1 } else { 2 })?,
                 100 + i as u64,
@@ -135,10 +139,12 @@ impl ParticleShowcase {
             ];
             let shade = 0.012 + 0.018 * (n * 1.37).sin().abs();
             out.push(textured_particle(
-                p, 0.48 + phase * 0.48,
+                p,
+                0.48 + phase * 0.48,
                 [shade, shade * 1.08, shade * 1.2, 1.0],
                 0.82 * (1.0 - phase * 0.48),
-                sprite_region(3)?, 200 + i as u64,
+                sprite_region(3)?,
+                200 + i as u64,
             )?);
         }
 
@@ -155,10 +161,12 @@ impl ParticleShowcase {
             ];
             let scale = if i % 4 == 0 { 0.16 } else { 0.095 };
             out.push(textured_particle(
-                p, scale,
+                p,
+                scale,
                 [0.08, 0.48 + 0.25 * (1.0 - phase), 1.0, 1.0],
                 0.92 * (1.0 - phase * 0.2),
-                sprite_region(4)?, 300 + i as u64,
+                sprite_region(4)?,
+                300 + i as u64,
             )?);
         }
 
@@ -176,8 +184,11 @@ impl ParticleShowcase {
             let size = 0.13 + 0.12 * ((n * 1.91).sin().abs());
             let shade = 0.24 + 0.22 * (n * 0.73).sin().abs();
             out.push(textured_particle(
-                p, size, [shade, shade * 0.91, shade * 0.78, 1.0],
-                1.0, sprite_region(if i % 2 == 0 { 5 } else { 7 })?,
+                p,
+                size,
+                [shade, shade * 0.91, shade * 0.78, 1.0],
+                1.0,
+                sprite_region(if i % 2 == 0 { 5 } else { 7 })?,
                 400 + i as u64,
             )?);
         }
@@ -249,11 +260,7 @@ impl ParticleShowcase {
             .as_mut()
             .ok_or_else(|| "showcase graphics context was not initialized".to_owned())?;
         graphics
-            .render_frame_with_textured_particles(
-                Some(&camera),
-                sprite_atlas,
-                &mut particles,
-            )
+            .render_frame_with_textured_particles(Some(&camera), sprite_atlas, &mut particles)
             .map_err(|error| error.to_string())?;
         Ok(())
     }
