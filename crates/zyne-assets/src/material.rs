@@ -314,7 +314,10 @@ mod tests {
             BlinnPhongMaterial::new_with_emissive(
                 [0.1; 3], [0.8; 3], [0.2; 3], [0.0, -0.1, 0.0], 32.0,
             ),
-            Err(MaterialError::NegativeColor { property: "emissive", component: 1 })
+            Err(MaterialError::NegativeColor {
+                property: "emissive",
+                component: 1
+            })
         );
     }
 
