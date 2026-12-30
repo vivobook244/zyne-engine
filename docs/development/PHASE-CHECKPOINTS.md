@@ -1232,3 +1232,14 @@ The user confirmed that all remaining physical-GPU showcase tests work correctly
 - Then create a design/acceptance record and split implementation into small validated slices. Do not bundle all effects into one large implementation.
 - Scope remains aligned with the engine's 2005–2013 capability target. No photorealism mandate, volumetric simulation, or general-purpose VFX editor.
 - **Next:** inspect the current main source and tests, then document the Phase 9.5 capability matrix and recommended implementation order before modifying source code.
+
+
+## Phase 9.5 source audit and design — 2026-12-30
+
+- Current source audit recorded in [Phase 9.5 Foundational Effects Design](PHASE-9-5-FOUNDATIONAL-EFFECTS-DESIGN.md).
+- Confirmed reusable foundation: linear HDR `Rgba16Float` target, ACES presentation, depth-tested forward rendering, and accepted flat/textured GPU particle pipelines.
+- Confirmed gaps in inspected graphics source: no emissive field in `MaterialData`/`MaterialUniform`, no bloom post-process chain, and no dedicated reusable trail/beam renderer. No projectile visual integration was surfaced by repository code search.
+- Device baseline remains `Features::empty()` with `Limits::downlevel_defaults()`; retain this unless a specific feature is capability-queried and explicitly negotiated.
+- Design order: 9.5.1 emissive material contribution; 9.5.2 optional pre-ACES bloom; 9.5.3 beam primitive; 9.5.4 trail primitive; 9.5.5 projectile visual composition using existing runtime/scene movement and effect renderers.
+- **Status: DESIGN RECORDED; implementation not started.** No source code changed during this audit.
+- **Next:** implement 9.5.1 only after finalizing constructor/API compatibility and test coverage. Keep each subsequent slice separate and validated.
