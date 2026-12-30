@@ -164,3 +164,12 @@ Implemented on `main`: separate textured-particle WGSL and GPU pipeline, one-tex
 Headless GPU pixel tests cover sampled texture output with tint/opacity and fully transparent texels. The tests are ignored in ordinary workspace runs and must be explicitly executed by the Mesa lavapipe GPU CI job.
 
 **Current status:** IN PROGRESS. CI and user-local five-gate validation are pending. Still required: verify/extend GPU pixel tests for atlas-region selection and opaque-depth occlusion, inspect edge sampling/clamp behavior, add a recognizable non-square sprite showcase, and obtain user physical-GPU visual confirmation. Do not mark accepted.
+
+
+## Phase 9.4 final reconciliation — 2026-12-30
+
+The earlier implementation checkpoints above are historical and are superseded by this final acceptance record.
+
+**Status: ACCEPTED / CLOSED.** Final implementation head: `d48c8ed2302e5c3c11c558bed4c79af4fbdc9509`. GitHub Actions run [#1876](https://github.com/vivobook244/zyne-engine/actions/runs/52689270361) passed Ubuntu, Windows, and Mesa lavapipe (3/3). The user confirmed all five local validation gates and successful execution of the rebuilt physical-GPU showcase. Screenshot submission was explicitly waived by the user.
+
+The accepted showcase exercises textured GPU particle rendering with sparks, fire, smoke, water, and stones. Phase 9.4's objective is renderer capability, not photorealism. Advanced simulation, VFX authoring/editor workflows, and reusable particle asset pipelines are outside this phase and must be separately scoped if needed.
