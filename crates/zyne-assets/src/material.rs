@@ -303,16 +303,24 @@ mod tests {
         assert_eq!(decoded, material);
     }
 
-
     #[test]
     fn creates_material_with_validated_emissive_color() {
         let material = BlinnPhongMaterial::new_with_emissive(
-            [0.1; 3], [0.8; 3], [0.2; 3], [2.5, 0.5, 0.0], 32.0,
-        ).unwrap();
+            [0.1; 3],
+            [0.8; 3],
+            [0.2; 3],
+            [2.5, 0.5, 0.0],
+            32.0,
+        )
+        .unwrap();
         assert_eq!(material.emissive(), [2.5, 0.5, 0.0]);
         assert_eq!(
             BlinnPhongMaterial::new_with_emissive(
-                [0.1; 3], [0.8; 3], [0.2; 3], [0.0, -0.1, 0.0], 32.0,
+                [0.1; 3],
+                [0.8; 3],
+                [0.2; 3],
+                [0.0, -0.1, 0.0],
+                32.0,
             ),
             Err(MaterialError::NegativeColor {
                 property: "emissive",
