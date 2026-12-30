@@ -44,6 +44,7 @@ impl ParticleShowcase {
             window: None,
             graphics: None,
             cube: None,
+            scene_texture: None,
             sprite_atlas: None,
             started_at: Instant::now(),
             orbit_yaw: 0.65,
