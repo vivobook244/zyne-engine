@@ -86,6 +86,11 @@ impl BlinnPhongMaterial {
     }
 
     /// Creates a validated Blinn–Phong material with an emissive linear-RGB color.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if any color component is non-finite or negative, or if
+    /// shininess is non-finite or not greater than zero.
     pub fn new_with_emissive(
         ambient: [f32; 3],
         diffuse: [f32; 3],
