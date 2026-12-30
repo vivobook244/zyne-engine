@@ -411,4 +411,6 @@ Work begins with a source-level capability audit of the existing renderer, mater
 
 The Phase 9.5 source audit and implementation order are recorded in [Phase 9.5 Foundational Effects Design](development/PHASE-9-5-FOUNDATIONAL-EFFECTS-DESIGN.md). The existing HDR target, ACES presentation, depth attachment, and GPU particle pipelines are reusable. Emissive material parameters, bloom, and dedicated trail/beam primitives are not present in the inspected renderer source. Projectile visuals should compose existing runtime movement and renderer primitives rather than introduce a physics or weapon subsystem.
 
-**Status:** design recorded; implementation not started. Next: implement 9.5.1 emissive material contribution as an isolated, backward-conscious slice.
+**Status:** 9.5.1 Emissive Material Contribution is **ACCEPTED / CLOSED** at `23c5ed30a24bb77fd06d38be8479e973e3b9f4a2`; CI [#1899](https://github.com/vivobook244/zyne-engine/actions/runs/52714392985) passed Ubuntu, Windows, and Mesa lavapipe (3/3). User-reported local validation passed all five required gates; workspace tests reported **630 passed, 0 failed, 11 ignored**.
+
+The next slice is **9.5.2 — Optional Pre-ACES Bloom**. Its source-informed design and measurable regression criteria are recorded in [Phase 9.5.2 Bloom Design](development/PHASE-9-5-2-BLOOM-DESIGN.md). Implementation has not started. Keep bloom disabled by default, preserve the current ACES presentation path when disabled, and validate resize/lifecycle behavior before acceptance.
