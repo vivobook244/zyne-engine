@@ -337,9 +337,34 @@ mod tests {
 
     #[test]
     fn ron_deserialization_defaults_missing_emissive_to_zero() {
-        let source = "BlinnPhongMaterial(ambient:[0.4,0.4,0.4],diffuse:[0.8,0.8,0.8],specular:[0.2,0.2,0.2],shininess:32.0,diffuse_texture:None)";
-        let material: BlinnPhongMaterial = ron::de::from_str(source).unwrap();
+        use serde::Serialize;
+
+        #[derive(Serialize)]
+        #[serde(rename = "BlinnPhongMaterial")]
+        struct LegacyMaterialDocument {
+            ambient: [f32; 3],
+            diffuse: [f32; 3],
+            specular: [f32; 3],
+            shininess: f32,
+            diffuse_texture: Option<ResourceId>,
+        }
+
+        let legacy = LegacyMaterialDocument {
+            ambient: [0.4; 3],
+            diffuse: [0.8; 3],
+            specular: [0.2; 3],
+            shininess: 32.0,
+            diffuse_texture: None,
+        };
+        let source = ron::ser::to_string(&legacy).unwrap();
+        let material: BlinnPhongMaterial = ron::de::from_str(&source).unwrap();
+
+        assert_eq!(material.ambient(), [0.4; 3]);
+        assert_eq!(material.diffuse(), [0.8; 3]);
+        assert_eq!(material.specular(), [0.2; 3]);
         assert_eq!(material.emissive(), [0.0; 3]);
+        assert_eq!(material.shininess(), 32.0);
+        assert_eq!(material.diffuse_texture(), None);
     }
 
     #[test]
