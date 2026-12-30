@@ -1207,3 +1207,17 @@ The user confirmed that all remaining physical-GPU showcase tests work correctly
 - Added ignored headless GPU pixel regressions for sampled red output with tint/opacity and fully transparent texels. They are intended for the Mesa lavapipe GPU CI job.
 - Commits: `fd6e2a5` (WGSL shader), `aec6cd9` (GPU pipeline), `2acd87b` (headless API), `f5ef2df` (windowed integration), `d08d8eb` (pixel regression tests).
 - **Status:** implementation slice is on `main`; CI for the current head `d08d8eb63d1bcbf761b609d86fa51890128107cc` is pending. No local validation or phase acceptance is claimed. Review CI output and fix all compile/format/lint/test issues before adding atlas-edge/depth-occlusion regressions and a visual showcase.
+
+
+## Phase 9.4 — GPU particle rendering acceptance — 2026-12-30
+
+**Phase 9.4 GPU Particle Rendering: ACCEPTED.** The user confirmed that the rebuilt elemental GPU particle showcase runs smoothly on local hardware and explicitly waived screenshot submission. Treat the local runtime/showcase review as accepted based on this direct confirmation; no screenshot is required.
+
+- Latest implementation head: `d48c8ed2302e5c3c11c558bed4c79af4fbdc9509` on `main`.
+- GitHub Actions run [#1876](https://github.com/vivobook244/zyne-engine/actions/runs/52689270361) passed **3/3 jobs**: Ubuntu workspace validation, Windows workspace validation, and Mesa lavapipe GPU pixel regressions.
+- CI passed formatting, strict Clippy, workspace tests/check, headless lifecycle smoke, and the existing GPU pixel regressions, including particle alpha blending and opaque-depth occlusion.
+- User confirmed the latest local pull, five validation gates, and showcase execution all completed successfully. No screenshot was requested or required.
+- The final showcase presents five separated elemental particle groups: sparks, fire, smoke, water, and stones. It exercises the textured billboard path and atlas-region rendering.
+- Scope decision reaffirmed: Phase 9.4 is about GPU particle rendering capability. Do not expand this phase into photorealistic VFX, complex particle physics, a VFX editor, or particle asset-authoring workflows.
+
+**Status: ACCEPTED.** This closes the current GPU particle rendering phase. More advanced simulation, material realism, authoring, or asset workflows must be separately scoped rather than treated as outstanding 9.4 acceptance work.
