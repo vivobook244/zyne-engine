@@ -32,6 +32,7 @@ struct Material {
     ambient: vec4<f32>,
     diffuse: vec4<f32>,
     specular: vec4<f32>,
+    emissive: vec4<f32>,
 };
 
 struct ShadowCamera {
@@ -354,5 +355,6 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
         }
     }
 
+    result += material.emissive.rgb;
     return vec4<f32>(result, sampled_color.a);
 }
