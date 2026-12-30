@@ -1241,5 +1241,19 @@ The user confirmed that all remaining physical-GPU showcase tests work correctly
 - Confirmed gaps in inspected graphics source: no emissive field in `MaterialData`/`MaterialUniform`, no bloom post-process chain, and no dedicated reusable trail/beam renderer. No projectile visual integration was surfaced by repository code search.
 - Device baseline remains `Features::empty()` with `Limits::downlevel_defaults()`; retain this unless a specific feature is capability-queried and explicitly negotiated.
 - Design order: 9.5.1 emissive material contribution; 9.5.2 optional pre-ACES bloom; 9.5.3 beam primitive; 9.5.4 trail primitive; 9.5.5 projectile visual composition using existing runtime/scene movement and effect renderers.
-- **Status: DESIGN RECORDED; implementation not started.** No source code changed during this audit.
-- **Next:** implement 9.5.1 only after finalizing constructor/API compatibility and test coverage. Keep each subsequent slice separate and validated.
+- **Status:** source audit/design recorded; 9.5.1 implementation has since been completed and accepted (see the 9.5.1 acceptance checkpoint below).
+- **Next:** 9.5.2 optional pre-ACES bloom; dedicated design/acceptance record required before renderer implementation.
+
+
+## Phase 9.5.1 — Emissive Material Contribution acceptance — 2026-12-30
+
+**Status: ACCEPTED / CLOSED.** Implementation is present on `main` at `23c5ed30a24bb77fd06d38be8479e973e3b9f4a2`. The slice adds validated linear-RGB emissive material data while preserving the existing material constructor/default behavior, propagates emissive values through runtime material resolution and GPU uniforms, and adds the emissive contribution in the basic 3D shader independently of scene lighting.
+
+- Backward compatibility: legacy material RON documents without the emissive field deserialize with zero emissive.
+- Regression coverage: valid/invalid emissive values, legacy RON compatibility, runtime propagation, uniform upload/layout, and WGSL validation.
+- GitHub Actions [#1899](https://github.com/vivobook244/zyne-engine/actions/runs/52714392985): SUCCESS, 3/3 jobs — Ubuntu workspace validation, Windows workspace validation, and Mesa lavapipe GPU pixel regressions.
+- User-local validation (reported after pulling this exact head): all five required gates passed — formatting, strict locked Clippy, locked workspace tests, locked workspace check, and `git diff --check`.
+- Workspace tests: **630 passed, 0 failed, 11 ignored**.
+- No bloom, beam, trail, projectile integration, or general-purpose VFX editor was included in this slice.
+
+**Next:** Phase 9.5.2 — optional minimal bloom as a separate pre-ACES post-process stage. Design and acceptance criteria are recorded in [Phase 9.5.2 Bloom Design](PHASE-9-5-2-BLOOM-DESIGN.md).
