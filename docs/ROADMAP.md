@@ -396,3 +396,12 @@ The showcase exercises textured GPU billboards with five elemental groups: spark
 **Scope boundary:** the goal of Phase 9.4 is a working real-time GPU particle rendering capability, not photorealistic effects or a complete VFX authoring product. Complex simulation, advanced material realism, particle editors, and reusable VFX asset workflows are not prerequisites for this phase and require separate planning if pursued.
 
 **Phase 9.4 is CLOSED.**
+
+
+## Phase 9.5 kickoff — Foundational Effects — 2026-12-30
+
+**Status: KICKED OFF — design and capability audit pending; no implementation scope has been approved yet.** Phase 9.4 GPU Particle Rendering is closed. Per the Phase 9.0 recommended sequence, Phase 9.5 evaluates foundational non-particle effects and emissive post-processing: trails, beams, projectile visuals, emissive materials, and bloom.
+
+Work begins with a source-level capability audit of the existing renderer, material system, scene/runtime contracts, and current particle interfaces. Then record a design decision and split the work into small independently testable slices. Do not assume all five items need new systems: reuse existing capabilities where appropriate, avoid duplicate abstractions, and define measurable acceptance criteria before implementation. Preserve the established 2005–2013 capability target; photorealism and a general-purpose VFX editor are not goals.
+
+**Next action:** inspect current source and tests for emissive/material support, post-processing/render-target lifecycle, line/beam or mesh primitives, projectile integration points, and particle trail support. Record gaps and dependencies in a Phase 9.5 design document before changing source code.
