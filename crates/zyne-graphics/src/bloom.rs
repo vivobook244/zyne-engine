@@ -24,7 +24,7 @@ impl BloomSettings {
     ///
     /// # Errors
     ///
-    /// Returns BloomSettingsError if either numeric value is non-finite or
+    /// Returns `BloomSettingsError` if either numeric value is non-finite or
     /// outside its documented range.
     pub fn new(enabled: bool, threshold: f32, intensity: f32) -> Result<Self, BloomSettingsError> {
         if !threshold.is_finite()
@@ -74,7 +74,7 @@ impl Default for BloomSettings {
     }
 }
 
-/// Validation failures for BloomSettings.
+/// Validation failures for `BloomSettings`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BloomSettingsError {
     /// Threshold is non-finite or outside the supported scene-linear range.
