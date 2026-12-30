@@ -64,6 +64,7 @@ pub struct BlinnPhongMaterial {
     ambient: [f32; 3],
     diffuse: [f32; 3],
     specular: [f32; 3],
+    emissive: [f32; 3],
     shininess: f32,
     diffuse_texture: Option<ResourceId>,
 }
@@ -81,15 +82,28 @@ impl BlinnPhongMaterial {
         specular: [f32; 3],
         shininess: f32,
     ) -> Result<Self, MaterialError> {
+        Self::new_with_emissive(ambient, diffuse, specular, [0.0; 3], shininess)
+    }
+
+    /// Creates a validated Blinn–Phong material with an emissive linear-RGB color.
+    pub fn new_with_emissive(
+        ambient: [f32; 3],
+        diffuse: [f32; 3],
+        specular: [f32; 3],
+        emissive: [f32; 3],
+        shininess: f32,
+    ) -> Result<Self, MaterialError> {
         validate_color("ambient", ambient)?;
         validate_color("diffuse", diffuse)?;
         validate_color("specular", specular)?;
+        validate_color("emissive", emissive)?;
         validate_shininess(shininess)?;
 
         Ok(Self {
             ambient,
             diffuse,
             specular,
+            emissive,
             shininess,
             diffuse_texture: None,
         })
@@ -111,6 +125,12 @@ impl BlinnPhongMaterial {
     #[must_use]
     pub const fn specular(&self) -> [f32; 3] {
         self.specular
+    }
+
+    /// Returns the emissive color in linear RGB.
+    #[must_use]
+    pub const fn emissive(&self) -> [f32; 3] {
+        self.emissive
     }
 
     /// Returns the specular highlight exponent.
@@ -137,6 +157,7 @@ impl Default for BlinnPhongMaterial {
             ambient: [0.4; 3],
             diffuse: [0.8; 3],
             specular: [0.2; 3],
+            emissive: [0.0; 3],
             shininess: 32.0,
             diffuse_texture: None,
         }
@@ -153,15 +174,18 @@ impl<'de> Deserialize<'de> for BlinnPhongMaterial {
             ambient: [f32; 3],
             diffuse: [f32; 3],
             specular: [f32; 3],
+            #[serde(default)]
+            emissive: [f32; 3],
             shininess: f32,
             diffuse_texture: Option<ResourceId>,
         }
 
         let document = MaterialDocument::deserialize(deserializer)?;
-        let mut material = Self::new(
+        let mut material = Self::new_with_emissive(
             document.ambient,
             document.diffuse,
             document.specular,
+            document.emissive,
             document.shininess,
         )
         .map_err(D::Error::custom)?;
@@ -210,6 +234,7 @@ mod tests {
         assert_eq!(material.ambient(), [0.4; 3]);
         assert_eq!(material.diffuse(), [0.8; 3]);
         assert_eq!(material.specular(), [0.2; 3]);
+        assert_eq!(material.emissive(), [0.0; 3]);
         assert_eq!(material.shininess(), 32.0);
         assert_eq!(material.diffuse_texture(), None);
     }
@@ -276,6 +301,28 @@ mod tests {
         let decoded: BlinnPhongMaterial = ron::de::from_str(&encoded).unwrap();
 
         assert_eq!(decoded, material);
+    }
+
+
+    #[test]
+    fn creates_material_with_validated_emissive_color() {
+        let material = BlinnPhongMaterial::new_with_emissive(
+            [0.1; 3], [0.8; 3], [0.2; 3], [2.5, 0.5, 0.0], 32.0,
+        ).unwrap();
+        assert_eq!(material.emissive(), [2.5, 0.5, 0.0]);
+        assert_eq!(
+            BlinnPhongMaterial::new_with_emissive(
+                [0.1; 3], [0.8; 3], [0.2; 3], [0.0, -0.1, 0.0], 32.0,
+            ),
+            Err(MaterialError::NegativeColor { property: "emissive", component: 1 })
+        );
+    }
+
+    #[test]
+    fn ron_deserialization_defaults_missing_emissive_to_zero() {
+        let source = "(ambient:[0.4,0.4,0.4],diffuse:[0.8,0.8,0.8],specular:[0.2,0.2,0.2],shininess:32.0,diffuse_texture:None)";
+        let material: BlinnPhongMaterial = ron::de::from_str(source).unwrap();
+        assert_eq!(material.emissive(), [0.0; 3]);
     }
 
     #[test]
