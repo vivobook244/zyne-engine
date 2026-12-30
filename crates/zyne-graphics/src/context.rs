@@ -11,12 +11,13 @@ use zyne_math::{Camera3d, Transform3d};
 use zyne_platform::PlatformWindow;
 
 use crate::{
-    FrameOutcome, GpuMaterial, GpuTexture, GraphicsError, LightingData, MaterialData,
+    BloomSettings, FrameOutcome, GpuMaterial, GpuTexture, GraphicsError, LightingData, MaterialData,
     mesh::{GpuMesh, MeshBounds, MeshData, MeshRenderBatch},
     particles::{
         ParticlePipeline, ParticleRenderInstance, TexturedParticlePipeline,
         TexturedParticleRenderInstance,
     },
+    bloom_pipeline::BloomPipeline,
     pipeline::CubePipeline,
     presentation::{HDR_FORMAT, HdrRenderTarget, PresentationPipeline, is_valid_exposure_ev},
     texture::TextureColorSpace,
@@ -68,8 +69,11 @@ pub struct GraphicsContext {
     particle_pipeline: ParticlePipeline,
     textured_particle_pipeline: TexturedParticlePipeline,
     hdr_target: HdrRenderTarget,
+    bloom_pipeline: BloomPipeline,
+    bloom_settings: BloomSettings,
     presentation_pipeline: PresentationPipeline,
     presentation_bind_group: wgpu::BindGroup,
+    bloom_presentation_bind_group: wgpu::BindGroup,
     #[allow(dead_code)]
     depth_texture: wgpu::Texture,
     depth_view: wgpu::TextureView,
@@ -133,9 +137,11 @@ impl GraphicsContext {
         let textured_particle_pipeline =
             TexturedParticlePipeline::new(&device, HDR_FORMAT, cube_pipeline.texture_layout());
         let hdr_target = HdrRenderTarget::new(&device, surface_config.width, surface_config.height);
+        let bloom_pipeline = BloomPipeline::new(&device, surface_config.width, surface_config.height);
+        let bloom_settings = BloomSettings::default();
         let presentation_pipeline = PresentationPipeline::new(&device, surface_config.format);
-        let presentation_bind_group =
-            presentation_pipeline.create_bind_group(&device, hdr_target.view());
+        let presentation_bind_group = presentation_pipeline.create_bind_group(&device, hdr_target.view());
+        let bloom_presentation_bind_group = presentation_pipeline.create_bind_group(&device, bloom_pipeline.composite_view());
         let (depth_texture, depth_view) =
             create_depth_texture(&device, surface_config.width, surface_config.height);
 
@@ -163,8 +169,11 @@ impl GraphicsContext {
             particle_pipeline,
             textured_particle_pipeline,
             hdr_target,
+            bloom_pipeline,
+            bloom_settings,
             presentation_pipeline,
             presentation_bind_group,
+            bloom_presentation_bind_group,
             depth_texture,
             depth_view,
             surface_suspended: false,
@@ -295,6 +304,17 @@ impl GraphicsContext {
     #[must_use]
     pub const fn exposure_ev(&self) -> f32 {
         self.presentation_pipeline.exposure_ev()
+    }
+
+    /// Configures the optional HDR bloom stage. Bloom is disabled by default.
+    pub fn set_bloom_settings(&mut self, settings: BloomSettings) {
+        self.bloom_settings = settings;
+    }
+
+    /// Returns the current HDR bloom configuration.
+    #[must_use]
+    pub const fn bloom_settings(&self) -> BloomSettings {
+        self.bloom_settings
     }
 
     /// Renders a frame using a caller-supplied camera.
@@ -563,6 +583,7 @@ impl GraphicsContext {
             )?;
         }
         {
+            self.bloom_pipeline.encode(&self.device, &self.queue, &mut encoder, self.hdr_target.view(), self.bloom_settings);
             let color_attachments = [Some(RenderPassColorAttachment {
                 view: &view,
                 depth_slice: None,
@@ -580,7 +601,8 @@ impl GraphicsContext {
                 occlusion_query_set: None,
             });
             presentation_pass.set_pipeline(self.presentation_pipeline.pipeline());
-            presentation_pass.set_bind_group(0, &self.presentation_bind_group, &[]);
+            let presentation_bind_group = if self.bloom_settings.enabled() { &self.bloom_presentation_bind_group } else { &self.presentation_bind_group };
+            presentation_pass.set_bind_group(0, presentation_bind_group, &[]);
             presentation_pass.draw(0..3, 0..1);
         }
 
@@ -696,9 +718,9 @@ impl GraphicsContext {
             self.surface_config.width,
             self.surface_config.height,
         );
-        self.presentation_bind_group = self
-            .presentation_pipeline
-            .create_bind_group(&self.device, self.hdr_target.view());
+        self.bloom_pipeline = BloomPipeline::new(&self.device, width, height);
+        self.presentation_bind_group = self.presentation_pipeline.create_bind_group(&self.device, self.hdr_target.view());
+        self.bloom_presentation_bind_group = self.presentation_pipeline.create_bind_group(&self.device, self.bloom_pipeline.composite_view());
         self.surface_suspended = false;
 
         tracing::info!(width, height, "graphics surface reconfigured");
