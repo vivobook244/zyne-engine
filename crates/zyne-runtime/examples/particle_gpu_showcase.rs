@@ -18,7 +18,7 @@ use zyne_graphics::{
     GpuTexture, GraphicsContext, ParticleSpriteRegion, TextureColorSpace,
     TexturedParticleRenderInstance,
 };
-use zyne_math::{Camera3d, Transform3d};
+use zyne_math::Camera3d;
 use zyne_platform::{
     ButtonState, InputEvent, MouseButton, PlatformEvent, PlatformWindow, ScrollDelta, WindowConfig,
     WindowControl, WindowEvent, WindowEventHandler, WindowRunner, WindowSize,
@@ -27,7 +27,7 @@ use zyne_platform::{
 struct ParticleShowcase {
     window: Option<PlatformWindow>,
     graphics: Option<GraphicsContext>,
-     sprite_atlas: Option<GpuTexture>,
+    sprite_atlas: Option<GpuTexture>,
     started_at: Instant,
     orbit_yaw: f32,
     orbit_pitch: f32,
@@ -41,7 +41,7 @@ impl ParticleShowcase {
         Self {
             window: None,
             graphics: None,
-             sprite_atlas: None,
+            sprite_atlas: None,
             started_at: Instant::now(),
             orbit_yaw: 0.65,
             orbit_pitch: 0.28,
@@ -270,12 +270,11 @@ impl WindowEventHandler for ParticleShowcase {
             "particle GPU showcase initialized"
         );
 
-
         let sprite_atlas = create_particle_sprite_atlas(&graphics)?;
 
         self.window = Some(window.clone());
         self.graphics = Some(graphics);
-         self.sprite_atlas = Some(sprite_atlas);
+        self.sprite_atlas = Some(sprite_atlas);
         window.request_redraw();
         Ok(())
     }
@@ -466,7 +465,6 @@ fn create_particle_sprite_atlas(graphics: &GraphicsContext) -> Result<GpuTexture
         )
         .map_err(|error| error.to_string())
 }
-
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     zyne_runtime::diagnostics::init_logging()?;
