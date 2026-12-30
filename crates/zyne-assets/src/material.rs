@@ -175,6 +175,7 @@ impl<'de> Deserialize<'de> for BlinnPhongMaterial {
         D: Deserializer<'de>,
     {
         #[derive(Deserialize)]
+        #[serde(rename = "BlinnPhongMaterial")]
         struct MaterialDocument {
             ambient: [f32; 3],
             diffuse: [f32; 3],
@@ -336,7 +337,7 @@ mod tests {
 
     #[test]
     fn ron_deserialization_defaults_missing_emissive_to_zero() {
-        let source = "(ambient:[0.4,0.4,0.4],diffuse:[0.8,0.8,0.8],specular:[0.2,0.2,0.2],shininess:32.0,diffuse_texture:None)";
+        let source = "BlinnPhongMaterial(ambient:[0.4,0.4,0.4],diffuse:[0.8,0.8,0.8],specular:[0.2,0.2,0.2],shininess:32.0,diffuse_texture:None)";
         let material: BlinnPhongMaterial = ron::de::from_str(source).unwrap();
         assert_eq!(material.emissive(), [0.0; 3]);
     }
