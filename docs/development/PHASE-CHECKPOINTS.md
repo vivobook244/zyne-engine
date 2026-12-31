@@ -1257,3 +1257,15 @@ The user confirmed that all remaining physical-GPU showcase tests work correctly
 - No bloom, beam, trail, projectile integration, or general-purpose VFX editor was included in this slice.
 
 **Next:** Phase 9.5.2 — optional minimal bloom as a separate pre-ACES post-process stage. Design and acceptance criteria are recorded in [Phase 9.5.2 Bloom Design](PHASE-9-5-2-BLOOM-DESIGN.md).
+
+
+## Phase 9.5.2 — Optional Pre-ACES Bloom implementation checkpoint — 2026-12-31
+
+**Status: IMPLEMENTATION IN PROGRESS; NOT ACCEPTED.** Bloom is integrated into GraphicsContext as an optional pre-ACES stage and remains disabled by default. The existing presentation path is retained when disabled.
+
+- Shader WGSL validation and the three GPU passes (bright extraction/downsample, separable blur, linear-HDR composite) are implemented.
+- GPU HDR pixel regression is wired into Mesa lavapipe CI and passed in CI #1927: bright spread, dark rejection, values above 1.0 preserved before ACES, and intensity monotonicity.
+- Current expansion adds GPU execution at **1x1, 3x5, 17x9, and 64x48** plus a direct unit regression that disabled Bloom selects the original HDR presentation binding.
+- GraphicsContext resize recreates HDR, depth, bloom targets, and both presentation bind groups on size changes/recovery. The expanded GPU checks validate fresh target construction at different extents; they are not a substitute for a full windowed resize interaction test.
+- **Visual local test timing:** after the expanded CI is green, user pulls the resulting main head, runs the five local gates, then launches the Bloom showcase on physical GPU. That is the first point at which visual local review is requested; no need to wait for later Phase 9.5 slices.
+- **Next:** finish CI checks for odd/small extents and disabled-path parity; then request local validation and physical-GPU visual review. Keep this phase open until user confirms both.
