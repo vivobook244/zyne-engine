@@ -1801,7 +1801,8 @@ mod tests {
         let result = build_surface_configuration(&capabilities, 1280, 720);
 
         assert_eq!(result, Err(GraphicsError::NoAlphaModes));
-    } 
+    }
+
     #[test]
     fn disabled_bloom_selects_the_original_hdr_presentation_binding() {
         let scene = "original HDR presentation";
@@ -1815,5 +1816,4 @@ mod tests {
             &bloom
         );
     }
-
 }
