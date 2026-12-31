@@ -102,8 +102,8 @@ fn main() -> ZyneResult<()> {
     zyne_runtime::diagnostics::init_logging()?;
     let bloom_settings = BloomSettings::new(true, 1.0, 0.65)
         .map_err(|error| ZyneError::Subsystem(error.to_string()))?;
-    let application = Application::new(ApplicationConfig::default())?
-        .with_bloom_settings(bloom_settings);
+    let application =
+        Application::new(ApplicationConfig::default())?.with_bloom_settings(bloom_settings);
     application.run_scene_with_textures(build_engine()?)
 }
 
