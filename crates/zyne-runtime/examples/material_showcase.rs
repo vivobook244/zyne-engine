@@ -5,7 +5,7 @@ use zyne_assets::{
 use zyne_core::ResourceId;
 use zyne_graphics::{MeshData, MeshVertex};
 use zyne_runtime::{
-    Application, ApplicationConfig, Camera3d, Engine, EngineContext, InputState,
+    Application, ApplicationConfig, BloomSettings, Camera3d, Engine, EngineContext, InputState,
     OrbitCameraController, Scene, SceneEngine, SceneMaterialEngine, SceneTextureEngine,
     Transform3d, ZyneError, ZyneResult,
 };
@@ -100,7 +100,10 @@ impl SceneTextureEngine for MaterialShowcaseEngine {
 
 fn main() -> ZyneResult<()> {
     zyne_runtime::diagnostics::init_logging()?;
-    let application = Application::new(ApplicationConfig::default())?;
+    let bloom_settings = BloomSettings::new(true, 1.0, 0.65)
+        .map_err(|error| ZyneError::Subsystem(error.to_string()))?;
+    let application = Application::new(ApplicationConfig::default())?
+        .with_bloom_settings(bloom_settings);
     application.run_scene_with_textures(build_engine()?)
 }
 
