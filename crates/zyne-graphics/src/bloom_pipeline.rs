@@ -238,14 +238,17 @@ impl BloomPipeline {
                 })
             };
         let extract_bind = bind(scene, &self.blur_target.view, &self.extract_params);
+        // The blur shader only reads binding 0, but binding 1 is still part of
+        // the bind group. Keep it away from the active render attachment to
+        // avoid declaring simultaneous sampled/render usage of the same target.
         let horizontal_bind = bind(
             &self.extract_target.view,
-            &self.blur_target.view,
+            &self.extract_target.view,
             &self.horizontal_params,
         );
         let vertical_bind = bind(
             &self.blur_target.view,
-            &self.extract_target.view,
+            &self.blur_target.view,
             &self.vertical_params,
         );
         let composite_bind = bind(scene, &self.extract_target.view, &self.composite_params);
@@ -330,7 +333,6 @@ impl BloomPipeline {
         pass.draw(0..3, 0..1);
     }
 }
-
 
 #[cfg(test)]
 mod gpu_pixel_tests {
@@ -421,8 +423,7 @@ mod gpu_pixel_tests {
             );
             let scene_view = scene.create_view(&TextureViewDescriptor::default());
             let bloom = BloomPipeline::new(&device, WIDTH, HEIGHT);
-            let settings =
-                BloomSettings::new(true, 1.0, intensity).expect("valid bloom settings");
+            let settings = BloomSettings::new(true, 1.0, intensity).expect("valid bloom settings");
             let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("ZYNE Bloom Pixel Test Encoder"),
             });
@@ -449,7 +450,11 @@ mod gpu_pixel_tests {
                         rows_per_image: Some(HEIGHT),
                     },
                 },
-                wgpu::Extent3d { width: WIDTH, height: HEIGHT, depth_or_array_layers: 1 },
+                wgpu::Extent3d {
+                    width: WIDTH,
+                    height: HEIGHT,
+                    depth_or_array_layers: 1,
+                },
             );
             queue.submit([encoder.finish()]);
             let slice = readback.slice(..);
@@ -496,8 +501,14 @@ mod gpu_pixel_tests {
             "HDR center should retain scene value and add bloom: {}",
             at(8, 8)
         );
-        assert!(at(10, 8) > 0.01, "bloom should spread to neighboring pixels");
-        assert!(at(15, 15) < 0.001, "distant dark pixels should reject bloom");
+        assert!(
+            at(10, 8) > 0.01,
+            "bloom should spread to neighboring pixels"
+        );
+        assert!(
+            at(15, 15) < 0.001,
+            "distant dark pixels should reject bloom"
+        );
 
         let dark = vec![[0.1, 0.1, 0.1, 1.0]; (WIDTH * HEIGHT) as usize];
         let dark_output = run_bloom(&dark, 1.0);
