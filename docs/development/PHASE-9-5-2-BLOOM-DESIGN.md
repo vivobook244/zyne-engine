@@ -1,8 +1,8 @@
 # Phase 9.5.2 — Optional Bloom Post-Process Design
 
-**Date:** 2026-12-30  
+**Date:** 2026-12-30 (implementation checkpoint updated 2026-12-31)  
 **Branch:** `main`  
-**Status:** DESIGN RECORDED — implementation not started  
+**Status:** IMPLEMENTATION IN PROGRESS — CI regression expansion  
 **Prerequisite:** Phase 9.5.1 Emissive Material Contribution ACCEPTED at `23c5ed30a24bb77fd06d38be8479e973e3b9f4a2`.
 
 ## Goal
@@ -67,4 +67,4 @@ Photorealistic glow, lens dirt, chromatic aberration, temporal bloom, auto expos
 
 ## Current checkpoint
 
-No bloom source code has been changed. The design is approved as the bounded implementation target for Phase 9.5.2 only.
+Bloom settings, WGSL extraction/blur/composite passes, GPU pipeline integration, and a headless HDR pixel regression are implemented. CI #1927 passed Ubuntu, Windows, and Mesa lavapipe. The HDR pixel regression covers bright spread, dark rejection, HDR preservation, and intensity monotonicity. The current work adds odd/small extent GPU coverage (1x1, 3x5, 17x9, 64x48) and a unit regression proving disabled Bloom selects the original HDR presentation binding. Resize resource recreation is implemented in GraphicsContext::resize; automated GPU validation of repeated size changes and local physical-GPU visual acceptance remain pending. Do not mark 9.5.2 accepted until the expanded CI, user-local five gates, and visual showcase review pass.
