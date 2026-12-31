@@ -25,7 +25,7 @@ impl Engine for BloomShowcaseEngine {
     fn on_start(&mut self, _context: &EngineContext) -> ZyneResult<()> {
         tracing::info!("ZYNE Bloom visual acceptance showcase started");
         tracing::info!("Mouse: right-drag to orbit; scroll to zoom");
-    tracing::info!("Visual checks: dark control, moderate blue emission, high amber HDR emission");
+        tracing::info!("Visual checks: dark control, moderate blue emission, high amber HDR emission");
         tracing::info!("Exposure: Arrow Up/Down adjusts by 0.5 EV; Digit0 resets");
         Ok(())
     }
@@ -145,7 +145,7 @@ fn build_assets() -> ZyneResult<ShowcaseAssets> {
     let mut registry = AssetRegistry::new();
     let mut mesh_cache = AssetCache::<MeshData>::new(ResourceKind::Mesh);
     let mut material_cache = AssetCache::<BlinnPhongMaterial>::new_material();
-    let mut texture_cache = AssetCache::<TextureData>::new(ResourceKind::Texture);
+    let texture_cache = AssetCache::<TextureData>::new(ResourceKind::Texture);
 
     let mesh_id = ResourceId::new();
     register_asset(
@@ -168,9 +168,9 @@ fn build_assets() -> ZyneResult<ShowcaseAssets> {
         "Dark Non-Emissive Control",
         "materials/dark_control.ron",
         BlinnPhongMaterial::new(
-            [0.18, 0.035, 0.025],
-            [0.82, 0.16, 0.10],
-            [0.06, 0.06, 0.06],
+            [0.01; 3],
+            [0.025; 3],
+            [0.01; 3],
             8.0,
         )
         .map_err(subsystem_error)?,
