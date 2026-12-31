@@ -553,3 +553,4 @@ mod gpu_pixel_tests {
         }
     }
 }
+
