@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-30 (implementation checkpoint updated 2026-12-31)  
 **Branch:** `main`  
-**Status:** IMPLEMENTATION COMPLETE — dedicated Bloom showcase added; awaiting CI and physical-GPU visual acceptance  
+**Status:** IMPLEMENTATION COMPLETE — environment-style Bloom showcase revised; awaiting CI and physical-GPU visual acceptance  
 **Prerequisite:** Phase 9.5.1 Emissive Material Contribution ACCEPTED at `23c5ed30a24bb77fd06d38be8479e973e3b9f4a2`.
 
 ## Goal
@@ -75,11 +75,12 @@ Bloom settings, WGSL extraction/blur/composite passes, GPU pipeline integration,
 
 Example: `cargo run -p zyne-runtime --example bloom_showcase`
 
-The Bloom-specific scene is intentionally separate from the general material showcase. It presents:
-- A dark, non-emissive control object for checking dark-region rejection.
-- A moderate blue emissive object for checking threshold behavior and restrained halo spread.
-- A high-intensity amber emissive object with linear HDR values above 1.0 for checking HDR preservation and visible bloom contribution.
-- A dark matte ground and controlled directional lighting to make unwanted scene-wide haze easier to spot.
+The Bloom-specific scene is intentionally separate from the general material showcase. It is an environment-style mini scene rather than a row of primitive test boxes:
+- A faceted blue emissive energy crystal on a stone pedestal, for moderate colored halo spread.
+- An amber emissive flame above a wooden torch, with linear HDR emission above 1.0, for a stronger warm halo.
+- Non-emissive stone and wood crates, debris, floor, columns, and ruined-crypt framing as ordinary-material controls.
+- Warm key and cool fill directional lighting keep the environment readable without using Bloom as scene illumination.
+- The scene uses procedural sphere, octahedron, cylinder, and cube meshes; the general `material_showcase` remains untouched.
 
 Controls:
 - Right mouse drag: orbit camera.
