@@ -5,7 +5,7 @@ use std::{
 };
 
 use zyne_core::{Engine, EngineContext, ZyneError, ZyneResult};
-use zyne_graphics::GraphicsContext;
+use zyne_graphics::{BloomSettings, GraphicsContext};
 use zyne_math::Camera3d;
 use zyne_physics::PhysicsWorld;
 use zyne_platform::{
@@ -31,6 +31,7 @@ type SceneAnimationUpdateHook<E> = Box<dyn FnMut(&mut E, f32) -> ZyneResult<()>>
 #[derive(Debug, Clone)]
 pub struct Application {
     config: ApplicationConfig,
+    bloom_settings: BloomSettings,
 }
 
 impl Application {
@@ -42,7 +43,21 @@ impl Application {
     /// resources.
     pub fn new(config: ApplicationConfig) -> ZyneResult<Self> {
         config.validate()?;
-        Ok(Self { config })
+        Ok(Self {
+            config,
+            bloom_settings: BloomSettings::default(),
+        })
+    }
+
+    /// Overrides the optional HDR bloom settings for this application.
+    ///
+    /// Bloom remains disabled unless explicitly enabled. This setting is
+    /// applied when the native graphics context is created and does not alter
+    /// the renderer-wide defaults used by other applications.
+    #[must_use]
+    pub fn with_bloom_settings(mut self, settings: BloomSettings) -> Self {
+        self.bloom_settings = settings;
+        self
     }
 
     /// Runs the native desktop event loop and manages the engine lifecycle.
@@ -531,6 +546,7 @@ impl Application {
             fixed_delta,
             frame_interval,
             max_frame_delta: f64::from(self.config.engine().max_frame_delta_seconds),
+            bloom_settings: self.bloom_settings,
         }));
 
         let runner = ApplicationRunner {
@@ -587,6 +603,7 @@ struct RuntimeState<E> {
     fixed_delta: f64,
     frame_interval: Duration,
     max_frame_delta: f64,
+    bloom_settings: BloomSettings,
 }
 
 struct ApplicationRunner<E> {
@@ -595,8 +612,9 @@ struct ApplicationRunner<E> {
 
 impl<E: Engine> WindowEventHandler for ApplicationRunner<E> {
     fn on_window_created(&mut self, window: &PlatformWindow) -> Result<(), String> {
-        let graphics = GraphicsContext::new(window).map_err(|error| error.to_string())?;
+        let mut graphics = GraphicsContext::new(window).map_err(|error| error.to_string())?;
         let mut state = self.state.borrow_mut();
+        graphics.set_bloom_settings(state.bloom_settings);
         state.graphics = Some(graphics);
         let startup_result = {
             let RuntimeState {
