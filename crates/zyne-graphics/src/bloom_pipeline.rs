@@ -376,7 +376,12 @@ mod gpu_pixel_tests {
     }
 
     #[allow(clippy::too_many_lines)]
-    fn run_bloom(scene_pixels: &[[f32; 4]], intensity: f32) -> Vec<[f32; 4]> {
+    fn run_bloom(
+        width: u32,
+        height: u32,
+        scene_pixels: &[[f32; 4]],
+        intensity: f32,
+    ) -> Vec<[f32; 4]> {
         pollster::block_on(async {
             let instance = Instance::default();
             let adapter = instance
@@ -399,8 +404,8 @@ mod gpu_pixel_tests {
             let scene = device.create_texture(&TextureDescriptor {
                 label: Some("ZYNE Bloom Test HDR Scene"),
                 size: wgpu::Extent3d {
-                    width: WIDTH,
-                    height: HEIGHT,
+                    width,
+                    height,
                     depth_or_array_layers: 1,
                 },
                 mip_level_count: 1,
@@ -420,17 +425,17 @@ mod gpu_pixel_tests {
                 bytemuck::cast_slice(scene_pixels),
                 wgpu::TexelCopyBufferLayout {
                     offset: 0,
-                    bytes_per_row: Some(WIDTH * 16),
-                    rows_per_image: Some(HEIGHT),
+                    bytes_per_row: Some(width * 16),
+                    rows_per_image: Some(height),
                 },
                 wgpu::Extent3d {
-                    width: WIDTH,
-                    height: HEIGHT,
+                    width,
+                    height,
                     depth_or_array_layers: 1,
                 },
             );
             let scene_view = scene.create_view(&TextureViewDescriptor::default());
-            let bloom = BloomPipeline::new(&device, WIDTH, HEIGHT);
+            let bloom = BloomPipeline::new(&device, width, height);
             let settings = BloomSettings::new(true, 1.0, intensity).expect("valid bloom settings");
             let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("ZYNE Bloom Pixel Test Encoder"),
@@ -439,7 +444,7 @@ mod gpu_pixel_tests {
             let padded_row = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
             let readback = device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("ZYNE Bloom HDR Readback"),
-                size: u64::from(padded_row) * u64::from(HEIGHT),
+                size: u64::from(padded_row) * u64::from(height),
                 usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
                 mapped_at_creation: false,
             });
@@ -455,12 +460,12 @@ mod gpu_pixel_tests {
                     layout: wgpu::TexelCopyBufferLayout {
                         offset: 0,
                         bytes_per_row: Some(padded_row),
-                        rows_per_image: Some(HEIGHT),
+                        rows_per_image: Some(height),
                     },
                 },
                 wgpu::Extent3d {
-                    width: WIDTH,
-                    height: HEIGHT,
+                    width,
+                    height,
                     depth_or_array_layers: 1,
                 },
             );
@@ -478,9 +483,9 @@ mod gpu_pixel_tests {
                 .expect("readback callback should run")
                 .expect("HDR readback should map");
             let mapped = slice.get_mapped_range();
-            let mut output = Vec::with_capacity((WIDTH * HEIGHT) as usize);
-            for y in 0..HEIGHT as usize {
-                for x in 0..WIDTH as usize {
+            let mut output = Vec::with_capacity((width * height) as usize);
+            for y in 0..height as usize {
+                for x in 0..width as usize {
                     let offset = y * padded_row as usize + x * 8;
                     let channels = [
                         u16::from_le_bytes([mapped[offset], mapped[offset + 1]]),
@@ -502,7 +507,7 @@ mod gpu_pixel_tests {
     fn bloom_spreads_bright_pixels_rejects_dark_pixels_and_preserves_hdr() {
         let mut pixels = vec![[0.0, 0.0, 0.0, 1.0]; (WIDTH * HEIGHT) as usize];
         pixels[(8 * WIDTH + 8) as usize] = [8.0, 6.0, 4.0, 1.0];
-        let output = run_bloom(&pixels, 1.0);
+        let output = run_bloom(WIDTH, HEIGHT, &pixels, 1.0);
         let at = |x: u32, y: u32| output[(y * WIDTH + x) as usize][0];
         assert!(
             at(8, 8) > 8.0,
@@ -519,17 +524,31 @@ mod gpu_pixel_tests {
         );
 
         let dark = vec![[0.1, 0.1, 0.1, 1.0]; (WIDTH * HEIGHT) as usize];
-        let dark_output = run_bloom(&dark, 1.0);
+        let dark_output = run_bloom(WIDTH, HEIGHT, &dark, 1.0);
         assert!(
             dark_output.iter().all(|pixel| pixel[0] < 0.101),
             "sub-threshold scene must not produce bloom"
         );
 
-        let low = run_bloom(&pixels, 0.25);
-        let high = run_bloom(&pixels, 1.5);
+        let low = run_bloom(WIDTH, HEIGHT, &pixels, 0.25);
+        let high = run_bloom(WIDTH, HEIGHT, &pixels, 1.5);
         assert!(
             high[(8 * WIDTH + 8) as usize][0] > low[(8 * WIDTH + 8) as usize][0],
             "higher intensity should produce a stronger contribution"
         );
     }
+    #[test]
+    #[ignore = "requires a headless GPU adapter; run explicitly on Mesa lavapipe"]
+    fn bloom_pipeline_handles_small_odd_and_resized_extents() {
+        for (width, height) in [(1, 1), (3, 5), (17, 9), (64, 48)] {
+            let pixels = vec![[2.0, 1.5, 1.0, 1.0]; (width * height) as usize];
+            let output = run_bloom(width, height, &pixels, 0.65);
+            assert_eq!(output.len(), (width * height) as usize);
+            assert!(
+                output.iter().flatten().all(|channel| channel.is_finite()),
+                "bloom output must remain finite at {width}x{height}"
+            );
+        }
+    }
+
 }
