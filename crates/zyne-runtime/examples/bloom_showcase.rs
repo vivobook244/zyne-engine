@@ -225,7 +225,7 @@ fn cube_mesh() -> ZyneResult<MeshData> {
         for (position, uv) in positions.into_iter().zip([[0.0,1.0],[1.0,1.0],[1.0,0.0],[0.0,0.0]]) {
             vertices.push(MeshVertex::new(position, [1.0; 3], uv, normal));
         }
-        indices.extend_from_slice(&[base,base+1,base+2,base,base+2,base+3]);
+        indices.extend_from_slice(&[base,base+2,base+1,base,base+3,base+2]);
     }
     MeshData::new(vertices, indices).map_err(subsystem_error)
 }
@@ -247,7 +247,7 @@ fn sphere_mesh(longitudes: u32, latitudes: u32) -> ZyneResult<MeshData> {
         for x in 0..longitudes {
             let a = y * (longitudes + 1) + x;
             let b = a + longitudes + 1;
-            indices.extend_from_slice(&[a, b, a+1, a+1, b, b+1]);
+            indices.extend_from_slice(&[a, a+1, b, a+1, b+1, b]);
         }
     }
     MeshData::new(vertices, indices).map_err(subsystem_error)
