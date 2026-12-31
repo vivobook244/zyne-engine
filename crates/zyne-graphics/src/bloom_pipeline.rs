@@ -31,7 +31,9 @@ impl BloomTarget {
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format: HDR_FORMAT,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                | wgpu::TextureUsages::TEXTURE_BINDING
+                | if label == "ZYNE Bloom Composite Target" { wgpu::TextureUsages::COPY_SRC } else { wgpu::TextureUsages::empty() },
             view_formats: &[],
         });
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
@@ -322,5 +324,140 @@ impl BloomPipeline {
         pass.set_pipeline(&self.composite);
         pass.set_bind_group(0, &composite_bind, &[]);
         pass.draw(0..3, 0..1);
+    }
+}
+
+
+#[cfg(test)]
+mod gpu_pixel_tests {
+    use super::BloomPipeline;
+    use crate::BloomSettings;
+    use std::sync::mpsc;
+    use wgpu::{
+        DeviceDescriptor, Instance, MapMode, PollType, RequestAdapterOptions, TextureDescriptor,
+        TextureDimension, TextureFormat, TextureUsages, TextureViewDescriptor,
+    };
+
+    const WIDTH: u32 = 16;
+    const HEIGHT: u32 = 16;
+
+    fn half_to_f32(value: u16) -> f32 {
+        let sign = u32::from(value & 0x8000) << 16;
+        let exponent = (value >> 10) & 0x1f;
+        let fraction = u32::from(value & 0x03ff);
+        let bits = match exponent {
+            0 if fraction == 0 => sign,
+            0 => {
+                let mut mantissa = fraction;
+                let mut shift = 0_u32;
+                while mantissa & 0x0400 == 0 {
+                    mantissa <<= 1;
+                    shift += 1;
+                }
+                sign | ((127 - 15 - shift) << 23) | ((mantissa & 0x03ff) << 13)
+            }
+            0x1f => sign | 0x7f80_0000 | (fraction << 13),
+            _ => sign | ((u32::from(exponent) + 112) << 23) | (fraction << 13),
+        };
+        f32::from_bits(bits)
+    }
+
+    fn run_bloom(scene_pixels: &[[f32; 4]], intensity: f32) -> Vec<[f32; 4]> {
+        pollster::block_on(async {
+            let instance = Instance::default();
+            let adapter = instance
+                .request_adapter(&RequestAdapterOptions {
+                    power_preference: wgpu::PowerPreference::LowPower,
+                    compatible_surface: None,
+                    force_fallback_adapter: false,
+                })
+                .await
+                .expect("Mesa or another headless GPU adapter is required");
+            let (device, queue) = adapter
+                .request_device(&DeviceDescriptor {
+                    label: Some("ZYNE Bloom Pixel Test Device"),
+                    required_features: wgpu::Features::empty(),
+                    required_limits: wgpu::Limits::downlevel_defaults(),
+                    ..Default::default()
+                })
+                .await
+                .expect("bloom test device should initialize");
+            let scene = device.create_texture(&TextureDescriptor {
+                label: Some("ZYNE Bloom Test HDR Scene"),
+                size: wgpu::Extent3d { width: WIDTH, height: HEIGHT, depth_or_array_layers: 1 },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: TextureDimension::D2,
+                format: TextureFormat::Rgba32Float,
+                usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+                view_formats: &[],
+            });
+            queue.write_texture(
+                wgpu::TexelCopyTextureInfo { texture: &scene, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+                bytemuck::cast_slice(scene_pixels),
+                wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(WIDTH * 16), rows_per_image: Some(HEIGHT) },
+                wgpu::Extent3d { width: WIDTH, height: HEIGHT, depth_or_array_layers: 1 },
+            );
+            let scene_view = scene.create_view(&TextureViewDescriptor::default());
+            let bloom = BloomPipeline::new(&device, WIDTH, HEIGHT);
+            let settings = BloomSettings::new(true, 1.0, intensity).expect("valid bloom settings");
+            let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("ZYNE Bloom Pixel Test Encoder") });
+            bloom.encode(&device, &queue, &mut encoder, &scene_view, settings);
+            let padded_row = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+            let readback = device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("ZYNE Bloom HDR Readback"),
+                size: u64::from(padded_row) * u64::from(HEIGHT),
+                usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+                mapped_at_creation: false,
+            });
+            encoder.copy_texture_to_buffer(
+                wgpu::TexelCopyTextureInfo { texture: &bloom.composite_target._texture, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+                wgpu::TexelCopyBufferInfo { buffer: &readback, layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(padded_row), rows_per_image: Some(HEIGHT) } },
+                wgpu::Extent3d { width: WIDTH, height: HEIGHT, depth_or_array_layers: 1 },
+            );
+            queue.submit([encoder.finish()]);
+            let slice = readback.slice(..);
+            let (sender, receiver) = mpsc::channel();
+            slice.map_async(MapMode::Read, move |result| { let _ = sender.send(result); });
+            device.poll(PollType::Wait).expect("bloom GPU work should complete");
+            receiver.recv().expect("readback callback should run").expect("HDR readback should map");
+            let mapped = slice.get_mapped_range();
+            let mut output = Vec::with_capacity((WIDTH * HEIGHT) as usize);
+            for y in 0..HEIGHT as usize {
+                for x in 0..WIDTH as usize {
+                    let offset = y * padded_row as usize + x * 8;
+                    let channels = [
+                        u16::from_le_bytes([mapped[offset], mapped[offset + 1]]),
+                        u16::from_le_bytes([mapped[offset + 2], mapped[offset + 3]]),
+                        u16::from_le_bytes([mapped[offset + 4], mapped[offset + 5]]),
+                        u16::from_le_bytes([mapped[offset + 6], mapped[offset + 7]]),
+                    ];
+                    output.push(channels.map(half_to_f32));
+                }
+            }
+            drop(mapped);
+            readback.unmap();
+            output
+        })
+    }
+
+    #[test]
+    #[ignore = "requires a headless GPU adapter; run explicitly on Mesa lavapipe"]
+    fn bloom_spreads_bright_pixels_rejects_dark_pixels_and_preserves_hdr() {
+        let mut pixels = vec![[0.0, 0.0, 0.0, 1.0]; (WIDTH * HEIGHT) as usize];
+        pixels[(8 * WIDTH + 8) as usize] = [8.0, 6.0, 4.0, 1.0];
+        let output = run_bloom(&pixels, 1.0);
+        let at = |x: u32, y: u32| output[(y * WIDTH + x) as usize][0];
+        assert!(at(8, 8) > 8.0, "HDR center should retain scene value and add bloom: {}", at(8, 8));
+        assert!(at(10, 8) > 0.01, "bloom should spread to neighboring pixels");
+        assert!(at(15, 15) < 0.001, "distant dark pixels should reject bloom");
+
+        let dark = vec![[0.1, 0.1, 0.1, 1.0]; (WIDTH * HEIGHT) as usize];
+        let dark_output = run_bloom(&dark, 1.0);
+        assert!(dark_output.iter().all(|pixel| pixel[0] < 0.101), "sub-threshold scene must not produce bloom");
+
+        let low = run_bloom(&pixels, 0.25);
+        let high = run_bloom(&pixels, 1.5);
+        assert!(high[(8 * WIDTH + 8) as usize][0] > low[(8 * WIDTH + 8) as usize][0], "higher intensity should produce a stronger contribution");
     }
 }
