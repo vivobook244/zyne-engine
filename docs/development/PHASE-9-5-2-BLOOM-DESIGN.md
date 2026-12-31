@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-30 (implementation checkpoint updated 2026-12-31)  
 **Branch:** `main`  
-**Status:** IMPLEMENTATION IN PROGRESS — CI regression expansion  
+**Status:** IMPLEMENTATION COMPLETE — awaiting CI and physical-GPU visual acceptance  
 **Prerequisite:** Phase 9.5.1 Emissive Material Contribution ACCEPTED at `23c5ed30a24bb77fd06d38be8479e973e3b9f4a2`.
 
 ## Goal
@@ -64,7 +64,8 @@ Photorealistic glow, lens dirt, chromatic aberration, temporal bloom, auto expos
 3. Add shared headless GPU pixel regressions for bright spread, dark rejection, HDR preservation, intensity, and disabled parity.
 4. Add resize/recreation regression coverage and a minimal physical-GPU showcase toggle only if an existing showcase can exercise it without broadening scope.
 5. Run CI on Ubuntu, Windows, and Mesa lavapipe; fix failures before asking for local five-gate validation.
+6. Expose a per-application Bloom override and enable it only in `material_showcase`; keep all other applications disabled by default.
 
 ## Current checkpoint
 
-Bloom settings, WGSL extraction/blur/composite passes, GPU pipeline integration, and a headless HDR pixel regression are implemented. CI #1927 passed Ubuntu, Windows, and Mesa lavapipe. The HDR pixel regression covers bright spread, dark rejection, HDR preservation, and intensity monotonicity. The current work adds odd/small extent GPU coverage (1x1, 3x5, 17x9, 64x48) and a unit regression proving disabled Bloom selects the original HDR presentation binding. Resize resource recreation is implemented in GraphicsContext::resize; automated GPU validation of repeated size changes and local physical-GPU visual acceptance remain pending. Do not mark 9.5.2 accepted until the expanded CI, user-local five gates, and visual showcase review pass.
+Bloom settings, WGSL extraction/blur/composite passes, GPU pipeline integration, and a headless HDR pixel regression are implemented. CI #1927 passed Ubuntu, Windows, and Mesa lavapipe. The HDR pixel regression covers bright spread, dark rejection, HDR preservation, and intensity monotonicity. Odd/small extent GPU coverage (1x1, 3x5, 17x9, 64x48) and a unit regression proving disabled Bloom selects the original HDR presentation binding are included. Resize resource recreation is implemented in `GraphicsContext::resize`. A per-application `Application::with_bloom_settings` override now applies settings when the window graphics context is created; `material_showcase` explicitly enables Bloom at threshold 1.0 and intensity 0.65, while all other applications retain the disabled default. User-local five gates and GPU pixel regressions have passed; CI for the runtime/showcase integration is running. Physical-GPU visual acceptance remains pending. Do not mark 9.5.2 accepted until CI and visual showcase review pass.
