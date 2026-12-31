@@ -441,7 +441,9 @@ mod gpu_pixel_tests {
                 label: Some("ZYNE Bloom Pixel Test Encoder"),
             });
             bloom.encode(&device, &queue, &mut encoder, &scene_view, settings);
-            let padded_row = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+            let unpadded_row = width * 8;
+            let padded_row = unpadded_row.div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT)
+                * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
             let readback = device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("ZYNE Bloom HDR Readback"),
                 size: u64::from(padded_row) * u64::from(height),
