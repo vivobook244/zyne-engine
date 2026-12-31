@@ -186,6 +186,11 @@ impl BloomPipeline {
         &self.composite_target.view
     }
 
+    #[cfg(test)]
+    fn composite_texture(&self) -> &wgpu::Texture {
+        &self.composite_target._texture
+    }
+
     // Encoding order is significant: extraction, horizontal/vertical blur, then HDR composite.
     #[allow(clippy::too_many_lines)]
     pub(super) fn encode(
@@ -368,6 +373,7 @@ mod gpu_pixel_tests {
         f32::from_bits(bits)
     }
 
+    #[allow(clippy::too_many_lines)]
     fn run_bloom(scene_pixels: &[[f32; 4]], intensity: f32) -> Vec<[f32; 4]> {
         pollster::block_on(async {
             let instance = Instance::default();
@@ -437,7 +443,7 @@ mod gpu_pixel_tests {
             });
             encoder.copy_texture_to_buffer(
                 wgpu::TexelCopyTextureInfo {
-                    texture: &bloom.composite_target._texture,
+                    texture: bloom.composite_texture(),
                     mip_level: 0,
                     origin: wgpu::Origin3d::ZERO,
                     aspect: wgpu::TextureAspect::All,
