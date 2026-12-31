@@ -41,10 +41,7 @@ impl BloomTarget {
             view_formats: &[],
         });
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-        Self {
-            texture,
-            view,
-        }
+        Self { texture, view }
     }
 }
 
