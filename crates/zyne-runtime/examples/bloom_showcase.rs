@@ -1,6 +1,6 @@
 use zyne_assets::{
     AssetCache, AssetMetadata, AssetRegistry, BlinnPhongMaterial, ImporterSettings,
-    ProjectRelativePath, ResourceKind, TextureColorSpace, TextureData,
+    ProjectRelativePath, ResourceKind, TextureData,
 };
 use zyne_core::ResourceId;
 use zyne_graphics::{MeshData, MeshVertex};
@@ -285,38 +285,6 @@ fn register_asset(
     )
     .map_err(subsystem_error)?;
     registry.register(metadata).map_err(subsystem_error)
-}
-
-fn load_texture(
-    registry: &mut AssetRegistry,
-    cache: &mut AssetCache<TextureData>,
-    name: &str,
-    source_path: &str,
-    data: TextureData,
-) -> ZyneResult<ResourceId> {
-    let id = ResourceId::new();
-    register_asset(registry, id, name, ResourceKind::Texture, source_path)?;
-    cache.begin_loading(registry, id).map_err(subsystem_error)?;
-    cache
-        .complete_loading(registry, id, data)
-        .map_err(subsystem_error)?;
-    Ok(id)
-}
-
-fn patterned_texture(first: [u8; 3], second: [u8; 3], diagonal: bool) -> ZyneResult<TextureData> {
-    let mut pixels = Vec::with_capacity(8 * 8 * 4);
-    for y in 0..8 {
-        for x in 0..8 {
-            let alternate = if diagonal {
-                (x + y) % 4 < 2
-            } else {
-                (x / 2 + y / 2) % 2 == 0
-            };
-            let color = if alternate { first } else { second };
-            pixels.extend_from_slice(&[color[0], color[1], color[2], 255]);
-        }
-    }
-    TextureData::new_rgba8(8, 8, TextureColorSpace::Srgb, pixels).map_err(subsystem_error)
 }
 
 fn load_material(
