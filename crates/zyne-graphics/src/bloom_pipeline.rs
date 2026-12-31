@@ -14,6 +14,7 @@ struct BloomParameters {
 }
 
 struct BloomTarget {
+    #[cfg(test)]
     texture: wgpu::Texture,
     view: wgpu::TextureView,
 }
@@ -41,7 +42,11 @@ impl BloomTarget {
             view_formats: &[],
         });
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-        Self { texture, view }
+        Self {
+            #[cfg(test)]
+            texture,
+            view,
+        }
     }
 }
 
