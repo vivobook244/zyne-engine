@@ -531,7 +531,6 @@ impl Application {
         let state = Rc::new(RefCell::new(RuntimeState {
             engine,
             context,
-            bloom_settings: BloomSettings::default(),
             graphics: None,
             render_hook,
             fixed_update_hook,
