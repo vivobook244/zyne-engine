@@ -46,6 +46,10 @@ fn select_texture_binding<'a, T>(texture: Option<&'a T>, fallback: &'a T) -> &'a
     texture.unwrap_or(fallback)
 }
 
+fn select_presentation_binding<'a, T>(bloom_enabled: bool, bloom: &'a T, scene: &'a T) -> &'a T {
+    if bloom_enabled { bloom } else { scene }
+}
+
 #[derive(Default)]
 struct FrameRenderOptions<'a> {
     camera: Option<&'a Camera3d>,
@@ -611,11 +615,11 @@ impl GraphicsContext {
                 occlusion_query_set: None,
             });
             presentation_pass.set_pipeline(self.presentation_pipeline.pipeline());
-            let presentation_bind_group = if self.bloom_settings.enabled() {
-                &self.bloom_presentation_bind_group
-            } else {
-                &self.presentation_bind_group
-            };
+            let presentation_bind_group = select_presentation_binding(
+                self.bloom_settings.enabled(),
+                &self.bloom_presentation_bind_group,
+                &self.presentation_bind_group,
+            );
             presentation_pass.set_bind_group(0, presentation_bind_group, &[]);
             presentation_pass.draw(0..3, 0..1);
         }
@@ -1797,5 +1801,19 @@ mod tests {
         let result = build_surface_configuration(&capabilities, 1280, 720);
 
         assert_eq!(result, Err(GraphicsError::NoAlphaModes));
+    } 
+    #[test]
+    fn disabled_bloom_selects_the_original_hdr_presentation_binding() {
+        let scene = "original HDR presentation";
+        let bloom = "bloom composite presentation";
+        assert_eq!(
+            super::select_presentation_binding(false, &bloom, &scene),
+            &scene
+        );
+        assert_eq!(
+            super::select_presentation_binding(true, &bloom, &scene),
+            &bloom
+        );
     }
+
 }
