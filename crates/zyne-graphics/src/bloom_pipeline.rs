@@ -14,7 +14,7 @@ struct BloomParameters {
 }
 
 struct BloomTarget {
-    _texture: wgpu::Texture,
+    texture: wgpu::Texture,
     view: wgpu::TextureView,
 }
 
@@ -42,7 +42,7 @@ impl BloomTarget {
         });
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         Self {
-            _texture: texture,
+            texture,
             view,
         }
     }
@@ -188,7 +188,7 @@ impl BloomPipeline {
 
     #[cfg(test)]
     fn composite_texture(&self) -> &wgpu::Texture {
-        &self.composite_target._texture
+        &self.composite_target.texture
     }
 
     // Encoding order is significant: extraction, horizontal/vertical blur, then HDR composite.
