@@ -920,6 +920,7 @@ mod tests {
         ButtonState, Engine, EngineConfig, EngineContext, InputEvent, KeyCode, ZyneError,
         ZyneResult,
     };
+    use zyne_graphics::BloomSettings;
     use zyne_platform::{PlatformEvent, WindowConfig, WindowEvent, WindowSize};
 
     struct RecordingEngine {
