@@ -91,6 +91,12 @@ jobs:
           XDG_RUNTIME_DIR: /tmp/xdg-runtime
         run: cargo test --locked -p zyne-graphics bloom_spreads_bright_pixels_rejects_dark_pixels_and_preserves_hdr -- --ignored --nocapture
 
+      - name: Test bloom small, odd, and resized extents
+        env:
+          WGPU_BACKEND: vulkan
+          XDG_RUNTIME_DIR: /tmp/xdg-runtime
+        run: cargo test --locked -p zyne-graphics bloom_pipeline_handles_small_odd_and_resized_extents -- --ignored --nocapture
+
       - name: Test particle alpha blending pixels
         env:
           WGPU_BACKEND: vulkan
