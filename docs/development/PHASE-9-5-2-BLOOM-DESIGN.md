@@ -96,3 +96,16 @@ Bloom is enabled at the existing default showcase values (threshold 1.0, intensi
 ## Showcase asset correction — 2027-01-02
 
 The earlier procedural octahedron crystal and sphere flame were removed from the luminous-object path. `bloom_showcase.rs` now imports the two CC0 GLB models through the existing `zyne_assets::import_gltf` pipeline and converts their triangle primitives through the existing runtime mesh conversion API. The crystal model uses blue HDR emission; campfire parts are classified by source node/mesh name so fire-like parts receive amber HDR emission and logs/structure remain non-emissive wood. Startup rejects a campfire asset that has no separately named luminous submesh; classification checks both glTF node and mesh names. Environment primitives remain only as controls and architectural framing. This is a showcase-only change; Bloom extraction, blur, composite, defaults, and `material_showcase` are unchanged. CI and physical-GPU visual acceptance are still pending.
+
+
+## Visual feedback correction — 2027-01-02
+
+The first physical-GPU review reported that the crypt environment remained too bright and the luminous objects did not read as light sources. The showcase-only tuning was revised:
+
+- Reduce warm key directional intensity from 2.6 to 0.55 and cool fill from 1.0 to 0.18, making the room deliberately dim while retaining enough directional light to read stone and wood.
+- Increase crystal linear HDR emission from [0.7, 1.8, 4.0] to [1.8, 4.5, 10.0].
+- Increase flame linear HDR emission from [5.5, 1.7, 0.25] to [12.0, 4.5, 0.6]; campfire logs remain non-emissive.
+- Lower the bloom threshold from 1.0 to 0.8 and raise bloom intensity from 0.65 to 1.15 to make the halo easier to perceive while preserving the localized bright-source extraction.
+- Start the showcase at -0.5 EV to protect dark-scene contrast; existing keyboard exposure controls remain available.
+
+These are visual-tuning changes to the example only. They do not alter renderer defaults, the general material showcase, or Bloom's default-off behavior. CI, five local validation gates, and a second physical-GPU visual review are required; do not mark Phase 9.5.2 accepted yet.
