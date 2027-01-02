@@ -541,7 +541,10 @@ fn load_gltf_meshes(
         // Keep compatibility with mesh data that is not attached to a node.
         if instances.is_empty() {
             for primitive in &mesh.primitives {
-                let name = format!("{asset_name} — Mesh {} — Primitive {}", mesh.index, primitive.index);
+                let name = format!(
+                    "{asset_name} — Mesh {} — Primitive {}",
+                    mesh.index, primitive.index
+                );
                 let resource_path = format!(
                     "meshes/{}_{}_{}.mesh",
                     asset_name.to_ascii_lowercase().replace(' ', "_"),
@@ -610,10 +613,7 @@ fn imported_node_world_transform(
     Ok(multiply_column_major_mat4(parent, local))
 }
 
-fn multiply_column_major_mat4(
-    left: [[f32; 4]; 4],
-    right: [[f32; 4]; 4],
-) -> [[f32; 4]; 4] {
+fn multiply_column_major_mat4(left: [[f32; 4]; 4], right: [[f32; 4]; 4]) -> [[f32; 4]; 4] {
     std::array::from_fn(|column| {
         std::array::from_fn(|row| {
             (0..4)
