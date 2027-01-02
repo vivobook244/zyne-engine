@@ -614,15 +614,13 @@ fn multiply_column_major_mat4(
     left: [[f32; 4]; 4],
     right: [[f32; 4]; 4],
 ) -> [[f32; 4]; 4] {
-    let mut result = [[0.0; 4]; 4];
-    for column in 0..4 {
-        for row in 0..4 {
-            result[column][row] = (0..4)
+    std::array::from_fn(|column| {
+        std::array::from_fn(|row| {
+            (0..4)
                 .map(|index| left[index][row] * right[column][index])
-                .sum();
-        }
-    }
-    result
+                .sum()
+        })
+    })
 }
 
 fn transform_imported_primitive(
