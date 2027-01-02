@@ -1269,3 +1269,14 @@ The user confirmed that all remaining physical-GPU showcase tests work correctly
 - GraphicsContext resize recreates HDR, depth, bloom targets, and both presentation bind groups on size changes/recovery. The expanded GPU checks validate fresh target construction at different extents; they are not a substitute for a full windowed resize interaction test.
 - **Visual local test timing:** after the expanded CI is green, user pulls the resulting main head, runs the five local gates, then launches the Bloom showcase on physical GPU. That is the first point at which visual local review is requested; no need to wait for later Phase 9.5 slices.
 - **Next:** finish CI checks for odd/small extents and disabled-path parity; then request local validation and physical-GPU visual review. Keep this phase open until user confirms both.
+
+
+## Phase 9.5.2 Bloom showcase asset correction — 2027-01-02
+
+- Replaced the procedural octahedron crystal and sphere flame as luminous showcase subjects with imported CC0 GLB geometry: `crystal-cluster.glb` and `campfire.glb`.
+- Reuses the existing `zyne_assets::import_gltf` importer and `imported_primitive_to_mesh_data` conversion path; no new importer or rendering subsystem was introduced.
+- Crystal-cluster primitives receive the blue HDR emissive material. Campfire primitives are classified by source mesh name (`fire`, `flame`, `ember`, `glow`); only those parts receive amber HDR emission, while other parts remain dark wood. Stone/wood environment controls and pedestal remain non-emissive.
+- Asset setup: `bash scripts/download_bloom_showcase_assets.sh` downloads the two CC0 1.0 Universal models to `assets/showcase/bloom/`. The example now reports this exact setup command when a required asset is missing.
+- Bloom renderer, shaders, settings/default-off behavior, and `material_showcase` are unchanged. No Phase 9.5.2 acceptance is claimed.
+- Commits: `eee3a25` (import actual luminous models), `e4df0ad` (strict Clippy cleanup for showcase layout).
+- **Current status:** source and documentation updated; CI for the latest head, user-local five gates, and physical-GPU visual review remain pending. Specifically inspect that the imported campfire asset separates its flame geometry by mesh name; if it does not, adjust the material assignment based on the actual imported part structure before acceptance.
