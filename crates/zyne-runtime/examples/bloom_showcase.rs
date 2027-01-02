@@ -21,6 +21,9 @@ struct BloomShowcaseEngine {
     material_cache: AssetCache<BlinnPhongMaterial>,
     texture_cache: AssetCache<TextureData>,
     exposure_ev: f32,
+    elapsed_seconds: f32,
+    crystal_entities: Vec<zyne_runtime::SceneEntityId>,
+    flame_entities: Vec<zyne_runtime::SceneEntityId>,
 }
 
 impl Engine for BloomShowcaseEngine {
@@ -34,7 +37,55 @@ impl Engine for BloomShowcaseEngine {
         Ok(())
     }
 
-    fn on_update(&mut self, _context: &EngineContext, _delta_seconds: f32) -> ZyneResult<()> {
+    fn on_update(&mut self, _context: &EngineContext, delta_seconds: f32) -> ZyneResult<()> {
+        if !delta_seconds.is_finite() || delta_seconds <= 0.0 {
+            return Ok(());
+        }
+        self.elapsed_seconds += delta_seconds.min(0.1);
+        let t = self.elapsed_seconds;
+
+        // The crystal cluster breathes slowly; individual imported mesh parts
+        // retain their original positions and proportions.
+        for (index, entity_id) in self.crystal_entities.iter().copied().enumerate() {
+            let Some(base) = self.scene.entity_transform(entity_id) else {
+                continue;
+            };
+            let phase = t * 1.35 + index as f32 * 0.7;
+            let pulse = 1.0 + 0.035 * phase.sin();
+            let yaw = 0.035 * (t * 0.55 + index as f32).sin();
+            let half = yaw * 0.5;
+            let _ = self.scene.set_entity_transform(
+                entity_id,
+                Transform3d::new(
+                    base.translation(),
+                    [0.0, half.sin(), 0.0, half.cos()],
+                    base.scale().map(|value| value * pulse),
+                )
+                .map_err(|error| ZyneError::Subsystem(error.to_string()))?,
+            );
+        }
+
+        // Each flame sub-mesh flickers independently in height, width and lean.
+        // This is intentionally low-cost CPU animation for the showcase scene.
+        for (index, entity_id) in self.flame_entities.iter().copied().enumerate() {
+            let Some(base) = self.scene.entity_transform(entity_id) else {
+                continue;
+            };
+            let phase = t * (7.0 + index as f32 * 0.37) + index as f32 * 1.91;
+            let height = 1.0 + 0.12 * phase.sin() + 0.045 * (phase * 2.13).sin();
+            let width = 1.0 + 0.075 * (phase * 1.31).cos();
+            let lean = 0.075 * phase.sin();
+            let half = lean * 0.5;
+            let _ = self.scene.set_entity_transform(
+                entity_id,
+                Transform3d::new(
+                    base.translation(),
+                    [0.0, 0.0, half.sin(), half.cos()],
+                    [base.scale()[0] * width, base.scale()[1] * height, base.scale()[2] * width],
+                )
+                .map_err(|error| ZyneError::Subsystem(error.to_string()))?,
+            );
+        }
         Ok(())
     }
 
@@ -126,7 +177,7 @@ struct Assets {
 
 fn build_engine() -> ZyneResult<BloomShowcaseEngine> {
     let assets = build_assets()?;
-    let scene = build_scene(&assets)?;
+    let (scene, crystal_entities, flame_entities) = build_scene(&assets)?;
     let camera =
         OrbitCameraController::new([0.0, 0.8, 0.0], 11.5, 16.0 / 9.0).map_err(subsystem_error)?;
     Ok(BloomShowcaseEngine {
@@ -137,6 +188,9 @@ fn build_engine() -> ZyneResult<BloomShowcaseEngine> {
         material_cache: assets.materials,
         texture_cache: assets.textures,
         exposure_ev: -0.5,
+        elapsed_seconds: 0.0,
+        crystal_entities,
+        flame_entities,
     })
 }
 
@@ -260,7 +314,7 @@ fn classify_campfire_parts(
     clippy::too_many_lines,
     reason = "The environment layout stays together so relative showcase composition is easy to review."
 )]
-fn build_scene(a: &Assets) -> ZyneResult<Scene> {
+fn build_scene(a: &Assets) -> ZyneResult<(Scene, Vec<zyne_runtime::SceneEntityId>, Vec<zyne_runtime::SceneEntityId>)> {
     let mut scene = Scene::new("ZYNE Bloom Environment Showcase").map_err(subsystem_error)?;
 
     // A broad, readable stone floor and a simple ruined-crypt backdrop.
@@ -333,6 +387,9 @@ fn build_scene(a: &Assets) -> ZyneResult<Scene> {
         [0.55, 0.4, 0.7],
     )?;
 
+    let mut crystal_entities = Vec::new();
+    let mut flame_entities = Vec::new();
+
     // Imported CC0 crystal-cluster geometry is emissive as a complete luminous object.
     spawn(
         &mut scene,
@@ -351,7 +408,7 @@ fn build_scene(a: &Assets) -> ZyneResult<Scene> {
         [0.48, 0.85, 0.48],
     )?;
     for (index, (mesh, name)) in a.crystal_meshes.iter().enumerate() {
-        spawn(
+        let entity = spawn(
             &mut scene,
             &format!("Crystal Cluster {index}: {name}"),
             *mesh,
@@ -359,12 +416,13 @@ fn build_scene(a: &Assets) -> ZyneResult<Scene> {
             [-1.65, 1.55, -0.15],
             [1.05, 1.05, 1.05],
         )?;
+        crystal_entities.push(entity);
     }
 
     // The campfire is imported geometry. Only meshes whose source names identify
     // fire/flame/ember/glow receive emissive material; logs remain ordinary wood.
     for (index, (mesh, name, emissive)) in a.campfire_parts.iter().enumerate() {
-        spawn(
+        let entity = spawn(
             &mut scene,
             &format!("Campfire Part {index}: {name}"),
             *mesh,
@@ -372,6 +430,9 @@ fn build_scene(a: &Assets) -> ZyneResult<Scene> {
             [1.8, 0.15, -0.15],
             [1.25, 1.25, 1.25],
         )?;
+        if *emissive {
+            flame_entities.push(entity);
+        }
     }
 
     // Keep the crypt deliberately dim so emissive objects and their bloom halos read clearly.
@@ -395,7 +456,7 @@ fn build_scene(a: &Assets) -> ZyneResult<Scene> {
                 .map_err(subsystem_error)?,
         ),
     );
-    Ok(scene)
+    Ok((scene, crystal_entities, flame_entities))
 }
 
 fn spawn(
@@ -405,7 +466,7 @@ fn spawn(
     material: ResourceId,
     position: [f32; 3],
     scale: [f32; 3],
-) -> ZyneResult<()> {
+) -> ZyneResult<zyne_runtime::SceneEntityId> {
     let entity = scene
         .spawn_entity(
             name,
@@ -416,7 +477,7 @@ fn spawn(
         .set_entity_asset_references(entity, &[mesh])
         .map_err(subsystem_error)?;
     scene.set_entity_material_reference(entity, Some(material));
-    Ok(())
+    Ok(entity)
 }
 
 fn load_gltf_meshes(
