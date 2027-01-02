@@ -95,6 +95,7 @@ impl SceneTextureEngine for BloomShowcaseEngine {
     }
 }
 
+#[allow(clippy::too_many_lines)]
 fn main() -> ZyneResult<()> {
     zyne_runtime::diagnostics::init_logging()?;
     let bloom = BloomSettings::new(true, 1.0, 0.65)
@@ -524,6 +525,8 @@ fn cube_mesh() -> ZyneResult<MeshData> {
     MeshData::new(vertices, indices).map_err(subsystem_error)
 }
 
+// Tessellation counts are deliberately small, fixed showcase inputs.
+#[allow(clippy::cast_precision_loss)]
 fn sphere_mesh(longitudes: u32, latitudes: u32) -> ZyneResult<MeshData> {
     let mut vertices = Vec::new();
     let mut indices = Vec::new();
@@ -584,7 +587,7 @@ fn octahedron_mesh() -> ZyneResult<MeshData> {
             ab[2] * ac[0] - ab[0] * ac[2],
             ab[0] * ac[1] - ab[1] * ac[0],
         ]);
-        let base = (i * 3) as u32;
+        let base = u32::try_from(i * 3).map_err(subsystem_error)?;
         for point in [a, b, c] {
             vertices.push(MeshVertex::new(point, [1.0; 3], [0.5, 0.5], n));
         }
@@ -593,6 +596,8 @@ fn octahedron_mesh() -> ZyneResult<MeshData> {
     MeshData::new(vertices, indices).map_err(subsystem_error)
 }
 
+// Tessellation counts are deliberately small, fixed showcase inputs.
+#[allow(clippy::cast_precision_loss)]
 fn cylinder_mesh(sides: u32) -> ZyneResult<MeshData> {
     let mut vertices = Vec::new();
     let mut indices = Vec::new();
@@ -607,7 +612,7 @@ fn cylinder_mesh(sides: u32) -> ZyneResult<MeshData> {
             ([cb * 0.5, 0.5, sb * 0.5], [cb, 0.0, sb]),
             ([ca * 0.5, 0.5, sa * 0.5], [ca, 0.0, sa]),
         ];
-        let base = vertices.len() as u32;
+        let base = u32::try_from(vertices.len()).map_err(subsystem_error)?;
         for (position, normal) in points {
             vertices.push(MeshVertex::new(position, [1.0; 3], [0.0, 0.0], normal));
         }
