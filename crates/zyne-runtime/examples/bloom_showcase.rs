@@ -37,6 +37,7 @@ impl Engine for BloomShowcaseEngine {
         Ok(())
     }
 
+    #[allow(clippy::cast_precision_loss)]
     fn on_update(&mut self, _context: &EngineContext, delta_seconds: f32) -> ZyneResult<()> {
         if !delta_seconds.is_finite() || delta_seconds <= 0.0 {
             return Ok(());
@@ -59,7 +60,7 @@ impl Engine for BloomShowcaseEngine {
                 Transform3d::new(
                     base.translation(),
                     [0.0, half.sin(), 0.0, half.cos()],
-                    base.scale().map(|value| value * pulse),
+                    [1.05 * pulse; 3],
                 )
                 .map_err(|error| ZyneError::Subsystem(error.to_string()))?,
             );
@@ -81,7 +82,7 @@ impl Engine for BloomShowcaseEngine {
                 Transform3d::new(
                     base.translation(),
                     [0.0, 0.0, half.sin(), half.cos()],
-                    [base.scale()[0] * width, base.scale()[1] * height, base.scale()[2] * width],
+                    [1.25 * width, 1.25 * height, 1.25 * width],
                 )
                 .map_err(|error| ZyneError::Subsystem(error.to_string()))?,
             );
