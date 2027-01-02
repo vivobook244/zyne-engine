@@ -174,6 +174,11 @@ fn build_assets() -> ZyneResult<Assets> {
             (mesh, name, is_emissive)
         })
         .collect::<Vec<_>>();
+    if !campfire_parts.iter().any(|(_, _, emissive)| *emissive) {
+        return Err(ZyneError::Subsystem(
+            "Bloom showcase campfire asset has no separately named fire/flame/ember/glow mesh; refusing to make the wood emissive".to_owned(),
+        ));
+    }
     let cylinder = load_mesh(
         &mut registry,
         &mut meshes,
