@@ -1,13 +1,15 @@
+use std::path::Path;
+
 use zyne_assets::{
-    AssetCache, AssetMetadata, AssetRegistry, BlinnPhongMaterial, ImporterSettings,
+    import_gltf, AssetCache, AssetMetadata, AssetRegistry, BlinnPhongMaterial, ImporterSettings,
     ProjectRelativePath, ResourceKind, TextureData,
 };
 use zyne_core::ResourceId;
 use zyne_graphics::{MeshData, MeshVertex};
 use zyne_runtime::{
     Application, ApplicationConfig, BloomSettings, Camera3d, Engine, EngineContext, InputState,
-    OrbitCameraController, Scene, SceneEngine, SceneMaterialEngine, SceneTextureEngine,
-    Transform3d, ZyneError, ZyneResult,
+    imported_primitive_to_mesh_data, OrbitCameraController, Scene, SceneEngine,
+    SceneMaterialEngine, SceneTextureEngine, Transform3d, ZyneError, ZyneResult,
 };
 use zyne_scene::DirectionalLight;
 
@@ -25,7 +27,7 @@ impl Engine for BloomShowcaseEngine {
     fn on_start(&mut self, _context: &EngineContext) -> ZyneResult<()> {
         tracing::info!("ZYNE Bloom environment showcase started");
         tracing::info!("Mouse: right-drag to orbit; scroll to zoom");
-        tracing::info!("Scene: blue energy crystal, amber flame, non-emissive stone/wood props");
+        tracing::info!("Scene: imported CC0 crystal cluster and campfire models with emissive-only luminous parts");
         tracing::info!("Exposure: Arrow Up/Down adjusts by 0.5 EV; Digit0 resets");
         Ok(())
     }
@@ -111,8 +113,8 @@ struct Assets {
     materials: AssetCache<BlinnPhongMaterial>,
     textures: AssetCache<TextureData>,
     cube: ResourceId,
-    sphere: ResourceId,
-    crystal: ResourceId,
+    crystal_meshes: Vec<(ResourceId, String)>,
+    campfire_parts: Vec<(ResourceId, String, bool)>,
     cylinder: ResourceId,
     stone: ResourceId,
     wood: ResourceId,
@@ -149,20 +151,29 @@ fn build_assets() -> ZyneResult<Assets> {
         "meshes/stone_block.mesh",
         cube_mesh()?,
     )?;
-    let sphere = load_mesh(
+    let crystal_meshes = load_gltf_meshes(
         &mut registry,
         &mut meshes,
-        "Flame Core",
-        "meshes/flame_sphere.mesh",
-        sphere_mesh(16, 10)?,
+        "CC0 Crystal Cluster",
+        Path::new("assets/showcase/bloom/crystal-cluster.glb"),
     )?;
-    let crystal = load_mesh(
+    let campfire_meshes = load_gltf_meshes(
         &mut registry,
         &mut meshes,
-        "Energy Crystal",
-        "meshes/energy_crystal.mesh",
-        octahedron_mesh()?,
+        "CC0 Campfire",
+        Path::new("assets/showcase/bloom/campfire.glb"),
     )?;
+    let campfire_parts = campfire_meshes
+        .into_iter()
+        .map(|(mesh, name)| {
+            let lower = name.to_ascii_lowercase();
+            let is_emissive = lower.contains("fire")
+                || lower.contains("flame")
+                || lower.contains("ember")
+                || lower.contains("glow");
+            (mesh, name, is_emissive)
+        })
+        .collect::<Vec<_>>();
     let cylinder = load_mesh(
         &mut registry,
         &mut meshes,
@@ -222,8 +233,8 @@ fn build_assets() -> ZyneResult<Assets> {
         materials,
         textures,
         cube,
-        sphere,
-        crystal,
+        crystal_meshes,
+        campfire_parts,
         cylinder,
         stone,
         wood,
@@ -305,13 +316,13 @@ fn build_scene(a: &Assets) -> ZyneResult<Scene> {
         [0.55, 0.4, 0.7],
     )?;
 
-    // Blue crystal on a stone plinth.
+    // Imported CC0 crystal-cluster geometry is emissive as a complete luminous object.
     spawn(
         &mut scene,
         "Crystal Pedestal Base",
         a.cylinder,
         a.stone,
-        [-1.35, 0.18, -0.15],
+        [-1.65, 0.18, -0.15],
         [1.25, 0.36, 1.25],
     )?;
     spawn(
@@ -319,43 +330,32 @@ fn build_scene(a: &Assets) -> ZyneResult<Scene> {
         "Crystal Pedestal Stem",
         a.cylinder,
         a.stone,
-        [-1.35, 0.72, -0.15],
+        [-1.65, 0.72, -0.15],
         [0.48, 0.85, 0.48],
     )?;
-    spawn(
-        &mut scene,
-        "Blue Energy Crystal",
-        a.crystal,
-        a.blue_emission,
-        [-1.35, 1.75, -0.15],
-        [0.95, 1.55, 0.95],
-    )?;
+    for (index, (mesh, name)) in a.crystal_meshes.iter().enumerate() {
+        spawn(
+            &mut scene,
+            &format!("Crystal Cluster {index}: {name}"),
+            *mesh,
+            a.blue_emission,
+            [-1.65, 1.55, -0.15],
+            [1.05, 1.05, 1.05],
+        )?;
+    }
 
-    // Amber flame above a wooden torch with a stone foot.
-    spawn(
-        &mut scene,
-        "Torch Stone Foot",
-        a.cylinder,
-        a.stone,
-        [1.55, 0.18, -0.15],
-        [0.72, 0.36, 0.72],
-    )?;
-    spawn(
-        &mut scene,
-        "Torch Wooden Handle",
-        a.cylinder,
-        a.wood,
-        [1.55, 0.9, -0.15],
-        [0.22, 1.35, 0.22],
-    )?;
-    spawn(
-        &mut scene,
-        "Torch Flame",
-        a.sphere,
-        a.amber_emission,
-        [1.55, 1.85, -0.15],
-        [0.48, 0.9, 0.48],
-    )?;
+    // The campfire is imported geometry. Only meshes whose source names identify
+    // fire/flame/ember/glow receive emissive material; logs remain ordinary wood.
+    for (index, (mesh, name, emissive)) in a.campfire_parts.iter().enumerate() {
+        spawn(
+            &mut scene,
+            &format!("Campfire Part {index}: {name}"),
+            *mesh,
+            if *emissive { a.amber_emission } else { a.wood },
+            [1.8, 0.15, -0.15],
+            [1.25, 1.25, 1.25],
+        )?;
+    }
 
     // Neutral lighting keeps non-emissive surfaces readable; Bloom itself remains localized.
     let key = scene
@@ -400,6 +400,45 @@ fn spawn(
         .map_err(subsystem_error)?;
     scene.set_entity_material_reference(entity, Some(material));
     Ok(())
+}
+
+fn load_gltf_meshes(
+    registry: &mut AssetRegistry,
+    cache: &mut AssetCache<MeshData>,
+    asset_name: &str,
+    path: &Path,
+) -> ZyneResult<Vec<(ResourceId, String)>> {
+    if !path.is_file() {
+        return Err(ZyneError::Subsystem(format!(
+            "Bloom showcase asset is missing at {}. Run scripts/download_bloom_showcase_assets.sh first.",
+            path.display()
+        )));
+    }
+    let imported = import_gltf(path).map_err(subsystem_error)?;
+    let mut loaded = Vec::new();
+    for mesh in imported.meshes {
+        let mesh_name = mesh.name.unwrap_or_else(|| format!("Mesh {}", mesh.index));
+        for primitive in mesh.primitives {
+            let name = format!("{asset_name} — {mesh_name} — Primitive {}", primitive.index);
+            let resource_path = format!(
+                "meshes/{}_{}_{}.mesh",
+                asset_name.to_ascii_lowercase().replace(' ', "_"),
+                mesh.index,
+                primitive.index
+            );
+            let data = imported_primitive_to_mesh_data(&primitive).map_err(subsystem_error)?;
+            let id = load_mesh(registry, cache, &name, &resource_path, data)?;
+            loaded.push((id, mesh_name.clone()));
+        }
+    }
+    if loaded.is_empty() {
+        return Err(ZyneError::Subsystem(format!(
+            "Bloom showcase asset {} contains no triangle mesh primitives",
+            path.display()
+        )));
+    }
+    tracing::info!(asset = %path.display(), mesh_parts = loaded.len(), "loaded Bloom showcase model");
+    Ok(loaded)
 }
 
 fn load_mesh(
@@ -527,77 +566,6 @@ fn cube_mesh() -> ZyneResult<MeshData> {
 
 // Tessellation counts are deliberately small, fixed showcase inputs.
 #[allow(clippy::cast_precision_loss)]
-fn sphere_mesh(longitudes: u32, latitudes: u32) -> ZyneResult<MeshData> {
-    let mut vertices = Vec::new();
-    let mut indices = Vec::new();
-    for y in 0..=latitudes {
-        let v = y as f32 / latitudes as f32;
-        let phi = v * std::f32::consts::PI;
-        for x in 0..=longitudes {
-            let u = x as f32 / longitudes as f32;
-            let theta = u * std::f32::consts::TAU;
-            let normal = [phi.sin() * theta.cos(), phi.cos(), phi.sin() * theta.sin()];
-            vertices.push(MeshVertex::new(
-                [normal[0] * 0.5, normal[1] * 0.5, normal[2] * 0.5],
-                [1.0; 3],
-                [u, v],
-                normal,
-            ));
-        }
-    }
-    for y in 0..latitudes {
-        for x in 0..longitudes {
-            let a = y * (longitudes + 1) + x;
-            let b = a + longitudes + 1;
-            indices.extend_from_slice(&[a, a + 1, b, a + 1, b + 1, b]);
-        }
-    }
-    MeshData::new(vertices, indices).map_err(subsystem_error)
-}
-
-fn octahedron_mesh() -> ZyneResult<MeshData> {
-    let p = [
-        [0.0, 0.5, 0.0],
-        [0.5, 0.0, 0.0],
-        [0.0, 0.0, 0.5],
-        [-0.5, 0.0, 0.0],
-        [0.0, 0.0, -0.5],
-        [0.0, -0.5, 0.0],
-    ];
-    let faces = [
-        [0, 1, 2],
-        [0, 2, 3],
-        [0, 3, 4],
-        [0, 4, 1],
-        [5, 2, 1],
-        [5, 3, 2],
-        [5, 4, 3],
-        [5, 1, 4],
-    ];
-    let mut vertices = Vec::new();
-    let mut indices = Vec::new();
-    for (i, face) in faces.into_iter().enumerate() {
-        let a = p[face[0]];
-        let b = p[face[1]];
-        let c = p[face[2]];
-        let ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-        let ac = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-        let n = normalize([
-            ab[1] * ac[2] - ab[2] * ac[1],
-            ab[2] * ac[0] - ab[0] * ac[2],
-            ab[0] * ac[1] - ab[1] * ac[0],
-        ]);
-        let base = u32::try_from(i * 3).map_err(subsystem_error)?;
-        for point in [a, b, c] {
-            vertices.push(MeshVertex::new(point, [1.0; 3], [0.5, 0.5], n));
-        }
-        indices.extend_from_slice(&[base, base + 1, base + 2]);
-    }
-    MeshData::new(vertices, indices).map_err(subsystem_error)
-}
-
-// Tessellation counts are deliberately small, fixed showcase inputs.
-#[allow(clippy::cast_precision_loss)]
 fn cylinder_mesh(sides: u32) -> ZyneResult<MeshData> {
     let mut vertices = Vec::new();
     let mut indices = Vec::new();
@@ -619,13 +587,6 @@ fn cylinder_mesh(sides: u32) -> ZyneResult<MeshData> {
         indices.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
     }
     MeshData::new(vertices, indices).map_err(subsystem_error)
-}
-
-fn normalize(v: [f32; 3]) -> [f32; 3] {
-    let length = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
-        .sqrt()
-        .max(f32::EPSILON);
-    [v[0] / length, v[1] / length, v[2] / length]
 }
 
 fn subsystem_error(error: impl std::fmt::Display) -> ZyneError {
