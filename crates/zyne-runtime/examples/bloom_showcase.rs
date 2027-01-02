@@ -426,7 +426,22 @@ fn load_gltf_meshes(
     let imported = import_gltf(path).map_err(subsystem_error)?;
     let mut loaded = Vec::new();
     for mesh in imported.meshes {
-        let mesh_name = mesh.name.unwrap_or_else(|| format!("Mesh {}", mesh.index));
+        let mut part_names = imported
+            .nodes
+            .iter()
+            .filter(|node| node.mesh_index == Some(mesh.index))
+            .filter_map(|node| node.name.as_deref())
+            .collect::<Vec<_>>();
+        if let Some(mesh_name) = mesh.name.as_deref() {
+            part_names.push(mesh_name);
+        }
+        part_names.sort_unstable();
+        part_names.dedup();
+        let mesh_name = if part_names.is_empty() {
+            format!("Mesh {}", mesh.index)
+        } else {
+            part_names.join(" / ")
+        };
         for primitive in mesh.primitives {
             let name = format!("{asset_name} — {mesh_name} — Primitive {}", primitive.index);
             let resource_path = format!(
