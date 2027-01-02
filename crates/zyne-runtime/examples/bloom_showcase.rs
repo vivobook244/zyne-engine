@@ -243,6 +243,10 @@ fn build_assets() -> ZyneResult<Assets> {
     })
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "The environment layout stays together so relative showcase composition is easy to review."
+)]
 fn build_scene(a: &Assets) -> ZyneResult<Scene> {
     let mut scene = Scene::new("ZYNE Bloom Environment Showcase").map_err(subsystem_error)?;
 
