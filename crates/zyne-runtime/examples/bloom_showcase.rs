@@ -315,7 +315,13 @@ fn classify_campfire_parts(
     clippy::too_many_lines,
     reason = "The environment layout stays together so relative showcase composition is easy to review."
 )]
-fn build_scene(a: &Assets) -> ZyneResult<(Scene, Vec<zyne_runtime::SceneEntityId>, Vec<zyne_runtime::SceneEntityId>)> {
+fn build_scene(
+    a: &Assets,
+) -> ZyneResult<(
+    Scene,
+    Vec<zyne_runtime::SceneEntityId>,
+    Vec<zyne_runtime::SceneEntityId>,
+)> {
     let mut scene = Scene::new("ZYNE Bloom Environment Showcase").map_err(subsystem_error)?;
 
     // A broad, readable stone floor and a simple ruined-crypt backdrop.
