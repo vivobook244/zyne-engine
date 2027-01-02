@@ -102,7 +102,7 @@ impl SceneTextureEngine for BloomShowcaseEngine {
 #[allow(clippy::too_many_lines)]
 fn main() -> ZyneResult<()> {
     zyne_runtime::diagnostics::init_logging()?;
-    let bloom = BloomSettings::new(true, 1.0, 0.65)
+    let bloom = BloomSettings::new(true, 0.8, 1.15)
         .map_err(|error| ZyneError::Subsystem(error.to_string()))?;
     Application::new(ApplicationConfig::default())?
         .with_bloom_settings(bloom)
@@ -136,7 +136,7 @@ fn build_engine() -> ZyneResult<BloomShowcaseEngine> {
         mesh_cache: assets.meshes,
         material_cache: assets.materials,
         texture_cache: assets.textures,
-        exposure_ev: 0.0,
+        exposure_ev: -0.5,
     })
 }
 
@@ -199,7 +199,7 @@ fn build_assets() -> ZyneResult<Assets> {
             [0.01, 0.025, 0.05],
             [0.08, 0.16, 0.24],
             [0.12; 3],
-            [0.7, 1.8, 4.0],
+            [1.8, 4.5, 10.0],
             48.0,
         )
         .map_err(subsystem_error)?,
@@ -213,7 +213,7 @@ fn build_assets() -> ZyneResult<Assets> {
             [0.08, 0.025, 0.005],
             [0.2, 0.07, 0.015],
             [0.1; 3],
-            [5.5, 1.7, 0.25],
+            [12.0, 4.5, 0.6],
             24.0,
         )
         .map_err(subsystem_error)?,
@@ -374,14 +374,14 @@ fn build_scene(a: &Assets) -> ZyneResult<Scene> {
         )?;
     }
 
-    // Neutral lighting keeps non-emissive surfaces readable; Bloom itself remains localized.
+    // Keep the crypt deliberately dim so emissive objects and their bloom halos read clearly.
     let key = scene
         .spawn_entity("Warm Key Light", Transform3d::identity())
         .map_err(subsystem_error)?;
     scene.set_entity_directional_light(
         key,
         Some(
-            DirectionalLight::new([0.35, -0.8, -0.55], [1.0, 0.91, 0.78], 2.6)
+            DirectionalLight::new([0.35, -0.8, -0.55], [1.0, 0.91, 0.78], 0.55)
                 .map_err(subsystem_error)?,
         ),
     );
@@ -391,7 +391,7 @@ fn build_scene(a: &Assets) -> ZyneResult<Scene> {
     scene.set_entity_directional_light(
         fill,
         Some(
-            DirectionalLight::new([-0.65, -0.25, 0.7], [0.62, 0.72, 1.0], 1.0)
+            DirectionalLight::new([-0.65, -0.25, 0.7], [0.62, 0.72, 1.0], 0.18)
                 .map_err(subsystem_error)?,
         ),
     );
