@@ -1287,3 +1287,10 @@ The user confirmed that all remaining physical-GPU showcase tests work correctly
 - CI #1973 on `c9f1c270` failed on `cargo fmt --all -- --check` for `crates/zyne-runtime/examples/bloom_showcase.rs` (import ordering and one long `tracing::info!` invocation). Both Ubuntu and Windows reported the same formatting-only failure; Clippy, workspace tests, and workspace check were skipped as downstream steps. GPU pixel regressions passed, including HDR Bloom output and small/odd/resized extents.
 - Applied the rustfmt-equivalent changes and pushed `7f3496e` (`fix(runtime): apply rustfmt to bloom showcase`).
 - Latest head `7f3496e` CI is pending/not yet reported at the time of this checkpoint update. Do not claim CI green until a new run completes.
+
+
+### CI follow-up — 2027-01-02 (Rust CI #1974–#1976)
+
+- CI #1974 (`7f3496e`) and #1975 (`119b8dd`) both passed formatting and GPU pixel regressions, but Ubuntu and Windows Clippy failed on `build_assets()` in `bloom_showcase.rs`: 104 lines exceeded Clippy's 100-line limit. The GPU regression job passed in both runs.
+- Refactored campfire mesh classification and its emissive-part guard into `classify_campfire_parts()`, preserving the safety behavior that refuses to make the entire campfire wood emissive. This reduces the responsibility and line count of `build_assets()` without suppressing the lint.
+- Fix pushed as `2588f31` (`refactor(runtime): isolate bloom campfire classification`). Rust CI #1976 is now running. No green result or local runtime/visual acceptance is claimed yet.
