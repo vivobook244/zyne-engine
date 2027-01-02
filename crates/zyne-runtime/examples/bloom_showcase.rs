@@ -11,7 +11,7 @@ use zyne_runtime::{
     OrbitCameraController, Scene, SceneEngine, SceneMaterialEngine, SceneTextureEngine,
     Transform3d, ZyneError, ZyneResult, imported_primitive_to_mesh_data,
 };
-use zyne_scene::DirectionalLight;
+use zyne_scene::{DirectionalLight, PointLight};
 
 struct BloomShowcaseEngine {
     camera_controller: OrbitCameraController,
@@ -435,6 +435,31 @@ fn build_scene(a: &Assets) -> ZyneResult<(Scene, Vec<zyne_runtime::SceneEntityId
             flame_entities.push(entity);
         }
     }
+
+    // Emissive surfaces do not illuminate neighboring geometry by themselves.
+    // Add localized point lights so the crystal and fire visibly affect nearby stone.
+    let crystal_light = scene
+        .spawn_entity(
+            "Crystal Blue Spill Light",
+            Transform3d::new([-1.65, 1.35, -0.15], [0.0, 0.0, 0.0, 1.0], [1.0; 3])
+                .map_err(subsystem_error)?,
+        )
+        .map_err(subsystem_error)?;
+    scene.set_entity_point_light(
+        crystal_light,
+        Some(PointLight::new([0.22, 0.48, 1.0], 4.5, 4.2).map_err(subsystem_error)?),
+    );
+    let fire_light = scene
+        .spawn_entity(
+            "Campfire Amber Spill Light",
+            Transform3d::new([1.8, 0.55, -0.15], [0.0, 0.0, 0.0, 1.0], [1.0; 3])
+                .map_err(subsystem_error)?,
+        )
+        .map_err(subsystem_error)?;
+    scene.set_entity_point_light(
+        fire_light,
+        Some(PointLight::new([1.0, 0.32, 0.08], 5.5, 4.8).map_err(subsystem_error)?),
+    );
 
     // Keep the crypt deliberately dim so emissive objects and their bloom halos read clearly.
     let key = scene
