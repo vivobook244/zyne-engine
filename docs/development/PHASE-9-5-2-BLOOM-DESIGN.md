@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-30 (implementation checkpoint updated 2026-12-31)  
 **Branch:** `main`  
-**Status:** IMPLEMENTATION COMPLETE — environment-style Bloom showcase revised; awaiting CI and physical-GPU visual acceptance  
+**Status:** IMPLEMENTATION COMPLETE — Bloom showcase now uses imported CC0 crystal-cluster and campfire geometry; awaiting CI and physical-GPU visual acceptance  
 **Prerequisite:** Phase 9.5.1 Emissive Material Contribution ACCEPTED at `23c5ed30a24bb77fd06d38be8479e973e3b9f4a2`.
 
 ## Goal
@@ -76,11 +76,13 @@ Bloom settings, WGSL extraction/blur/composite passes, GPU pipeline integration,
 Example: `cargo run -p zyne-runtime --example bloom_showcase`
 
 The Bloom-specific scene is intentionally separate from the general material showcase. It is an environment-style mini scene rather than a row of primitive test boxes:
-- A faceted blue emissive energy crystal on a stone pedestal, for moderate colored halo spread.
-- An amber emissive flame above a wooden torch, with linear HDR emission above 1.0, for a stronger warm halo.
-- Non-emissive stone and wood crates, debris, floor, columns, and ruined-crypt framing as ordinary-material controls.
+- A detailed CC0 crystal-cluster GLB on a stone pedestal, with blue HDR emissive material for a moderate colored halo.
+- A CC0 campfire GLB; source mesh names containing `fire`, `flame`, `ember`, or `glow` receive amber HDR emission, while the remaining model parts retain dark wood material.
+- Non-emissive stone and wood crates, debris, floor, columns, and ruined-crypt framing remain ordinary-material controls.
 - Warm key and cool fill directional lighting keep the environment readable without using Bloom as scene illumination.
-- The scene uses procedural sphere, octahedron, cylinder, and cube meshes; the general `material_showcase` remains untouched.
+- Cube/cylinder primitives remain only for architectural/environment support and the pedestal. The luminous showcase subjects are imported models, not procedural octahedron/sphere stand-ins. The general `material_showcase` remains untouched.
+
+Before launching, run `bash scripts/download_bloom_showcase_assets.sh` from the repository root. The script downloads the two models into `assets/showcase/bloom/`; both are identified by the script as CC0 1.0 Universal. The example fails with a direct setup message if either file is absent. Campfire emissive assignment is based on imported mesh names; inspect the model's part names during visual review if its flame is not separated from the wood in the source asset.
 
 Controls:
 - Right mouse drag: orbit camera.
@@ -89,3 +91,8 @@ Controls:
 - Digit0: reset exposure to 0 EV.
 
 Bloom is enabled at the existing default showcase values (threshold 1.0, intensity 0.65). This first dedicated scene is a focused visual acceptance target, not a runtime Bloom editor; ON/OFF parity, intensity monotonicity, odd extents, and pixel-level correctness remain covered by automated GPU regressions. Resize behavior must still be visually checked on the user's physical GPU.
+
+
+## Showcase asset correction — 2027-01-02
+
+The earlier procedural octahedron crystal and sphere flame were removed from the luminous-object path. `bloom_showcase.rs` now imports the two CC0 GLB models through the existing `zyne_assets::import_gltf` pipeline and converts their triangle primitives through the existing runtime mesh conversion API. The crystal model uses blue HDR emission; campfire parts are classified by source mesh name so fire-like parts receive amber HDR emission and logs/structure remain non-emissive wood. Environment primitives remain only as controls and architectural framing. This is a showcase-only change; Bloom extraction, blur, composite, defaults, and `material_showcase` are unchanged. CI and physical-GPU visual acceptance are still pending.
