@@ -1,15 +1,15 @@
 use std::path::Path;
 
 use zyne_assets::{
-    import_gltf, AssetCache, AssetMetadata, AssetRegistry, BlinnPhongMaterial, ImporterSettings,
-    ProjectRelativePath, ResourceKind, TextureData,
+    AssetCache, AssetMetadata, AssetRegistry, BlinnPhongMaterial, ImporterSettings,
+    ProjectRelativePath, ResourceKind, TextureData, import_gltf,
 };
 use zyne_core::ResourceId;
 use zyne_graphics::{MeshData, MeshVertex};
 use zyne_runtime::{
     Application, ApplicationConfig, BloomSettings, Camera3d, Engine, EngineContext, InputState,
-    imported_primitive_to_mesh_data, OrbitCameraController, Scene, SceneEngine,
-    SceneMaterialEngine, SceneTextureEngine, Transform3d, ZyneError, ZyneResult,
+    OrbitCameraController, Scene, SceneEngine, SceneMaterialEngine, SceneTextureEngine,
+    Transform3d, ZyneError, ZyneResult, imported_primitive_to_mesh_data,
 };
 use zyne_scene::DirectionalLight;
 
@@ -27,7 +27,9 @@ impl Engine for BloomShowcaseEngine {
     fn on_start(&mut self, _context: &EngineContext) -> ZyneResult<()> {
         tracing::info!("ZYNE Bloom environment showcase started");
         tracing::info!("Mouse: right-drag to orbit; scroll to zoom");
-        tracing::info!("Scene: imported CC0 crystal cluster and campfire models with emissive-only luminous parts");
+        tracing::info!(
+            "Scene: imported CC0 crystal cluster and campfire models with emissive-only luminous parts"
+        );
         tracing::info!("Exposure: Arrow Up/Down adjusts by 0.5 EV; Digit0 resets");
         Ok(())
     }
