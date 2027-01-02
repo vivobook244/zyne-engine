@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use zyne_assets::{
-    AssetCache, AssetMetadata, AssetRegistry, BlinnPhongMaterial, ImporterSettings,
-    ProjectRelativePath, ResourceKind, TextureData, import_gltf,
+    AssetCache, AssetMetadata, AssetRegistry, BlinnPhongMaterial, ImportedPrimitive,
+    ImporterSettings, ProjectRelativePath, ResourceKind, TextureData, import_gltf,
 };
 use zyne_core::ResourceId;
 use zyne_graphics::{MeshData, MeshVertex};
@@ -526,44 +526,158 @@ fn load_gltf_meshes(
     }
     let imported = import_gltf(path).map_err(subsystem_error)?;
     let mut loaded = Vec::new();
-    for mesh in imported.meshes {
-        let mut part_names = imported
+
+    // A glTF mesh stores vertex data in mesh-local space. Its placement belongs
+    // to the node that references it, including every ancestor transform. The
+    // old showcase loader discarded those node transforms and spawned every
+    // primitive at one origin, which collapsed multi-part assets into overlaps.
+    for mesh in &imported.meshes {
+        let instances = imported
             .nodes
             .iter()
             .filter(|node| node.mesh_index == Some(mesh.index))
-            .filter_map(|node| node.name.as_deref())
             .collect::<Vec<_>>();
-        if let Some(mesh_name) = mesh.name.as_deref() {
-            part_names.push(mesh_name);
+
+        // Keep compatibility with mesh data that is not attached to a node.
+        if instances.is_empty() {
+            for primitive in &mesh.primitives {
+                let name = format!("{asset_name} — Mesh {} — Primitive {}", mesh.index, primitive.index);
+                let resource_path = format!(
+                    "meshes/{}_{}_{}.mesh",
+                    asset_name.to_ascii_lowercase().replace(' ', "_"),
+                    mesh.index,
+                    primitive.index
+                );
+                let id = load_mesh(
+                    registry,
+                    cache,
+                    &name,
+                    &resource_path,
+                    imported_primitive_to_mesh_data(primitive).map_err(subsystem_error)?,
+                )?;
+                loaded.push((id, name));
+            }
+            continue;
         }
-        part_names.sort_unstable();
-        part_names.dedup();
-        let mesh_name = if part_names.is_empty() {
-            format!("Mesh {}", mesh.index)
-        } else {
-            part_names.join(" / ")
-        };
-        for primitive in mesh.primitives {
-            let name = format!("{asset_name} — {mesh_name} — Primitive {}", primitive.index);
-            let resource_path = format!(
-                "meshes/{}_{}_{}.mesh",
-                asset_name.to_ascii_lowercase().replace(' ', "_"),
-                mesh.index,
-                primitive.index
-            );
-            let data = imported_primitive_to_mesh_data(&primitive).map_err(subsystem_error)?;
-            let id = load_mesh(registry, cache, &name, &resource_path, data)?;
-            loaded.push((id, mesh_name.clone()));
+
+        for node in instances {
+            let world = imported_node_world_transform(&imported.nodes, node.index)?;
+            let node_name = node.name.as_deref().unwrap_or("Unnamed Node");
+            for primitive in &mesh.primitives {
+                let mut transformed = primitive.clone();
+                transform_imported_primitive(&mut transformed, world)?;
+                let name = format!(
+                    "{asset_name} — {node_name} — Mesh {} — Primitive {}",
+                    mesh.index, primitive.index
+                );
+                let resource_path = format!(
+                    "meshes/{}_node_{}_{}_{}.mesh",
+                    asset_name.to_ascii_lowercase().replace(' ', "_"),
+                    node.index,
+                    mesh.index,
+                    primitive.index
+                );
+                let data =
+                    imported_primitive_to_mesh_data(&transformed).map_err(subsystem_error)?;
+                let id = load_mesh(registry, cache, &name, &resource_path, data)?;
+                loaded.push((id, name));
+            }
         }
     }
+
     if loaded.is_empty() {
         return Err(ZyneError::Subsystem(format!(
             "Bloom showcase asset {} contains no triangle mesh primitives",
             path.display()
         )));
     }
-    tracing::info!(asset = %path.display(), mesh_parts = loaded.len(), "loaded Bloom showcase model");
+    tracing::info!(asset = %path.display(), mesh_parts = loaded.len(), "loaded Bloom showcase model with node transforms");
     Ok(loaded)
+}
+
+fn imported_node_world_transform(
+    nodes: &[zyne_assets::ImportedNode],
+    node_index: usize,
+) -> ZyneResult<[[f32; 4]; 4]> {
+    let node = nodes.get(node_index).ok_or_else(|| {
+        ZyneError::Subsystem(format!("glTF node index {node_index} is out of bounds"))
+    })?;
+    let local = node.local_transform;
+    let Some(parent_index) = node.parent_index else {
+        return Ok(local);
+    };
+    let parent = imported_node_world_transform(nodes, parent_index)?;
+    Ok(multiply_column_major_mat4(parent, local))
+}
+
+fn multiply_column_major_mat4(
+    left: [[f32; 4]; 4],
+    right: [[f32; 4]; 4],
+) -> [[f32; 4]; 4] {
+    let mut result = [[0.0; 4]; 4];
+    for column in 0..4 {
+        for row in 0..4 {
+            result[column][row] = (0..4)
+                .map(|index| left[index][row] * right[column][index])
+                .sum();
+        }
+    }
+    result
+}
+
+fn transform_imported_primitive(
+    primitive: &mut ImportedPrimitive,
+    transform: [[f32; 4]; 4],
+) -> ZyneResult<()> {
+    for position in &mut primitive.positions {
+        let point = *position;
+        let transformed = [
+            transform[0][0] * point[0]
+                + transform[1][0] * point[1]
+                + transform[2][0] * point[2]
+                + transform[3][0],
+            transform[0][1] * point[0]
+                + transform[1][1] * point[1]
+                + transform[2][1] * point[2]
+                + transform[3][1],
+            transform[0][2] * point[0]
+                + transform[1][2] * point[1]
+                + transform[2][2] * point[2]
+                + transform[3][2],
+        ];
+        if transformed.iter().any(|component| !component.is_finite()) {
+            return Err(ZyneError::Subsystem(
+                "glTF node transform produced a non-finite vertex position".to_owned(),
+            ));
+        }
+        *position = transformed;
+    }
+
+    if let Some(normals) = &mut primitive.normals {
+        for normal in normals {
+            let source = *normal;
+            let transformed = [
+                transform[0][0] * source[0]
+                    + transform[1][0] * source[1]
+                    + transform[2][0] * source[2],
+                transform[0][1] * source[0]
+                    + transform[1][1] * source[1]
+                    + transform[2][1] * source[2],
+                transform[0][2] * source[0]
+                    + transform[1][2] * source[1]
+                    + transform[2][2] * source[2],
+            ];
+            let length_squared = transformed.iter().map(|value| value * value).sum::<f32>();
+            if !length_squared.is_finite() || length_squared <= 1.0e-12 {
+                return Err(ZyneError::Subsystem(
+                    "glTF node transform produced an invalid vertex normal".to_owned(),
+                ));
+            }
+            let inverse_length = length_squared.sqrt().recip();
+            *normal = transformed.map(|value| value * inverse_length);
+        }
+    }
+    Ok(())
 }
 
 fn load_mesh(
