@@ -165,22 +165,7 @@ fn build_assets() -> ZyneResult<Assets> {
         "CC0 Campfire",
         Path::new("assets/showcase/bloom/campfire.glb"),
     )?;
-    let campfire_parts = campfire_meshes
-        .into_iter()
-        .map(|(mesh, name)| {
-            let lower = name.to_ascii_lowercase();
-            let is_emissive = lower.contains("fire")
-                || lower.contains("flame")
-                || lower.contains("ember")
-                || lower.contains("glow");
-            (mesh, name, is_emissive)
-        })
-        .collect::<Vec<_>>();
-    if !campfire_parts.iter().any(|(_, _, emissive)| *emissive) {
-        return Err(ZyneError::Subsystem(
-            "Bloom showcase campfire asset has no separately named fire/flame/ember/glow mesh; refusing to make the wood emissive".to_owned(),
-        ));
-    }
+    let campfire_parts = classify_campfire_parts(campfire_meshes)?;
     let cylinder = load_mesh(
         &mut registry,
         &mut meshes,
@@ -248,6 +233,27 @@ fn build_assets() -> ZyneResult<Assets> {
         blue_emission,
         amber_emission,
     })
+}
+
+fn classify_campfire_parts(
+    meshes: Vec<(ResourceId, String)>,
+) -> ZyneResult<Vec<(ResourceId, String, bool)>> {
+    let parts = meshes
+        .into_iter()
+        .map(|(mesh, name)| {
+            let lower = name.to_ascii_lowercase();
+            let emissive = ["fire", "flame", "ember", "glow"]
+                .iter()
+                .any(|part| lower.contains(part));
+            (mesh, name, emissive)
+        })
+        .collect::<Vec<_>>();
+    if !parts.iter().any(|(_, _, emissive)| *emissive) {
+        return Err(ZyneError::Subsystem(
+            "Bloom showcase campfire asset has no separately named fire/flame/ember/glow mesh; refusing to make the wood emissive".to_owned(),
+        ));
+    }
+    Ok(parts)
 }
 
 #[allow(
