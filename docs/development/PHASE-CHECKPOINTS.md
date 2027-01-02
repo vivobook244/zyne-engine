@@ -1294,3 +1294,13 @@ The user confirmed that all remaining physical-GPU showcase tests work correctly
 - CI #1974 (`7f3496e`) and #1975 (`119b8dd`) both passed formatting and GPU pixel regressions, but Ubuntu and Windows Clippy failed on `build_assets()` in `bloom_showcase.rs`: 104 lines exceeded Clippy's 100-line limit. The GPU regression job passed in both runs.
 - Refactored campfire mesh classification and its emissive-part guard into `classify_campfire_parts()`, preserving the safety behavior that refuses to make the entire campfire wood emissive. This reduces the responsibility and line count of `build_assets()` without suppressing the lint.
 - Fix pushed as `2588f31` (`refactor(runtime): isolate bloom campfire classification`). Rust CI #1976 is now running. No green result or local runtime/visual acceptance is claimed yet.
+
+
+
+### Phase 9.5.2 — visual feedback correction (2027-01-02)
+
+- User's first physical-GPU review found the crypt room too bright and the emissive crystal/campfire did not visibly read as light sources. This feedback is treated as a failed visual check, not accepted.
+- Updated `bloom_showcase.rs` only: reduced warm/cool directional light intensities (2.6 -> 0.55; 1.0 -> 0.18), increased crystal HDR emission ([0.7, 1.8, 4.0] -> [1.8, 4.5, 10.0]), increased flame HDR emission ([5.5, 1.7, 0.25] -> [12.0, 4.5, 0.6]), lowered Bloom threshold (1.0 -> 0.8), raised Bloom intensity (0.65 -> 1.15), and set initial exposure to -0.5 EV.
+- Campfire wood remains non-emissive. Renderer defaults, Bloom default-off behavior, and the general material showcase are unchanged.
+- Implementation commit: `6dff3299ac0642730b816c56b4ebf09ca54793ff`; visual-tuning design note: `6a8db7eb1f72e86b637604c589afc85e0489f19f`.
+- **Status: VISUAL TUNING UPDATED; NOT ACCEPTED.** Await CI, user-local five-gate validation, and repeat physical-GPU visual review. Judge whether the room is clearly darker and whether both objects produce visible localized halos without washing out nearby geometry.
