@@ -1280,3 +1280,10 @@ The user confirmed that all remaining physical-GPU showcase tests work correctly
 - Bloom renderer, shaders, settings/default-off behavior, and `material_showcase` are unchanged. No Phase 9.5.2 acceptance is claimed.
 - Commits: `eee3a25` (import actual luminous models), `e4df0ad` (strict Clippy cleanup for showcase layout), `939ae2b` (require a distinct emissive campfire submesh), `47ae706` (include glTF node names when classifying luminous parts).
 - **Current status:** source and documentation updated; CI for the latest head, user-local five gates, and physical-GPU visual review remain pending. Specifically inspect that the imported campfire asset separates its flame geometry by mesh name; if it does not, adjust the material assignment based on the actual imported part structure before acceptance.
+
+
+### CI update — 2027-01-02 (Rust CI #1973)
+
+- CI #1973 on `c9f1c270` failed on `cargo fmt --all -- --check` for `crates/zyne-runtime/examples/bloom_showcase.rs` (import ordering and one long `tracing::info!` invocation). Both Ubuntu and Windows reported the same formatting-only failure; Clippy, workspace tests, and workspace check were skipped as downstream steps. GPU pixel regressions passed, including HDR Bloom output and small/odd/resized extents.
+- Applied the rustfmt-equivalent changes and pushed `7f3496e` (`fix(runtime): apply rustfmt to bloom showcase`).
+- Latest head `7f3496e` CI is pending/not yet reported at the time of this checkpoint update. Do not claim CI green until a new run completes.
